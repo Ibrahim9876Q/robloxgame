@@ -203,6 +203,19 @@ commands.summary = function(player)
 	)
 end
 
+-- Runs one QA command for a specific player (used by DevChat). Studio only.
+function DevService.run(player: Player, command: string, ...: unknown): string
+	if not RunService:IsStudio() then
+		return "studio only"
+	end
+	local handler = commands[command]
+	if not handler then
+		return "unknown command " .. command
+	end
+	local ok, result = pcall(handler, player, ...)
+	return if ok then result else "error: " .. tostring(result)
+end
+
 function DevService.init()
 	if not RunService:IsStudio() then
 		return

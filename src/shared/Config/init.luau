@@ -9,6 +9,9 @@ local Config = {
 	SCHEMA_VERSION = 2, -- phase 8 adds trees, galaxy, classes, counters (DataService migrates 1 -> 2)
 	AUTOSAVE_INTERVAL = 60,
 
+	-- Studio-only chat cheats (Systems/DevChat) work for these user ids. Never active live.
+	DEV_USER_IDS = table.freeze({ 1253119167 }),
+
 	-- essence
 	BASE_ESSENCE_VALUE = 3,
 	BASE_SPAWN_INTERVAL = 1.25, -- seconds

@@ -299,6 +299,10 @@ function BigNum.format(x: BigNum | number): string
 		end
 		return trimDecimals(scaled, 2) .. SUFFIXES[group]
 	end
+	-- 9.9999e403 must read 1e404, not 10e403
+	if a.m >= 9.995 then
+		return "1e" .. tostring(a.e + 1)
+	end
 	return trimDecimals(a.m, 2) .. "e" .. tostring(a.e)
 end
 

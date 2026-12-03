@@ -124,6 +124,9 @@ never touch them, so two agents never fight over the same app.
   with no Roblox services, so it can be unit-tested.
 - Debug/cheat remotes (give money, skip time) exist only behind a `RunService:IsStudio()` check
   plus an allow-list of user ids, and are never reachable in a live server.
+- In a Studio playtest, type `/devhelp` in chat for the dev chat commands (`/rich`, `/x 10000`,
+  `/give essence 1e15`, `/asc 10`, `/unlockall`, `/tp <zone>`, ...). They live in
+  `Systems/DevChat.luau`; the allow-list is `Config.DEV_USER_IDS`.
 
 ## Working with several agents at once
 
