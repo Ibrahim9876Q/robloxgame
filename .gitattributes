@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.rbxm binary
+*.rbxl binary
+*.png binary
+*.jpg binary
+*.ogg binary
+*.mp3 binary

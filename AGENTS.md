@@ -24,11 +24,24 @@ Until `/roblox-dev:setup` has been run, this layout is the plan; create files to
 
 ## Commands
 
+Tool versions are pinned in `rokit.toml`; run `rokit install` once on a new machine.
+
 - `rojo serve` — live-sync `src/` into Studio (Rojo plugin must be connected)
 - `rojo build -o build.rbxl` — build a place file (never commit it)
+- `rojo sourcemap -o sourcemap.json` — needed by luau-lsp to resolve requires
+- `luau-lsp analyze --sourcemap=sourcemap.json src` — strict type check (add
+  `--definitions=<roblox globalTypes.d.luau>` once the project has a typecheck script)
 - `selene src` — lint; must pass before committing
 - `stylua src` — format; `stylua --check src` must pass before committing
+- `lune run <script>` — run plain Luau outside Studio (unit tests for pure math modules)
 - `wally install` — install packages into `Packages/` (git-ignored)
+
+## Skills
+
+Codex and Claude both have the Roblox skills: setup, new-system, review, architecture,
+security, datastores, ui, performance, testing, luau-strict-typing. In Codex they are named
+`$roblox-setup`, `$roblox-new-system`, `$roblox-review`, `$roblox-security`, and so on. Use the
+matching skill before writing that kind of code.
 
 ## Code rules
 
