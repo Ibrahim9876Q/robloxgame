@@ -12,6 +12,8 @@ wally.lock
 
 # Toolchain
 sourcemap.json
+.luau-types/
+globalTypes.d.luau
 
 # Blender backups
 *.blend1

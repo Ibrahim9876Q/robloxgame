@@ -9,28 +9,30 @@ permanent multiplier. Code is Luau, synced into Studio with Rojo.
 ```text
 default.project.json      Rojo mapping (src/ -> Studio)
 src/shared/               -> ReplicatedStorage.Shared   (types, config, pure math, formatting)
-  Config/                 all balance numbers live here, nowhere else
+  Config/init.luau        all balance numbers live here (sibling modules per area), nowhere else
   Types.luau
   Util/                   BigNum, NumberFormat, Signal, etc.
+  Effects/                one module per visual effect
 src/server/               -> ServerScriptService.Server
-  init.server.luau        bootstrap: require every system, call :Init() then :Start()
+  init.server.luau        bootstrap: requires every module in Systems/, calls init() on all, then start()
   Systems/                one ModuleScript per system (Currency, Generators, Upgrades, Rebirth, Data, ...)
 src/client/               -> StarterPlayerScripts.Client
-  init.client.luau        bootstrap for controllers
+  init.client.luau        same two-phase bootstrap for Controllers/
   Controllers/            one ModuleScript per UI/feature controller
+assets/                   textures/, icons/, models/ - source art, not synced by Rojo
+tests/                    Lune unit tests for pure shared modules
+scripts/check.ps1         runs every check below in one go
 ```
-
-Until `/roblox-dev:setup` has been run, this layout is the plan; create files to match it.
 
 ## Commands
 
 Tool versions are pinned in `rokit.toml`; run `rokit install` once on a new machine.
 
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1` — **run before finishing
+  every task**: strict type check + lint + format check. Add `-Fix` to auto-format first.
+  The same checks run in GitHub CI on every push.
 - `rojo serve` — live-sync `src/` into Studio (Rojo plugin must be connected)
 - `rojo build -o build.rbxl` — build a place file (never commit it)
-- `rojo sourcemap -o sourcemap.json` — needed by luau-lsp to resolve requires
-- `luau-lsp analyze --sourcemap=sourcemap.json src` — strict type check (add
-  `--definitions=<roblox globalTypes.d.luau>` once the project has a typecheck script)
 - `selene src` — lint; must pass before committing
 - `stylua src` — format; `stylua --check src` must pass before committing
 - `lune run <script>` — run plain Luau outside Studio (unit tests for pure math modules)
@@ -47,7 +49,8 @@ matching skill before writing that kind of code.
 
 - Every `.luau` file starts with `--!strict`. Fix type errors; do not silence them with `any`.
 - ModuleScripts only. No `_G`, no `shared`, no loose Scripts inside Workspace parts.
-- Systems expose `Init()` (wire up, no yielding) and `Start()` (begin loops). No cross-system
+- Systems and controllers expose `init()` (wire up, no yielding) and `start()` (begin loops;
+  runs in its own thread). No cross-system
   `require` cycles; talk through the system's public functions or Signals.
 - One file per system or controller. Keep files under ~400 lines; split when they grow.
 - Clean up every connection (store it, disconnect on PlayerRemoving / Destroy).
