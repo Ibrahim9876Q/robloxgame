@@ -1,8 +1,63 @@
 --!strict
 -- Tunable gameplay values. NOTE: replicated to clients — nothing secret here,
 -- and the server never trusts a client-reported value from this file.
--- Balance tables (generators, upgrades, rebirth) go in sibling modules in this folder.
+-- Balance tables live in sibling modules; this module re-exports them.
 
-return table.freeze({
+local Types = require(script.Parent.Types)
+
+local Config = {
+	SCHEMA_VERSION = 1,
 	AUTOSAVE_INTERVAL = 60,
-})
+
+	-- essence
+	BASE_ESSENCE_VALUE = 1,
+	BASE_SPAWN_INTERVAL = 2, -- seconds
+	MIN_SPAWN_INTERVAL = 0.08,
+	BASE_SPAWN_AMOUNT = 1,
+	BASE_FIELD_CAPACITY = 25,
+	MAX_FIELD_CAPACITY = 400, -- hard cap for performance
+	BASE_COLLECT_RANGE = 8, -- studs
+	BASE_WALK_SPEED = 18,
+	COLLECT_RANGE_TOLERANCE = 6, -- extra studs the server allows for latency
+	MAGNET_BASE_INTERVAL = 5, -- seconds at magnet level 1
+	MAGNET_STEP = 0.4, -- seconds removed per extra magnet level
+	MAGNET_COLLECT_COUNT = 8, -- essences grabbed per magnet pulse
+
+	-- ascension
+	ASCEND_REQUIREMENT = 1e5, -- essence earned this ascension
+	ASCEND_SHARD_DIVISOR = 1e5,
+	ASCEND_SHARD_EXPONENT = 0.45, -- shards = floor((essenceThisAscension / divisor)^exponent) * shardMult
+
+	-- transcendence
+	TRANSCEND_MIN_ASCENSIONS = 10,
+	TRANSCEND_ESSENCE_REQUIREMENT = 1e18, -- essence earned this ascension
+	TRANSCEND_AETHER_EXPONENT = 1.6, -- aether = floor((ascensions / 10)^exp * (log10(essence) - 17)) * aetherMult
+
+	-- energy / runes / titles
+	BASE_ENERGY_PER_SECOND = 1,
+	BASE_RUNE_INTERVAL = 1, -- seconds per open
+	MIN_RUNE_INTERVAL = 0.05,
+	BASE_RUNE_BULK = 1,
+	BASE_TITLE_COOLDOWN = 2, -- seconds between rolls
+	MIN_TITLE_COOLDOWN = 0.5,
+
+	-- offline earnings
+	OFFLINE_CAP_SECONDS = 8 * 3600,
+	OFFLINE_RATE = 0.25, -- fraction of estimated active income
+
+	Currencies = require(script.Currencies),
+	EssenceTiers = require(script.EssenceTiers),
+	Upgrades = require(script.Upgrades),
+	Zones = require(script.Zones),
+	Fields = require(script.Fields),
+	Runes = require(script.Runes),
+	RuneMilestones = require(script.RuneMilestones),
+	Titles = require(script.Titles),
+}
+
+export type Config = typeof(Config)
+
+-- keep Types referenced so the analyzer links the definitions
+local _ = Types
+
+return table.freeze(Config)

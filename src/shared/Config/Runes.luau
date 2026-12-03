@@ -1,0 +1,108 @@
+--!strict
+-- Runes opened at the Rune Sanctum altar. Boost = 1 + perStack * sqrt(count) for multiplier
+-- stats; for additive stats (runeBulk, collectRange) the bonus is floor(perStack * sqrt(count)).
+local Types = require(script.Parent.Parent.Types)
+
+local list: { Types.RuneDef } = {
+	{
+		id = "dawn",
+		name = "Rune of Dawn",
+		order = 1,
+		chance = 2,
+		stat = "essenceMult",
+		perStack = 0.05,
+		color = Color3.fromRGB(255, 245, 220),
+	},
+	{
+		id = "ember",
+		name = "Ember Rune",
+		order = 2,
+		chance = 5,
+		stat = "spawnSpeed",
+		perStack = 0.004,
+		color = Color3.fromRGB(255, 120, 50),
+	},
+	{
+		id = "tide",
+		name = "Tide Rune",
+		order = 3,
+		chance = 12,
+		stat = "shardMult",
+		perStack = 0.03,
+		color = Color3.fromRGB(70, 160, 255),
+	},
+	{
+		id = "gale",
+		name = "Gale Rune",
+		order = 4,
+		chance = 30,
+		stat = "runeSpeed",
+		perStack = 0.02,
+		color = Color3.fromRGB(170, 255, 230),
+	},
+	{
+		id = "verdant",
+		name = "Verdant Rune",
+		order = 5,
+		chance = 80,
+		stat = "energyMult",
+		perStack = 0.05,
+		color = Color3.fromRGB(90, 255, 110),
+	},
+	{
+		id = "dusk",
+		name = "Dusk Rune",
+		order = 6,
+		chance = 250,
+		stat = "titleLuck",
+		perStack = 0.02,
+		color = Color3.fromRGB(180, 90, 255),
+	},
+	{
+		id = "frost",
+		name = "Frost Rune",
+		order = 7,
+		chance = 800,
+		stat = "essenceMult",
+		perStack = 0.2,
+		color = Color3.fromRGB(170, 235, 255),
+	},
+	{
+		id = "storm",
+		name = "Storm Rune",
+		order = 8,
+		chance = 3000,
+		stat = "runeLuck",
+		perStack = 0.02,
+		color = Color3.fromRGB(255, 230, 70),
+	},
+	{
+		id = "void",
+		name = "Void Rune",
+		order = 9,
+		chance = 12000,
+		stat = "shardMult",
+		perStack = 0.3,
+		color = Color3.fromRGB(60, 20, 120),
+	},
+	{
+		id = "astral",
+		name = "Astral Rune",
+		order = 10,
+		chance = 60000,
+		stat = "essenceMult",
+		perStack = 2,
+		color = Color3.fromRGB(90, 230, 255),
+	},
+	{
+		id = "primordial",
+		name = "Primordial Rune",
+		order = 11,
+		chance = 500000,
+		stat = "titleLuck",
+		perStack = 0.5,
+		color = Color3.fromRGB(255, 60, 220),
+	},
+}
+
+return table.freeze(list)
