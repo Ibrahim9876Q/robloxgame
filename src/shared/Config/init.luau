@@ -41,6 +41,26 @@ local Config = {
 	BASE_TITLE_COOLDOWN = 3, -- seconds between rolls
 	MIN_TITLE_COOLDOWN = 0.5,
 
+	-- collect combo: each pickup within COMBO_TIMEOUT of the last adds 1 to the combo.
+	-- essence multiplier = min(COMBO_MAX_MULT, 1 + COMBO_MULT_PER_LOG * log10(1 + combo))
+	COMBO_TIMEOUT = 2.5,
+	COMBO_MULT_PER_LOG = 0.6,
+	COMBO_MAX_MULT = 3,
+	COMBO_RANKS = table.freeze({
+		{ combo = 0, rank = "F" },
+		{ combo = 10, rank = "D" },
+		{ combo = 25, rank = "C" },
+		{ combo = 50, rank = "B" },
+		{ combo = 100, rank = "A" },
+		{ combo = 250, rank = "S" },
+		{ combo = 500, rank = "SS" },
+		{ combo = 1000, rank = "SSS" },
+	}),
+
+	-- collection bonuses (multiplicative essence boosts)
+	TITLE_INDEX_BONUS = 0.04, -- +4% essence per unique title owned
+	RUNE_INDEX_BONUS = 0.05, -- +5% essence per unique rune discovered
+
 	-- offline earnings
 	OFFLINE_CAP_SECONDS = 8 * 3600,
 	OFFLINE_RATE = 0.25, -- fraction of estimated active income

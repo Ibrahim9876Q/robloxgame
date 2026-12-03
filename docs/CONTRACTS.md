@@ -100,6 +100,15 @@ Client → server (server validates every argument's type and range, rate-limits
 - `SetSetting(key: string, value: boolean)` — keys: autoRoll, reducedEffects, hideOtherAuras, autoAscend
 - `RequestSnapshot()`
 
+**Combo (phase 3):** EssenceService tracks each player's collect combo server-side (Config
+COMBO_*): every confirmed pickup within COMBO_TIMEOUT of the previous adds to it, otherwise it
+resets; the combo multiplier scales essence gained. It is mirrored as player attributes
+`Combo` (number) and `ComboRank` (string from Config.COMBO_RANKS) for the HUD.
+
+**Collection bonuses (phase 3):** Stats.compute multiplies essence by
+`(1 + TITLE_INDEX_BONUS)^uniqueTitlesOwned * (1 + RUNE_INDEX_BONUS)^uniqueRunesDiscovered`
+and reports them in `multipliers` under the StatIds `titleIndex` and `runeIndex`.
+
 The equipped title is also mirrored to the player as attribute `Player:GetAttribute("Title")`
 (string or nil) so every client can render everyone's aura. The essence tier is mirrored as
 `Player:GetAttribute("EssenceTier")` (number).

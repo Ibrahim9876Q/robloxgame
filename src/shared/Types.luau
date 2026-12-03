@@ -124,6 +124,8 @@ export type StatId =
 	| "aetherMult"
 	| "keepEssenceUpgrades"
 	| "autoAscend"
+	| "titleIndex" -- collection bonus from unique titles (display in multipliers)
+	| "runeIndex" -- collection bonus from unique runes (display in multipliers)
 
 -- ---------- saved player data ----------
 
