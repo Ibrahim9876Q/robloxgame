@@ -186,7 +186,7 @@ function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 			frame = CFrame.lookAt(center, center + direction),
 			accent = zone.accent,
 			stone = level.stone:Lerp(zone.accent, 0.14),
-			material = if zone.floor == 2 then Enum.Material.Slate else Enum.Material.Marble,
+			material = level.material,
 			radius = site.radius,
 		}
 		island.geometry:SetAttribute("Floor", zone.floor)
@@ -204,6 +204,9 @@ function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 			Ground.at(island, site.target.X, 0, site.target.Y)
 		)
 		Ground.build(island, 6029 + index * 1327)
+		if zone.floor > 1 then
+			Ground.markArrival(island)
+		end
 		if site.tree then
 			Courts.build(island, trees, site.tree, zone.name)
 			local tree = trees:FindFirstChild(site.tree)

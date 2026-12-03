@@ -12,11 +12,11 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 	local field = Ground.at(island, -46, 0.055, -42)
 	Build.part(
 		parent,
-		"Starfall Slate",
+		"Starfall Paving",
 		Vector3.new(64, 0.5, 47),
 		island.frame * CFrame.new(-46, -0.195, -42),
-		Enum.Material.Slate,
-		Color3.fromRGB(106, 101, 96),
+		Enum.Material.Concrete,
+		Color3.fromRGB(154, 143, 131),
 		true
 	)
 	Ground.field(ctx, island, "star_field", field, Vector2.new(64, 47))
@@ -54,7 +54,7 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 		22,
 		0.56,
 		Enum.Material.Sandstone,
-		Color3.fromRGB(138, 118, 95),
+		Color3.fromRGB(164, 145, 119),
 		true
 	)
 	Ground.activityRing(island, "Outer Galaxy Ring", dais, 21.25)

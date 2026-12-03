@@ -29,7 +29,7 @@ local function walkway(
 	local finish = Ground.at(island, to.X, 0.075, to.Y)
 	local frame = CFrame.lookAt(start:Lerp(finish, 0.5), finish)
 	local distance = (finish - start).Magnitude
-	local stone = island.stone:Lerp(Build.bone, 0.4)
+	local stone = island.stone:Lerp(Build.bone, 0.19)
 	Build.part(
 		parent,
 		"Processional Paving",
@@ -45,10 +45,10 @@ local function walkway(
 		Build.part(
 			parent,
 			"Path Inset",
-			Vector3.new(0.38, 0.08, distance),
+			Vector3.new(0.28, 0.08, distance),
 			frame * CFrame.new(x, 0.046, 0),
 			Enum.Material.Neon,
-			island.accent
+			island.accent:Lerp(stone, 0.34)
 		).Transparency =
 			0.16
 	end
@@ -74,7 +74,7 @@ local function treeCourt(island: Ground.Island, trees: Model, treeId: string)
 		"Court Floor",
 		Vector3.new(COURT_WIDTH, 0.6, COURT_LENGTH),
 		frame * CFrame.new(COURT_X, COURT_TOP - 0.34, COURT_CENTER_Z),
-		Enum.Material.Slate,
+		island.material,
 		island.stone:Lerp(Build.bone, 0.18),
 		true
 	).CastShadow =
@@ -89,13 +89,13 @@ local function treeCourt(island: Ground.Island, trees: Model, treeId: string)
 	local pitch = COURT_WIDTH / 6
 	for column = 0, 5 do
 		local x = (column - 2.5) * pitch
-		local stone = island.stone:Lerp(Build.bone, if column % 2 == 0 then 0.37 else 0.19)
+		local stone = island.stone:Lerp(Build.bone, if column % 2 == 0 then 0.29 else 0.13)
 		Build.part(
 			parent,
 			"Pearl Paving",
 			Vector3.new(pitch - 0.26, 0.06, COURT_LENGTH - 0.25),
 			frame * CFrame.new(COURT_X + x, COURT_TOP - 0.03, COURT_CENTER_Z),
-			Enum.Material.Marble,
+			island.material,
 			stone
 		)
 	end
@@ -158,16 +158,18 @@ local function treeCourt(island: Ground.Island, trees: Model, treeId: string)
 	)
 end
 
-local function landing(island: Ground.Island, title: string)
+local function landing(island: Ground.Island, title: string, treeId: string)
 	local parent = Build.folder(island.geometry, "Landing Court")
 	local frame = island.frame
 	walkway(island, parent, Vector2.new(0, island.radius - 1), Vector2.new(0, 68), 30)
 	walkway(island, parent, Vector2.new(-44, ENTRY_Z), Vector2.new(COURT_X + 5, ENTRY_Z), 10)
 	walkway(island, parent, Vector2.new(-14, 49), Vector2.new(-14, -67), 7)
 
+	local litSide = if treeId == "galaxy" then -1 else 1
 	for _, side in { -1, 1 } do
 		local x = side * 15.5
-		Props.lantern(parent, Ground.at(island, side * 17.2, 0, 64), island.accent, side == 1)
+		local glow = if treeId == "galaxy" then Color3.fromRGB(255, 229, 193) else island.accent
+		Props.lantern(parent, Ground.at(island, side * 17.2, 0, 64), glow, side == litSide)
 		Props.pier(parent, frame * CFrame.new(x, 0, 76), 9.6, 1.85)
 		Ground.crystal(island, Ground.at(island, side * 23, 0, 73), 12.6, 2.85, frame.Rotation)
 	end
@@ -184,7 +186,7 @@ end
 
 function Courts.build(island: Ground.Island, trees: Model, treeId: string, title: string)
 	treeCourt(island, trees, treeId)
-	landing(island, title)
+	landing(island, title, treeId)
 end
 
 return Courts

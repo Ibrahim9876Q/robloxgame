@@ -38,6 +38,7 @@ function Masonry.field(
 	width: number,
 	accent: Color3
 )
+	local pale = id == "pale_field"
 	local foundation = Masonry.deck(
 		parent,
 		"Field Foundation",
@@ -45,8 +46,8 @@ function Masonry.field(
 		width + 0.3,
 		width + 0.3,
 		2.6,
-		Enum.Material.Slate,
-		Build.slate,
+		if pale then Enum.Material.Slate else Enum.Material.Concrete,
+		if pale then Build.slate else Build.ash,
 		id
 	)
 	-- The lower apron bridges the voxel clearance at the field edge.

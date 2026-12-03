@@ -136,16 +136,7 @@ function PlazaFinish.build(island: Ground.Island, directory: Part)
 	local color = island.accent
 	dressDirectory(directory, color, island.stone)
 
-	-- Recess the continuous rim below the bridge decks so its light reads in profile.
-	Build.disc(
-		parent,
-		"Arrival Edge Rim",
-		island.frame.Position - Vector3.yAxis * 0.44,
-		island.radius + 0.17,
-		0.30,
-		Enum.Material.Neon,
-		color:Lerp(island.stone, 0.3)
-	)
+	Ground.edgeRim(island)
 	for _, side in { -1, 1 } do
 		flank(island, side)
 		for _, offset in { -1, 1 } do

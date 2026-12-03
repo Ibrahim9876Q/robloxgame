@@ -12,6 +12,7 @@ export type Floor = {
 	radius: number,
 	color: Color3,
 	stone: Color3,
+	material: Enum.Material,
 	name: string,
 }
 
@@ -21,20 +22,23 @@ FloorPlazas.levels = {
 		radius = 119,
 		color = Color3.fromRGB(160, 220, 255),
 		stone = Color3.fromRGB(107, 112, 129),
+		material = Enum.Material.Slate,
 		name = "Pale Hollow",
 	},
 	{
 		center = Vector3.new(40, 220, 30),
 		radius = 65,
 		color = Color3.fromRGB(255, 192, 97),
-		stone = Color3.fromRGB(126, 102, 96),
+		stone = Color3.fromRGB(161, 145, 130),
+		material = Enum.Material.Limestone,
 		name = "Ascension Terrace",
 	},
 	{
 		center = Vector3.new(78, 440, -10),
 		radius = 63,
 		color = Color3.fromRGB(150, 166, 255),
-		stone = Color3.fromRGB(100, 105, 142),
+		stone = Color3.fromRGB(145, 155, 177),
+		material = Enum.Material.Concrete,
 		name = "Transcendence Crown",
 	},
 } :: { Floor }
@@ -109,8 +113,8 @@ function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, 
 		geometry = Build.model(geometry, "Arrival Plaza", Enum.ModelStreamingMode.Default),
 		frame = CFrame.new(center),
 		accent = floor.color,
-		stone = if index == 1 then floor.stone else floor.stone:Lerp(Build.bone, 0.14),
-		material = Enum.Material.Slate,
+		stone = floor.stone,
+		material = floor.material,
 		radius = floor.radius,
 	}
 	Ground.build(island, 9401 + index)
@@ -125,8 +129,8 @@ function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, 
 		center - Vector3.yAxis * 0.65,
 		26,
 		1.6,
-		Enum.Material.Marble,
-		floor.stone:Lerp(Build.bone, 0.32),
+		floor.material,
+		floor.stone:Lerp(Build.bone, 0.21),
 		true
 	)
 	Build.ring(

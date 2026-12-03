@@ -15,12 +15,12 @@ local function tiles(parent: Instance, center: Vector3, width: number, id: strin
 	local astral = id == "astral_field"
 	local light = if pale
 		then Color3.fromRGB(124, 130, 140)
-		elseif astral then Color3.fromRGB(91, 101, 116)
-		else Color3.fromRGB(102, 97, 110)
+		elseif astral then Color3.fromRGB(133, 150, 169)
+		else Color3.fromRGB(149, 132, 133)
 	local dark = if pale
 		then Color3.fromRGB(89, 97, 109)
-		elseif astral then Color3.fromRGB(65, 73, 87)
-		else Color3.fromRGB(73, 72, 86)
+		elseif astral then Color3.fromRGB(104, 119, 141)
+		else Color3.fromRGB(116, 103, 115)
 	for row = 0, 5 do
 		for column = 0, 5 do
 			local x = (column - 2.5) * pitch
@@ -33,7 +33,7 @@ local function tiles(parent: Instance, center: Vector3, width: number, id: strin
 					"Honed Plot Tile",
 					Vector3.new(pitch - 0.17, 0.11, pitch - 0.17),
 					plot,
-					Enum.Material.Marble,
+					if pale then Enum.Material.Marble else Enum.Material.Concrete,
 					tone
 				)
 				if

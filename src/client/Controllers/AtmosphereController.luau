@@ -8,11 +8,23 @@ local Workspace = game:GetService("Workspace")
 local StateController = require(script.Parent.StateController)
 
 local AtmosphereController = {}
-local GRADE_TIME = TweenInfo.new(1.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-local grades = {
+local TRANSITION = TweenInfo.new(1.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local floorTints = {
 	Color3.fromRGB(244, 244, 255),
-	Color3.fromRGB(255, 226, 198),
-	Color3.fromRGB(218, 223, 255),
+	Color3.fromRGB(255, 248, 237),
+	Color3.fromRGB(238, 245, 255),
+}
+local upperLighting = {
+	[2] = {
+		Ambient = Color3.fromRGB(119, 111, 108),
+		OutdoorAmbient = Color3.fromRGB(158, 145, 134),
+		ExposureCompensation = 0.28,
+	},
+	[3] = {
+		Ambient = Color3.fromRGB(108, 118, 145),
+		OutdoorAmbient = Color3.fromRGB(139, 153, 180),
+		ExposureCompensation = 0.27,
+	},
 }
 
 function AtmosphereController.init() end
@@ -26,8 +38,14 @@ function AtmosphereController.start()
 
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "Floor Tint"
+	grade.TintColor = floorTints[1]
 	grade.Parent = Lighting
 
+	local spawnLighting = {
+		Ambient = Lighting.Ambient,
+		OutdoorAmbient = Lighting.OutdoorAmbient,
+		ExposureCompensation = Lighting.ExposureCompensation,
+	}
 	local beams: { Beam } = {}
 	local emitters: { ParticleEmitter } = {}
 	for _, instance in sky:GetDescendants() do
@@ -39,8 +57,19 @@ function AtmosphereController.start()
 	end
 
 	local reduced = false
-	local currentFloor = 0
-	local tween: Tween? = nil
+	local currentFloor = 1
+	local tintTween: Tween? = nil
+	local lightingTween: Tween? = nil
+	local function cancelTransition()
+		if tintTween then
+			tintTween:Destroy()
+			tintTween = nil
+		end
+		if lightingTween then
+			lightingTween:Destroy()
+			lightingTween = nil
+		end
+	end
 	local player = Players.LocalPlayer
 	local function syncSettings()
 		local state = StateController.get()
@@ -67,13 +96,18 @@ function AtmosphereController.start()
 				local floor = if height < 110 then 1 elseif height < 330 then 2 else 3
 				if floor ~= currentFloor then
 					currentFloor = floor
-					if tween then
-						tween:Destroy()
-					end
-					local nextTween =
-						TweenService:Create(grade, GRADE_TIME, { TintColor = grades[floor] })
-					tween = nextTween
-					nextTween:Play()
+					cancelTransition()
+					local nextTint =
+						TweenService:Create(grade, TRANSITION, { TintColor = floorTints[floor] })
+					local nextLighting = TweenService:Create(
+						Lighting,
+						TRANSITION,
+						upperLighting[floor] or spawnLighting
+					)
+					tintTween = nextTint
+					lightingTween = nextLighting
+					nextTint:Play()
+					nextLighting:Play()
 				end
 				for _, emitter in emitters do
 					local carrier = emitter.Parent
@@ -105,9 +139,10 @@ function AtmosphereController.start()
 		if coroutine.status(watcher) ~= "dead" then
 			task.cancel(watcher)
 		end
-		if tween then
-			tween:Destroy()
-		end
+		cancelTransition()
+		Lighting.Ambient = spawnLighting.Ambient
+		Lighting.OutdoorAmbient = spawnLighting.OutdoorAmbient
+		Lighting.ExposureCompensation = spawnLighting.ExposureCompensation
 		grade:Destroy()
 	end
 	worldConnection = world.Destroying:Connect(cleanup)

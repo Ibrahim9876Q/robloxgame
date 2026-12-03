@@ -34,6 +34,37 @@ function Ground.at(island: Island, x: number, y: number, z: number): Vector3
 	return island.frame:PointToWorldSpace(Vector3.new(x, y, z))
 end
 
+function Ground.edgeRim(island: Island)
+	-- Keep the glowing top just below the walking surface to reveal only the outer lip.
+	local rim = Build.disc(
+		island.geometry,
+		"Arrival Edge Rim",
+		island.frame.Position - Vector3.yAxis * 0.29,
+		island.radius + 0.36,
+		0.38,
+		Enum.Material.Neon,
+		island.accent:Lerp(island.stone, 0.44)
+	)
+	rim.Transparency = 0.16
+end
+
+function Ground.markArrival(island: Island)
+	Ground.edgeRim(island)
+	for _, side in { -1, 1 } do
+		local line = Build.stroke(
+			island.geometry,
+			"Island Arrival Inlay",
+			Ground.at(island, side * 4.4, 0.115, island.radius - 17),
+			Ground.at(island, side * 8.2, 0.115, island.radius - 31),
+			0.29,
+			0.08,
+			Enum.Material.Neon,
+			island.accent:Lerp(island.stone, 0.45)
+		)
+		line.Transparency = 0.21
+	end
+end
+
 function Ground.field(
 	ctx: Build.Context,
 	island: Island,
