@@ -104,6 +104,8 @@ local function update(
 					string.find(message, "studioaccesstoapisnotallowed", 1, true)
 					or string.find(message, "studio access to apis is not allowed", 1, true)
 					or string.find(message, "access to api services is not enabled", 1, true)
+					-- wording in a published place opened in Studio with API access off
+					or string.find(message, "api access is not enabled", 1, true)
 				)
 			then
 				return nil, "studio access"
