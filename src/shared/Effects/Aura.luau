@@ -16,12 +16,12 @@ local auraHeights: { [string]: number } = {
 	emberheart = 8.2,
 	frostveil = 9.5,
 	stormborn = 12.2,
-	duskweaver = 12.6,
+	duskweaver = 9.7,
 	solaris = 16.8,
 	voidtouched = 12.25,
 	starforged = 9.2,
 	eclipse = 9,
-	celestial_crown = 17.5,
+	celestial_crown = 10.85,
 	primordial = 22.5,
 }
 
@@ -178,7 +178,7 @@ local function mountLayer(
 			)
 		end)
 	end
-	if title.order >= 10 and layer.dim then
+	if (title.order >= 10 or title.id == "duskweaver") and layer.dim then
 		Air.clearNearCamera(emitter, attachment, steps, 3.3 + layer.size * 0.5)
 	end
 end
@@ -233,7 +233,7 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 		Shapes.build(pivot, title, height, steps)
 		if title.order >= 5 then
 			local color = if title.id == "voidtouched" then title.secondary else title.primary
-			local major = title.order >= 10
+			local softLight = title.order >= 10 or title.id == "duskweaver"
 			local center = Fx.attach(
 				pivot,
 				Vector3.new(0, if title.id == "voidtouched" then 6.8 else height * 0.3, 0)
@@ -241,12 +241,12 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 			local light = Fx.light(
 				center,
 				color,
-				if major then 12.5 else 8 + title.order * 1.05,
-				if major then 0.92 else 0.75 + title.order * 0.11
+				if softLight then 12.5 else 8 + title.order * 1.05,
+				if softLight then 0.92 else 0.75 + title.order * 0.11
 			)
 			if title.order >= 8 then
-				local brightness = if major then 0.87 else 0.63 + title.order * 0.093
-				local pulse = if major then 0.21 else 0.45
+				local brightness = if softLight then 0.87 else 0.63 + title.order * 0.093
+				local pulse = if softLight then 0.21 else 0.45
 				table.insert(steps, function(t)
 					light.Brightness = brightness
 						+ pulse * math.sin(t * (if title.id == "stormborn" then 21 else 2.1))

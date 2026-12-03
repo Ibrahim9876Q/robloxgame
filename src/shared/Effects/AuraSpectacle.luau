@@ -23,9 +23,14 @@ type Style = {
 
 local groundStyles: { [string]: Style } = {
 	emberheart = { radius = 7.6, mark = "vortex", accent = "shockwave" },
-	frostveil = { radius = 8.1, mark = "rune", accent = "shockwave" },
+	frostveil = {
+		radius = 6.7,
+		ink = Color3.fromRGB(95, 186, 254),
+		mark = "rune",
+		accent = "shockwave",
+	},
 	stormborn = { radius = 9, mark = "rune", accent = "vortex" },
-	duskweaver = { radius = 9.6, mark = "vortex", accent = "rune" },
+	duskweaver = { radius = 7.65, mark = "vortex", accent = "rune" },
 	solaris = { radius = 9, mark = "rune", accent = "shockwave" },
 	voidtouched = {
 		radius = 10.5,
@@ -47,10 +52,10 @@ local groundStyles: { [string]: Style } = {
 		accent = "shockwave",
 	},
 	celestial_crown = {
-		radius = 11,
-		ink = Color3.fromRGB(255, 217, 131),
+		radius = 11.65,
+		ink = Color3.fromRGB(255, 193, 71),
 		mark = "rune",
-		accent = "vortex",
+		accent = "shockwave",
 	},
 	primordial = {
 		radius = 13.5,
@@ -183,6 +188,61 @@ local function shootingStars(pivot: BasePart, color: ColorSequence, steps: { Ste
 	end)
 end
 
+local function duskTendrils(pivot: BasePart, steps: { Step })
+	local tint = ColorSequence.new(Color3.fromRGB(65, 38, 151), Color3.fromRGB(159, 58, 217))
+	local highlights =
+		ColorSequence.new(Color3.fromRGB(249, 135, 233), Color3.fromRGB(126, 70, 234))
+	for i = 1, 4 do
+		local side = if i % 2 == 0 then 1 else -1
+		local upper = i > 2
+		local y = if upper then 4.7 else 2.25
+		local from = Fx.attach(pivot, Vector3.new(side * 0.78, y, 0.78))
+		from.CFrame = CFrame.fromMatrix(
+			from.Position,
+			Vector3.new(side * 0.83, if upper then -0.29 else 0.39, 0.49).Unit,
+			Vector3.yAxis
+		)
+		local tip = Fx.attach(pivot, Vector3.zero)
+		local body = Fx.beam(from, tip, tint, if upper then 1.64 else 1.27, 0.065)
+		body.Name = "Dusk Smoke Tendril"
+		body.LightEmission = 0.22
+		body.Brightness = 1.12
+		body.Segments = 16
+		body.CurveSize0, body.CurveSize1 = 3.3, 2.7
+		body.Transparency = NumberSequence.new(0.37, 0.87)
+		Textures.bind(body, "wisp")
+		body.TextureSpeed = -0.65
+		local thread = Fx.beam(from, tip, highlights, 0.135, 0.019)
+		thread.CurveSize0, thread.CurveSize1 = 3.8, 2.16
+		thread.Segments = 14
+		thread.LightEmission = 0.54
+		thread.Transparency = NumberSequence.new(0.39, 0.91)
+		local cloud, plume = Air.layer(pivot, "wisp", tint, 7, 2.72, 1.22, 1.32, 0.38, Vector3.zero)
+		plume.RotSpeed = NumberRange.new(-24, 28)
+		plume.LightEmission = 0.22
+		local dust, stars =
+			Air.layer(pivot, "star", highlights, 7, 0.36, 1.35, 1.28, 0.24, Vector3.zero)
+		table.insert(steps, function(t)
+			local beat = t * 1.47 + i * 1.7
+			local edge = Vector3.new(
+				side * (if upper then 5.22 else 4.42),
+				y + (if upper then 1.02 else -0.21) + math.sin(beat) * 0.9,
+				2.45 + 0.52 * math.cos(beat)
+			)
+			tip.CFrame = CFrame.fromMatrix(
+				edge,
+				Vector3.new(side * 0.52, if upper then 0.74 else -0.69, -0.23).Unit,
+				Vector3.yAxis
+			)
+			cloud.Position = from.Position:Lerp(edge, 0.56)
+				+ Vector3.new(0, -0.40 + 0.19 * math.sin(beat), 0.77)
+			dust.Position = from.Position:Lerp(edge, 0.52 + 0.28 * math.sin(beat * 0.82))
+		end)
+		Air.clearNearCamera(plume, cloud, steps, 4.25)
+		Air.clearNearCamera(stars, dust, steps, 2.7)
+	end
+end
+
 function Spectacle.build(pivot: BasePart, title: Types.TitleDef, steps: { Step }, lite: boolean)
 	local style = groundStyles[title.id]
 	if not style then
@@ -190,7 +250,11 @@ function Spectacle.build(pivot: BasePart, title: Types.TitleDef, steps: { Step }
 	end
 	local order = title.order
 	local color = style.ink or title.primary
-	local accent = if title.id == "eclipse" then Color3.fromRGB(255, 125, 52) else title.secondary
+	local accent = if title.id == "eclipse"
+		then Color3.fromRGB(255, 125, 52)
+		elseif title.id == "celestial_crown" then Color3.fromRGB(255, 222, 110)
+		elseif title.id == "duskweaver" then Color3.fromRGB(192, 85, 178)
+		else title.secondary
 	local tint = ColorSequence.new(color, accent)
 	floorSeal(pivot, style, color, accent, order, lite)
 	if lite then
@@ -220,23 +284,29 @@ function Spectacle.build(pivot: BasePart, title: Types.TitleDef, steps: { Step }
 	elseif key == "frostveil" then
 		for i = 1, 2 do
 			local snow, flakes =
-				Air.layer(pivot, "star", tint, 17, 0.65, 2.55, 3.4, 0.3, Vector3.zero)
+				Air.layer(pivot, "star", tint, 19, 0.59, 2.26, 2.85, 0.25, Vector3.zero)
 			flakes.EmissionDirection = Enum.NormalId.Bottom
-			Air.orbit(snow, steps, 5.5, 7.5, 1.08, i * math.pi)
+			flakes.Acceleration = Vector3.new(0.46, -0.69, 0)
+			Air.orbit(snow, steps, 4.65, 6.75, 1.08, i * math.pi)
+			Air.clearNearCamera(flakes, snow, steps, 3.6)
 		end
-		local mist = Air.layer(
+		local mist, vapor = Air.layer(
 			pivot,
 			"wisp",
 			ColorSequence.new(color, Color3.fromRGB(87, 166, 233)),
 			11,
-			6.2,
-			2.15,
-			1.9,
-			0.65,
+			3.1,
+			1.65,
+			1.28,
+			0.51,
 			Vector3.zero
 		)
-		Air.orbit(mist, steps, 4.75, 0.25, -2.1, 0)
-		Relics.orbit(pivot, accent, 5.9, 8, steps, false)
+		table.insert(steps, function(t)
+			local a = -2.1 * t
+			mist.Position =
+				Vector3.new(3.7 * math.cos(a), 0.51 + 0.15 * math.sin(a * 2), 3.7 * math.sin(a))
+		end)
+		Air.clearNearCamera(vapor, mist, steps, 4.3)
 	elseif key == "stormborn" then
 		local sparks = Air.layer(
 			pivot,
@@ -252,23 +322,7 @@ function Spectacle.build(pivot: BasePart, title: Types.TitleDef, steps: { Step }
 		Air.orbit(sparks, steps, 5.9, 3.1, -4.3, 1.85)
 		pillars(pivot, tint, 6.55, 9.1, 4, steps)
 	elseif key == "duskweaver" then
-		for i = 1, 3 do
-			local smoke = Air.layer(pivot, "wisp", tint, 10, 6.9, 2.4, 1.65, 0.65, Vector3.zero)
-			Air.orbit(smoke, steps, 5.25, 1.6 + i, -1.65, i * arc / 3)
-		end
-		local eyes = Air.layer(
-			pivot,
-			"star",
-			ColorSequence.new(accent, color),
-			18,
-			0.6,
-			2,
-			3.5,
-			0.26,
-			Vector3.zero
-		)
-		Air.orbit(eyes, steps, 5.7, 2.6, 1.8, 0)
-		Relics.orbit(pivot, accent, 6.4, 6, steps, true)
+		duskTendrils(pivot, steps)
 	elseif key == "solaris" then
 		pillars(pivot, ColorSequence.new(Fx.white, color), 6.9, 13.3, 6, steps, true)
 		local corona, glow = Air.layer(pivot, "glow", tint, 8, 2.9, 1.0, 1.75, 0.57, Vector3.zero)
@@ -311,14 +365,6 @@ function Spectacle.build(pivot: BasePart, title: Types.TitleDef, steps: { Step }
 		Air.clearNearCamera(embers, inferno, steps, 5)
 		pillars(pivot, tint, 6.7, 10.5, 4, steps, true)
 		Relics.orbit(pivot, color, 6.1, 6, steps, false)
-	elseif key == "celestial_crown" then
-		local glitter, sparks =
-			Air.layer(pivot, "star", Fx.rainbow, 26, 0.73, 1.45, 2.4, 0.13, Vector3.zero)
-		Air.orbit(glitter, steps, 5.7, 4.8, -1.35, 0)
-		Air.clearNearCamera(sparks, glitter, steps, 4.2)
-		pillars(pivot, Fx.rainbow, 6.2, 14.2, 5, steps, true)
-		Relics.orbit(pivot, Color3.fromRGB(180, 231, 255), 6.7, 7, steps, false)
-		shootingStars(pivot, Fx.rainbow, steps, 0.9)
 	end
 end
 

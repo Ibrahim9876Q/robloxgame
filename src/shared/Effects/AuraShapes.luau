@@ -3,15 +3,16 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
+local Crown = require(script.Parent.AuraCrown)
 local Fx = require(script.Parent.Primitives)
 local Geometry = require(script.Parent.Geometry)
+local Tide = require(script.Parent.AuraTide)
 
 local AuraShapes = {}
 
 type Step = (elapsed: number) -> ()
 type Circle = Geometry.Circle
 
-local gold = Color3.fromRGB(255, 206, 94)
 local flat = CFrame.identity
 local upright = CFrame.Angles(math.pi * 0.5, 0, 0)
 
@@ -150,37 +151,33 @@ local function eclipseRing(pivot: BasePart, height: number, corona: ColorSequenc
 end
 
 local function crystals(pivot: BasePart, color: Color3)
-	for i = 1, 10 do
-		local angle = i * math.pi / 5
-		local height = if i % 3 == 0 then 0.88 else 0.46
-		local c = CFrame.Angles(0, angle, 0)
-			* CFrame.new(0, height * 0.4, 2.25)
-			* CFrame.Angles(0.27, 0, math.pi / 4)
-		local shard =
-			Fx.part("Frost Crystal", Vector3.new(0.13, height, 0.17), pivot.CFrame * c, color, 0.24)
-		Fx.weld(shard, pivot)
-		shard.Parent = pivot
-	end
-end
-
-local function ribbons(pivot: BasePart, timeline: { Step }, height: number)
-	for side = -1, 1, 2 do
-		for layer = 1, 3 do
-			local a = Fx.attach(pivot, Vector3.new(side * 0.37, height * 0.54, 0.68))
-			local b = Fx.attach(pivot, Vector3.zero)
-			local ribbon = Fx.beam(a, b, Fx.rainbow, 0.29, 0.04)
-			ribbon.Segments = 14
-			ribbon.Brightness = 1
-			ribbon.CurveSize0 = side * (1.3 + layer * 0.24)
-			ribbon.CurveSize1 = -side * 1.85
-			ribbon.Transparency = NumberSequence.new(0.15, 0.72)
-			table.insert(timeline, function(t)
-				b.Position = Vector3.new(
-					side * (2.8 + layer * 0.51),
-					height * 0.57 + layer * 0.68 + math.sin(t * 2 + layer) * 0.32,
-					1.18
+	for i = 1, 8 do
+		local radial = CFrame.Angles(0, i * math.pi / 4 + 0.18, 0)
+		for j = 1, 2 do
+			local tall = j == 1
+			local height = if tall then 1.48 + (i % 3) * 0.39 else 0.82 + (i % 2) * 0.33
+			local c = radial
+				* CFrame.new(
+					if tall then -0.2 else 0.38,
+					height * 0.45 + 0.15,
+					if tall then 4.72 else 5.16
 				)
-			end)
+				* CFrame.Angles(if tall then 0.26 else 0.45, 0.55, if tall then -0.19 else 0.4)
+			local shard = Fx.part(
+				"Frost Crystal",
+				Vector3.new(0.42 + height * 0.2, height, 0.66),
+				pivot.CFrame * c,
+				if tall then color else Color3.fromRGB(54, 181, 254),
+				if tall then 0.22 else 0.31
+			)
+			if tall then
+				shard.Material = Enum.Material.Ice
+			end
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Wedge
+			mesh.Parent = shard
+			Fx.weld(shard, pivot)
+			shard.Parent = pivot
 		end
 	end
 end
@@ -219,29 +216,6 @@ local function petals(
 	end)
 end
 
-local function bubbles(pivot: BasePart, steps: { Step }, color: Color3)
-	local beads: { Part } = table.create(6)
-	for i = 1, 6 do
-		local bead =
-			Fx.part("Water Bubble", Vector3.one * (0.18 + i * 0.025), pivot.CFrame, color, 0.42)
-		bead.Shape = Enum.PartType.Ball
-		bead.Material = Enum.Material.Glass
-		bead.Reflectance = 0.13
-		bead.Parent = pivot
-		beads[i] = bead
-	end
-	table.insert(steps, function(t)
-		for i, bead in beads do
-			local progress = (t * 0.6 + i / #beads) % 1
-			local a = i * 2.39996 + progress * 1.2
-			local radius = (1.88 - progress * 0.32) + 0.14 * math.sin(t * 2 + i)
-			bead.CFrame = pivot.CFrame
-				* CFrame.new(radius * math.cos(a), 0.23 + 3.35 * progress, radius * math.sin(a))
-			bead.Transparency = 0.38 + progress ^ 4 * 0.62
-		end
-	end)
-end
-
 function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number, steps: { Step })
 	local key = title.id
 	local both = ColorSequence.new(title.primary, title.secondary)
@@ -250,13 +224,11 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 		circle(pivot, steps, both, 1.8, ground, 8, 0.24, 0.065, 0.07)
 		petals(pivot, steps, height, title.primary, title.secondary)
 	elseif key == "tidecaller" then
-		circle(pivot, steps, both, 2.05, ground, 0, 0.21, 0.13, 0.28)
-		circle(pivot, steps, both, 2.55, ground, 0, -0.16, 0.06, -0.24)
-		bubbles(pivot, steps, title.secondary)
+		Tide.build(pivot, steps, title.secondary)
 	elseif key == "emberheart" then
 		circle(pivot, steps, both, 1.85, ground, 10, -0.42, 0.1, 0.12)
 	elseif key == "frostveil" then
-		circle(pivot, steps, both, 2.25, ground, 0, 0.2, 0.07, 0)
+		circle(pivot, steps, both, 4.85, ground * CFrame.new(0, 0.19, 0), 12, 0.2, 0.15, 0.07)
 		crystals(pivot, title.primary)
 	elseif key == "stormborn" then
 		lightning(pivot, steps, both, height * 1.36, 4.8)
@@ -302,11 +274,7 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 		circle(pivot, steps, corona, 7.6, ground, 14, 0.39, 0.2, 0)
 		lightning(pivot, steps, corona, height * 1.85, 5.2)
 	elseif key == "celestial_crown" then
-		local crown = CFrame.new(0, height + 0.17, 0)
-		circle(pivot, steps, Fx.rainbow, 1.22, crown, 0, 0.46, 0.15, 0.06)
-		circle(pivot, steps, Fx.rainbow, 1.54, crown * CFrame.new(0, 0.33, 0), 9, -0.55, 0.21, 0.15)
-		circle(pivot, steps, ColorSequence.new(gold), 8.45, ground, 15, 0.37, 0.18, 0)
-		ribbons(pivot, steps, height)
+		Crown.build(pivot, height, steps)
 	elseif key == "primordial" then
 		for i, tier in Config.EssenceTiers do
 			local angle = i * math.pi * 2 / #Config.EssenceTiers
