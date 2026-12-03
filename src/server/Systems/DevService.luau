@@ -65,6 +65,19 @@ commands.setting = function(player, key: string, value: boolean)
 	return "ok"
 end
 
+commands.settings = function(player)
+	local data = stateService().get(player)
+	if not data then
+		return "not loaded"
+	end
+	local parts = {}
+	for key, value in data.settings do
+		table.insert(parts, `{key}={tostring(value)}`)
+	end
+	table.sort(parts)
+	return table.concat(parts, " ")
+end
+
 commands.teleport = function(player, zoneId: string)
 	local world = workspace:FindFirstChild("World")
 	local zones = world and world:FindFirstChild("Zones")
