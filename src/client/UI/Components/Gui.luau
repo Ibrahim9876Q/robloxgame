@@ -76,7 +76,7 @@ function Gui.text(
 	label.TextWrapped = true
 	if display then
 		label.TextStrokeColor3 = Theme.ink
-		label.TextStrokeTransparency = 0.64
+		label.TextStrokeTransparency = 0.32
 	end
 	local constraint = Instance.new("UITextSizeConstraint")
 	constraint.MinTextSize = 1
@@ -160,7 +160,7 @@ function Gui.slab(
 	size: UDim2,
 	position: UDim2,
 	accent: Color3
-): Frame
+): (Frame, Frame, UIGradient, UIStroke)
 	local outer = Gui.frame(parent, name, size, position)
 	local shadow = Gui.frame(outer, "Shadow", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 5))
 	shadow.BackgroundColor3 = Theme.ink
@@ -170,9 +170,37 @@ function Gui.slab(
 	plate.BackgroundColor3 = Color3.new(1, 1, 1)
 	plate.BackgroundTransparency = 0.07
 	Gui.corner(plate, 17)
-	Gui.gradient(plate, Theme.raised:Lerp(accent, 0.11), Theme.ink)
-	Gui.stroke(plate, accent, 2, 0.6)
-	return outer
+	local gradient = Gui.gradient(plate, Theme.raised:Lerp(accent, 0.11), Theme.ink)
+	local stroke = Gui.stroke(plate, accent, 2, 0.6)
+	return outer, plate, gradient, stroke
+end
+
+function Gui.tintedSlab(
+	parent: Instance,
+	name: string,
+	size: UDim2,
+	position: UDim2,
+	accent: Color3,
+	bold: boolean
+): (Frame, (Color3) -> ())
+	local outer, plate, gradient, stroke = Gui.slab(parent, name, size, position, accent)
+	local glow = Gui.stroke(plate, accent, if bold then 6 else 5, 0.74)
+	plate.BackgroundTransparency = if bold then 0 else 0.03
+	stroke.Thickness = if bold then 3 else 2.5
+	stroke.Transparency = 0.08
+	gradient.Rotation = 27
+	local function paint(color: Color3)
+		local tint = Theme.vivid(color)
+		gradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, tint:Lerp(Theme.text, if bold then 0.18 else 0.03)),
+			ColorSequenceKeypoint.new(0.27, tint:Lerp(Theme.ink, if bold then 0.27 else 0.38)),
+			ColorSequenceKeypoint.new(1, tint:Lerp(Theme.ink, if bold then 0.54 else 0.81)),
+		})
+		stroke.Color = tint:Lerp(Theme.text, 0.35)
+		glow.Color = tint
+	end
+	paint(accent)
+	return outer, paint
 end
 
 return Gui

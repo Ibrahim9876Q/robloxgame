@@ -16,10 +16,10 @@ export type Context = {
 
 local Build = {}
 
-Build.black = Color3.fromRGB(19, 20, 25)
-Build.charcoal = Color3.fromRGB(33, 34, 40)
-Build.slate = Color3.fromRGB(48, 49, 55)
-Build.ash = Color3.fromRGB(82, 83, 90)
+Build.black = Color3.fromRGB(30, 32, 41)
+Build.charcoal = Color3.fromRGB(53, 56, 66)
+Build.slate = Color3.fromRGB(76, 81, 94)
+Build.ash = Color3.fromRGB(111, 117, 130)
 Build.bone = Color3.fromRGB(208, 210, 215)
 Build.white = Color3.fromRGB(240, 243, 250)
 
@@ -219,55 +219,110 @@ function Build.sign(
 	label.Parent = surface
 end
 
-function Build.board(ctx: Context, name: string, base: Vector3, target: Vector3, accent: Color3)
-	local boardCenter = base + Vector3.new(0, 5.7, 0)
+local BOARD_WIDTH = 24
+local BOARD_HEIGHT = 13
+
+function Build.pointLight(
+	parent: BasePart,
+	color: Color3,
+	range: number,
+	brightness: number
+): PointLight
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness
+	light.Shadows = false
+	light.Parent = parent
+	return light
+end
+
+function Build.board(
+	ctx: Context,
+	name: string,
+	base: Vector3,
+	target: Vector3,
+	accent: Color3
+): Part
+	local boardCenter = base + Vector3.new(0, BOARD_HEIGHT / 2 + 0.96, 0)
 	local frame = CFrame.lookAt(boardCenter, Vector3.new(target.X, boardCenter.Y, target.Z))
-	local panel =
-		Build.part(ctx.boards, name, Vector3.new(14, 9, 1), frame, Enum.Material.Slate, Build.black)
-	for _, x in { -7.35, 7.35 } do
+	local panel = Build.part(
+		ctx.boards,
+		name,
+		Vector3.new(BOARD_WIDTH, BOARD_HEIGHT, 1),
+		frame,
+		Enum.Material.Slate,
+		Build.black
+	)
+	for _, side in { -1, 1 } do
+		local x = side * (BOARD_WIDTH / 2 + 0.66)
 		Build.part(
 			panel,
 			"Stone Mullion",
-			Vector3.new(0.75, 9.7, 1.5),
-			frame * CFrame.new(x, 0, 0.05),
+			Vector3.new(1.24, BOARD_HEIGHT + 1.3, 2.24),
+			frame * CFrame.new(x, -0.44, 0.1),
 			Enum.Material.Basalt,
 			Build.slate
 		)
-		Build.part(
+		local tracer = Build.part(
 			panel,
-			"Inlaid Silver",
-			Vector3.new(0.12, 8.95, 0.12),
-			frame * CFrame.new(x, 0, -0.74),
+			"Luminous Mullion",
+			Vector3.new(0.28, BOARD_HEIGHT - 0.29, 0.23),
+			frame * CFrame.new(x, -0.08, -1.08),
 			Enum.Material.Neon,
 			accent
 		)
+		Build.pointLight(tracer, accent, 19, 1.55)
 	end
-	for _, y in { -4.78, 4.78 } do
+	for _, y in { -BOARD_HEIGHT / 2 - 0.36, BOARD_HEIGHT / 2 + 0.49 } do
 		Build.part(
 			panel,
-			"Stone Rail",
-			Vector3.new(15.6, 0.6, 1.6),
+			"Carved Stone Rail",
+			Vector3.new(26.68, 0.84, 2.07),
 			frame * CFrame.new(0, y, 0),
 			Enum.Material.Slate,
-			Build.slate
+			Build.ash
+		)
+		Build.part(
+			panel,
+			"Rail Inlay",
+			Vector3.new(25.72, 0.19, 0.12),
+			frame * CFrame.new(0, y, -1.09),
+			Enum.Material.Neon,
+			accent
 		)
 	end
 	Build.part(
 		panel,
 		"Plinth",
-		Vector3.new(16.5, 1.2, 3.6),
-		frame * CFrame.new(0, -5.15, 0.25),
+		Vector3.new(28.4, 1.05, 4.42),
+		frame * CFrame.new(0, -BOARD_HEIGHT / 2 - 0.47, 0.25),
 		Enum.Material.Basalt,
-		Build.charcoal
+		Build.slate
 	)
 	Build.part(
 		panel,
 		"Crown",
-		Vector3.new(1.2, 1.2, 1),
-		frame * CFrame.new(0, 5.15, -0.18) * CFrame.Angles(0, 0, math.pi / 4),
+		Vector3.new(1.6, 1.6, 1.2),
+		frame * CFrame.new(0, BOARD_HEIGHT / 2 + 1.28, -0.18) * CFrame.Angles(0, 0, math.pi / 4),
 		Enum.Material.Neon,
 		accent
 	)
+	local washMount = Build.anchor(
+		panel,
+		"Board Wash",
+		Vector3.one,
+		frame * CFrame.new(0, BOARD_HEIGHT / 2, -1.37) * CFrame.Angles(math.rad(-27), 0, 0)
+	)
+	local wash = Instance.new("SurfaceLight")
+	wash.Face = Enum.NormalId.Front
+	wash.Angle = 110
+	wash.Range = 25
+	wash.Brightness = 1.8
+	wash.Color = Build.white:Lerp(accent, 0.34)
+	wash.Shadows = false
+	wash.Parent = washMount
+	return panel
 end
 
 function Build.region(ctx: Context, id: Types.ZoneId, center: Vector3, size: Vector3)

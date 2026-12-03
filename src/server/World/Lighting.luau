@@ -3,6 +3,7 @@
 local Lighting = game:GetService("Lighting")
 
 local Build = require(script.Parent.Build)
+local SkyEffects = require(script.Parent.SkyEffects)
 
 local WorldLighting = {}
 
@@ -13,6 +14,8 @@ local AURORA = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.67, Color3.fromRGB(130, 117, 255)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(247, 125, 227)),
 })
+local LAYER_WIDTH = { 0.27, 0.65, 1.18 }
+local LAYER_TRANSPARENCY = { 0.31, 0.59, 0.79 }
 
 local function attach(
 	parent: Instance,
@@ -30,8 +33,8 @@ local function attach(
 end
 
 local function ribbon(model: Model, index: number, start: Vector3, finish: Vector3, width: number)
-	local first = attach(model, "Ribbon Origin", start, Vector3.new(1, 0.48, -0.48))
-	local last = attach(model, "Ribbon Tip", finish, Vector3.new(1, 0.61, 0.51))
+	local first = attach(model, "Ribbon Origin", start, Vector3.new(1, 0.29, -0.54))
+	local last = attach(model, "Ribbon Tip", finish, Vector3.new(1, 0.32, 0.54))
 	for layer = 1, 3 do
 		local beam = Instance.new("Beam")
 		beam.Name = if layer == 1
@@ -42,21 +45,22 @@ local function ribbon(model: Model, index: number, start: Vector3, finish: Vecto
 		beam.Attachment1 = last
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
-		beam.Brightness = 1
+		beam.Brightness = 0.9
 		beam.Color = AURORA
 		beam.FaceCamera = true
 		beam.Segments = 30
-		beam.Width0 = width * layer * 0.24
-		beam.Width1 = width * layer * 0.56
-		beam.CurveSize0 = 190 + index * 19
-		beam.CurveSize1 = 218 - index * 14
+		beam.Width0 = width * LAYER_WIDTH[layer] * 0.79
+		beam.Width1 = width * LAYER_WIDTH[layer] * 1.24
+		beam.CurveSize0 = 190 + index * 12
+		beam.CurveSize1 = 203 - index * 11
 		beam:SetAttribute("Ribbon", index)
 		beam:SetAttribute("Layer", layer)
+		local transparency = LAYER_TRANSPARENCY[layer]
 		beam.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.2, 0.61 + layer * 0.08),
-			NumberSequenceKeypoint.new(0.53, 0.54 + layer * 0.135),
-			NumberSequenceKeypoint.new(0.77, 0.62 + layer * 0.1),
+			NumberSequenceKeypoint.new(0.2, transparency + 0.12),
+			NumberSequenceKeypoint.new(0.49, transparency),
+			NumberSequenceKeypoint.new(0.73, transparency + 0.07),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		beam.Parent = first
@@ -91,15 +95,17 @@ end
 
 function WorldLighting.apply(world: Folder)
 	Lighting.ClockTime = 0.5
-	Lighting.GeographicLatitude = 25
-	Lighting.Brightness = 2.05
-	Lighting.Ambient = Color3.fromRGB(82, 81, 92)
-	Lighting.OutdoorAmbient = Color3.fromRGB(110, 109, 121)
-	Lighting.EnvironmentDiffuseScale = 0.43
-	Lighting.EnvironmentSpecularScale = 0.72
-	Lighting.ExposureCompensation = -0.08
+	Lighting.GeographicLatitude = 57
+	-- tuned in Studio playtest: readable characters, still a dark night so neon pops
+	Lighting.Brightness = 1.8
+	Lighting.Ambient = Color3.fromRGB(62, 64, 88)
+	Lighting.OutdoorAmbient = Color3.fromRGB(78, 80, 108)
+	Lighting.ColorShift_Top = Color3.fromRGB(20, 25, 43)
+	Lighting.EnvironmentDiffuseScale = 0.62
+	Lighting.EnvironmentSpecularScale = 0.76
+	Lighting.ExposureCompensation = -0.15
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.34
+	Lighting.ShadowSoftness = 0.48
 
 	local existingSky = Lighting:FindFirstChildOfClass("Sky")
 	local sky = existingSky or Instance.new("Sky")
@@ -114,32 +120,33 @@ function WorldLighting.apply(world: Folder)
 	sky.StarCount = 6200
 	sky.SunAngularSize = 0
 	sky.MoonTextureId = "rbxasset://sky/moon.jpg"
-	sky.MoonAngularSize = 13.7
+	sky.MoonAngularSize = 25
 	sky.Parent = Lighting
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 	atmosphere.Name = "Violet Haze"
-	atmosphere.Color = Color3.fromRGB(120, 122, 165)
-	atmosphere.Decay = Color3.fromRGB(63, 46, 93)
-	atmosphere.Density = 0.27
+	atmosphere.Color = Color3.fromRGB(146, 155, 193)
+	atmosphere.Decay = Color3.fromRGB(70, 58, 102)
+	atmosphere.Density = 0.19
 	atmosphere.Offset = 0.07
-	atmosphere.Haze = 1.55
+	atmosphere.Haze = 0.92
 	atmosphere.Glare = 0
 	atmosphere.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "Neon Bloom"
-	bloom.Intensity = 0.37
-	bloom.Size = 31
-	bloom.Threshold = 0.93
+	-- tuned in Studio playtest: stronger bloom turned essences and leaves into white blobs
+	bloom.Intensity = 0.5
+	bloom.Size = 20
+	bloom.Threshold = 1.0
 	bloom.Parent = Lighting
 
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "Midnight Grade"
-	grade.Brightness = 0.026
-	grade.Contrast = 0.12
-	grade.Saturation = -0.19
-	grade.TintColor = Color3.fromRGB(226, 232, 253)
+	grade.Brightness = 0.018
+	grade.Contrast = 0.06
+	grade.Saturation = -0.06
+	grade.TintColor = Color3.fromRGB(239, 246, 255)
 	grade.Parent = Lighting
 
 	for _, effect in Lighting:GetChildren() do
@@ -149,19 +156,22 @@ function WorldLighting.apply(world: Folder)
 	end
 
 	local model = Build.model(world, "Atmosphere", Enum.ModelStreamingMode.Persistent)
-	for index = 1, 5 do
+	for index = 1, 4 do
+		local row = index - 1
 		ribbon(
 			model,
 			index,
-			Vector3.new(-433 + index * 17, 195 + index * 29, -562 + index * 98),
-			Vector3.new(426 - index * 12, 216 + index * 24, -447 + index * 97),
-			38 + index * 4
+			Vector3.new(-342 + row * 17, 47 + row * 16, -212 - row * 29),
+			Vector3.new(332 - row * 11, 61 + row * 17, -151 - row * 33),
+			53 + row * 6
 		)
 	end
-	stardust(model, Vector3.new(-91, 229, 51))
-	stardust(model, Vector3.new(118, 247, -93))
-	stardust(model, Vector3.new(-56, 265, -253))
-	stardust(model, Vector3.new(83, 278, -424))
+	ribbon(model, 5, Vector3.new(-399, 209, -603), Vector3.new(379, 232, -468), 92)
+	stardust(model, Vector3.new(-94, 78, -95))
+	stardust(model, Vector3.new(117, 119, -170))
+	stardust(model, Vector3.new(-53, 148, -288))
+	stardust(model, Vector3.new(81, 238, -439))
+	SkyEffects.build(model)
 end
 
 return WorldLighting

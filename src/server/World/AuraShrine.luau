@@ -102,7 +102,7 @@ function AuraShrine.build(ctx: Build.Context)
 		)
 	end
 	local floor = center + Vector3.new(0, 3.28, 0)
-	Masonry.circle(parent, floor, 6.75, accent)
+	Masonry.circle(parent, floor, 6.75, accent, "TitleShrine")
 	Build.anchor(
 		ctx.pads,
 		"TitleShrine",
@@ -195,9 +195,7 @@ function AuraShrine.build(ctx: Build.Context)
 		end
 	end
 
-	local board = Vector3.new(-165, 0.25, -26)
-	Masonry.deck(parent, "Titles Terrace", board, 18, 14, 0.55, Enum.Material.Slate, Build.charcoal)
-	Build.board(ctx, "Titles", board, Vector3.new(-163, 0, 0), accent)
+	Masonry.board(ctx, parent, "Titles", Vector3.new(-181, 0.25, -27), floor, accent)
 end
 
 return AuraShrine

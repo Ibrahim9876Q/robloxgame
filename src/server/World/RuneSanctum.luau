@@ -8,16 +8,17 @@ local RuneSanctum = {}
 
 local function glyph(parent: Instance, face: CFrame, accent: Color3, variant: number)
 	local base = face.Position
-	Build.stroke(
+	local stem = Build.stroke(
 		parent,
 		"Rune Stem",
 		base - Vector3.yAxis * 1.55,
 		base + Vector3.yAxis * 1.55,
-		0.14,
-		0.17,
+		0.27,
+		0.22,
 		Enum.Material.Neon,
 		accent
 	)
+	Build.pointLight(stem, accent, 16, 1.5)
 	for _, side in { -1, 1 } do
 		local level = if (variant + side) % 3 == 0 then -0.68 else 0.42
 		local tail = face * CFrame.new(side * 0.85, level - 0.64, 0)
@@ -27,8 +28,8 @@ local function glyph(parent: Instance, face: CFrame, accent: Color3, variant: nu
 			"Rune Stroke",
 			tail.Position,
 			crest.Position,
-			0.16,
-			0.14,
+			0.26,
+			0.2,
 			Enum.Material.Neon,
 			accent
 		)
@@ -38,8 +39,8 @@ local function glyph(parent: Instance, face: CFrame, accent: Color3, variant: nu
 			"Rune Notch",
 			tail.Position,
 			notch.Position,
-			0.16,
-			0.14,
+			0.26,
+			0.2,
 			Enum.Material.Neon,
 			accent
 		)
@@ -53,7 +54,7 @@ function RuneSanctum.build(ctx: Build.Context)
 	local rng = Random.new(3210)
 	Build.region(ctx, "rune_sanctum", Vector3.new(0, 28, -183), Vector3.new(132, 82, 110))
 
-	Masonry.circle(parent, center, 14, accent)
+	Masonry.circle(parent, center, 14, accent, "RuneAltar")
 	Build.pad(ctx, "RuneAltar", center + Vector3.new(0, 0.06, 0), 14)
 	Build.ring(
 		parent,
@@ -92,19 +93,9 @@ function RuneSanctum.build(ctx: Build.Context)
 		end
 	end
 
-	Build.board(ctx, "RuneUpgrades", Vector3.new(-26, 0.28, -208), center, accent)
-	Build.board(ctx, "RuneIndex", Vector3.new(26, 0.28, -208), center, accent)
+	Masonry.board(ctx, parent, "RuneUpgrades", Vector3.new(-23, 0.28, -208), center, accent)
+	Masonry.board(ctx, parent, "RuneIndex", Vector3.new(23, 0.28, -208), center, accent)
 	for _, side in { -1, 1 } do
-		Masonry.deck(
-			parent,
-			"Archive Terrace",
-			Vector3.new(side * 26, 0.28, -209),
-			19,
-			11,
-			0.45,
-			Enum.Material.Basalt,
-			Build.charcoal
-		)
 		Props.arch(
 			parent,
 			CFrame.new(side * 42, 0, -180) * CFrame.Angles(0, side * math.pi / 2, 0),

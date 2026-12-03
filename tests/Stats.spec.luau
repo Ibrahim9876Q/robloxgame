@@ -96,10 +96,19 @@ local C = config :: {
 	MIN_RUNE_INTERVAL: number,
 	MAX_FIELD_CAPACITY: number,
 	ASCEND_REQUIREMENT: number,
+	ASCEND_SHARD_DIVISOR: number,
+	ASCEND_SHARD_EXPONENT: number,
 	TRANSCEND_ESSENCE_REQUIREMENT: number,
 	TRANSCEND_MIN_ASCENSIONS: number,
 	Runes: { { id: string, stat: string, perStack: number } },
+	Upgrades: { { id: string, effect: { stat: string, kind: string, perLevel: number } } },
+	EssenceTiers: { { valueMult: number } },
 }
+
+local effects: { [string]: number } = {}
+for _, def in C.Upgrades do
+	effects[def.id] = def.effect.perLevel
+end
 
 local function close(actual: number, expected: number)
 	assert(
@@ -147,6 +156,21 @@ close(B.toNumber(base.essenceValue), C.BASE_ESSENCE_VALUE)
 close(B.toNumber(base.energyPerSecond), C.BASE_ENERGY_PER_SECOND)
 close(B.toNumber(base.ascendRequirement), C.ASCEND_REQUIREMENT)
 
+-- Verify every upgrade line, including the permanent board beyond the first Transcendence.
+for _, def in C.Upgrades do
+	local effect = def.effect
+	local original = base.multipliers[effect.stat]
+	data.upgrades[def.id] = 1
+	local upgraded = S.compute(data).multipliers[effect.stat]
+	data.upgrades[def.id] = nil
+	local expected = if effect.kind == "mult"
+		then original * effect.perLevel
+		elseif effect.kind == "add" then original + effect.perLevel
+		else 1
+	assert(upgraded > original, `{def.id} should improve its target stat at the first level`)
+	close(upgraded, expected)
+end
+
 data.upgrades = {
 	ess_value = 2,
 	ess_spawn = 3,
@@ -183,14 +207,19 @@ data.ascensions = C.TRANSCEND_MIN_ASCENSIONS
 data.essenceThisAscension = B.new(C.TRANSCEND_ESSENCE_REQUIREMENT)
 
 local combined = S.compute(data)
-local essenceMult = 1.15 ^ 2 * 2 ^ 3 * 1.5 * 5 * 1.5 * 2 * 1500
+local tierMultiplier = C.EssenceTiers[5].valueMult
+local persistentEssence = effects.asc_essence ^ 3
+	* effects.en_essence
+	* effects.tr_essence
+	* tierMultiplier
+local essenceMult = effects.ess_value ^ 2 * persistentEssence * 1.5 * 2
 assert(
 	combined.essenceTier == 5 and combined.canAscend and combined.canTranscend,
 	"Prestige should be available at both thresholds"
 )
 close(combined.multipliers.essenceMult, essenceMult)
 close(B.toNumber(combined.essenceValue), C.BASE_ESSENCE_VALUE * essenceMult)
-close(combined.spawnInterval, C.BASE_SPAWN_INTERVAL / (1.08 ^ 3 * 1.04))
+close(combined.spawnInterval, C.BASE_SPAWN_INTERVAL / (effects.ess_spawn ^ 3 * 1.04))
 assert(combined.spawnAmount == C.BASE_SPAWN_AMOUNT + 2, "Spawn bulk should include its upgrade")
 assert(
 	combined.fieldCapacity == C.BASE_FIELD_CAPACITY + 32,
@@ -211,11 +240,13 @@ assert(
 	"Rune bulk should include upgrades and cumulative milestones"
 )
 close(combined.runeLuck, 1.2 ^ 2 * 1.2 * 1.15 * 1.25)
-close(combined.runeDustMult, 1.5 ^ 2)
-close(combined.titleLuck, 1.2 * 1.5 ^ 2 * 1.2)
-close(B.toNumber(combined.energyPerSecond), C.BASE_ENERGY_PER_SECOND * 1.25 ^ 2 * 1.5)
-close(B.toNumber(combined.shardGain), math.floor((1e18 / 1e5) ^ 0.45) * (1.3 * 3 * 1.3))
-close(B.toNumber(combined.aetherGain), 1.5)
+close(combined.runeDustMult, effects.rn_dust ^ 2)
+close(combined.titleLuck, effects.en_luck * effects.tr_luck ^ 2 * 1.2)
+close(B.toNumber(combined.energyPerSecond), C.BASE_ENERGY_PER_SECOND * effects.en_gain ^ 2 * 1.5)
+local shardBase =
+	math.floor((C.TRANSCEND_ESSENCE_REQUIREMENT / C.ASCEND_SHARD_DIVISOR) ^ C.ASCEND_SHARD_EXPONENT)
+close(B.toNumber(combined.shardGain), shardBase * effects.asc_shards * effects.tr_shards * 1.3)
+close(B.toNumber(combined.aetherGain), effects.tr_aether)
 assert(
 	combined.keepSpawnUpgrades and combined.keepEssenceUpgrades and combined.autoAscendUnlocked,
 	"Purchased unlocks should be active"
@@ -243,7 +274,7 @@ assert(
 	clamped.runeBulk == combined.runeBulk + 1,
 	"Additive rune bulk should floor the bonus before applying it"
 )
-close(B.toNumber(clamped.essenceValue), C.BASE_ESSENCE_VALUE * 2 ^ 3 * 1.5 * 5 * 1500)
+close(B.toNumber(clamped.essenceValue), C.BASE_ESSENCE_VALUE * persistentEssence)
 
 capacityRune.stat = "spawnSpeed"
 data.runesOpenedTotal = 999

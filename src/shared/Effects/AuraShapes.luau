@@ -236,11 +236,11 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 	elseif key == "duskweaver" then
 		circle(pivot, steps, both, 2.3, ground, 8, -0.25, 0.08, 0.06)
 	elseif key == "solaris" then
-		local center = Vector3.new(0, height * 0.83, 0.93)
-		circle(pivot, steps, both, 1.53, CFrame.new(center) * upright, 0, 0.28, 0.16, 0.03)
-		rays(pivot, steps, both, 9, center, 1.53)
-		circle(pivot, steps, both, 2.75, ground, 12, 0.41, 0.12, 0)
-		circle(pivot, steps, both, 2.43, ground, 0, 0, 0.065, 0.15)
+		local center = Vector3.new(0, height * 1.03, 1.3)
+		circle(pivot, steps, both, 2.45, CFrame.new(center) * upright, 0, 0.28, 0.25, 0.13)
+		rays(pivot, steps, both, 12, center, 2.45)
+		circle(pivot, steps, both, 7.15, ground, 12, 0.41, 0.17, 0)
+		circle(pivot, steps, both, 5.45, ground, 0, 0, 0.09, 0.27)
 	elseif key == "voidtouched" then
 		local cyan = ColorSequence.new(title.secondary, title.secondary:Lerp(Fx.white, 0.65))
 		disc(pivot, Vector3.new(0, 0.12, 0), 1.38, false, title.primary)
@@ -249,7 +249,7 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 			pivot,
 			steps,
 			cyan,
-			2.38,
+			7.7,
 			ground * CFrame.Angles(0.12, 0, -0.12),
 			8,
 			-1.03,
@@ -262,7 +262,7 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 			pivot,
 			steps,
 			both,
-			2.65,
+			7.65,
 			ground * CFrame.Angles(-0.13, 0, 0.18),
 			11,
 			-0.43,
@@ -273,7 +273,7 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 			pivot,
 			steps,
 			both,
-			2.91,
+			5.32,
 			CFrame.new(0, 2.3, 0) * CFrame.Angles(0.3, 0.4, -0.55),
 			8,
 			0.38,
@@ -281,18 +281,18 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 			0.12
 		)
 	elseif key == "eclipse" then
-		local center = Vector3.new(0, height * 0.65, 1.37)
+		local center = Vector3.new(0, height * 1.12, 1.86)
 		local corona = ColorSequence.new(title.primary, Color3.fromRGB(255, 156, 63))
-		disc(pivot, center, 2.57, true, title.secondary)
-		circle(pivot, steps, corona, 2.61, CFrame.new(center) * upright, 0, 0, 0.23, 0.035)
-		circle(pivot, steps, corona, 2.92, CFrame.new(center) * upright, 12, -0.3, 0.17, 0.13)
-		circle(pivot, steps, corona, 3.3, ground, 14, 0.39, 0.12, 0)
-		lightning(pivot, steps, corona, height * 1.45, 3.2)
+		disc(pivot, center, 4.38, true, title.secondary)
+		circle(pivot, steps, corona, 4.42, CFrame.new(center) * upright, 0, 0, 0.32, 0.055)
+		circle(pivot, steps, corona, 4.91, CFrame.new(center) * upright, 12, -0.3, 0.24, 0.18)
+		circle(pivot, steps, corona, 7.6, ground, 14, 0.39, 0.2, 0)
+		lightning(pivot, steps, corona, height * 1.85, 5.2)
 	elseif key == "celestial_crown" then
 		local crown = CFrame.new(0, height + 0.17, 0)
 		circle(pivot, steps, Fx.rainbow, 1.22, crown, 0, 0.46, 0.15, 0.06)
 		circle(pivot, steps, Fx.rainbow, 1.54, crown * CFrame.new(0, 0.33, 0), 9, -0.55, 0.21, 0.15)
-		circle(pivot, steps, ColorSequence.new(gold), 3.45, ground, 15, 0.37, 0.12, 0)
+		circle(pivot, steps, ColorSequence.new(gold), 8.45, ground, 15, 0.37, 0.18, 0)
 		ribbons(pivot, steps, height)
 	elseif key == "primordial" then
 		for i, tier in Config.EssenceTiers do
@@ -302,9 +302,9 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 				else ColorSequence.new(tier.color, tier.accent)
 			local base = Fx.attach(pivot, Vector3.zero)
 			local tip = Fx.attach(pivot, Vector3.zero)
-			local beam = Fx.beam(base, tip, palette, 0.45, 0.06)
-			beam.CurveSize0 = 4.5
-			beam.CurveSize1 = -4.8
+			local beam = Fx.beam(base, tip, palette, 0.66, 0.08)
+			beam.CurveSize0 = 8.4
+			beam.CurveSize1 = -8.8
 			beam.Segments = 18
 			beam.Brightness = 1.2
 			beam.Transparency = NumberSequence.new(0.17, 0.9)
@@ -312,23 +312,23 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 				local theta = angle + t * 0.95
 				local top = theta + 2.4
 				base.CFrame = CFrame.fromMatrix(
-					Vector3.new(3.3 * math.cos(theta), 0.28, 3.3 * math.sin(theta)),
+					Vector3.new(6.1 * math.cos(theta), 0.28, 6.1 * math.sin(theta)),
 					Vector3.new(-math.sin(theta), 0, math.cos(theta)),
 					Vector3.yAxis
 				)
 				tip.CFrame = CFrame.fromMatrix(
 					Vector3.new(
-						2.15 * math.cos(top),
-						height + 5.9 + math.sin(t * 2.3 + angle),
-						2.15 * math.sin(top)
+						4.55 * math.cos(top),
+						height + 13.6 + 1.8 * math.sin(t * 2.3 + angle),
+						4.55 * math.sin(top)
 					),
 					Vector3.new(math.sin(top), 0, -math.cos(top)),
 					Vector3.yAxis
 				)
 			end)
 		end
-		circle(pivot, steps, Fx.rainbow, 4.03, ground, 0, -0.4, 0.21, 0.15)
-		circle(pivot, steps, Fx.rainbow, 4.85, ground, 15, 0.51, 0.13, 0.32)
+		circle(pivot, steps, Fx.rainbow, 7.8, ground, 0, -0.4, 0.28, 0.25)
+		circle(pivot, steps, Fx.rainbow, 10.5, ground, 15, 0.51, 0.21, 0.52)
 		local pulse = Geometry.circle(pivot, Fx.rainbow, 4, 1, 0.16, 0.72)
 		local fades: { NumberSequence } = table.create(12)
 		for i = 1, 12 do
@@ -336,7 +336,7 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 		end
 		table.insert(steps, function(t)
 			local progress = (t * 0.62) % 1
-			Geometry.resize(pulse, 2.9 + 6 * progress, 0, flat)
+			Geometry.resize(pulse, 4.9 + 10 * progress, 0, flat)
 			for _, beam in pulse.beams do
 				beam.Transparency = fades[math.floor(progress * 12) + 1]
 			end

@@ -4,30 +4,46 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gui = require(script.Parent.Components.Gui)
 local UpgradeCard = require(script.Parent.Components.UpgradeCard)
+local Feedback = require(script.Parent.UpgradeFeedback)
+local Scope = require(script.Parent.Scope)
 
 local UpgradeView = {}
 
 function UpgradeView.new(
-	parent: Instance,
+	parent: Frame,
 	id: Types.UpgradeBoardId,
-	columns: number,
-	height: number,
-	size: UDim2,
-	position: UDim2
+	world: boolean
 ): (Types.ClientState) -> ()
-	local scroll = Gui.scroll(parent, size, position)
-	Gui.padding(scroll, 8, 7)
-	Gui.grid(scroll, columns, height, 12)
-	local cards: { (Types.ClientState) -> () } = {}
+	local size, origin = UDim2.fromScale(1, 1), UDim2.fromScale(0, 0)
+	local container: GuiObject
+	if world then
+		container = Gui.frame(parent, "UpgradeWall", size, origin)
+		Gui.padding(container, 12, 7)
+		local grid = Gui.grid(container, 3, 0, 16)
+		grid.CellSize = UDim2.new(1 / 3, -12, 0.5, -12)
+	else
+		container = Gui.scroll(parent, size, origin)
+		Gui.padding(container, 8, 7)
+		Gui.grid(container, 2, 194, 12)
+	end
+
+	local cards: { [string]: UpgradeCard.Card } = {}
 	for _, def in Config.Upgrades do
 		if def.board == id then
-			table.insert(cards, UpgradeCard.new(scroll, def))
+			cards[def.id] = UpgradeCard.new(container, def, world)
 		end
 	end
 
+	Scope.new(container).add(Feedback.confirmed:Connect(function(upgradeId, reduced)
+		local card = cards[upgradeId]
+		if card and container.Parent and parent.Visible then
+			card.purchased(reduced)
+		end
+	end))
+
 	return function(state)
-		for _, update in cards do
-			update(state)
+		for _, card in cards do
+			card.update(state)
 		end
 	end
 end

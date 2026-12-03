@@ -14,19 +14,9 @@ function StormSpire.build(ctx: Build.Context)
 	Build.region(ctx, "storm_spire", Vector3.new(199, 49, 0), Vector3.new(94, 73, 124))
 
 	local pad = Vector3.new(181, 24.24, 0)
-	Masonry.circle(parent, pad, 10, accent)
+	Masonry.circle(parent, pad, 10, accent, "EnergyPad")
 	Build.pad(ctx, "EnergyPad", pad + Vector3.new(0, 0.06, 0), 10)
-	Build.board(ctx, "EnergyUpgrades", Vector3.new(184, 24.3, -24), pad, accent)
-	Masonry.deck(
-		parent,
-		"Energy Board Terrace",
-		Vector3.new(184, 24.3, -24),
-		18,
-		11,
-		0.7,
-		Enum.Material.Basalt,
-		Build.charcoal
-	)
+	Masonry.board(ctx, parent, "EnergyUpgrades", Vector3.new(184, 24.3, -20), pad, accent)
 	Props.fence(parent, Vector3.new(154, 24.1, 31), Vector3.new(194, 24.1, 42))
 	Props.fence(parent, Vector3.new(154, 24.1, -31), Vector3.new(167, 24.1, -38))
 

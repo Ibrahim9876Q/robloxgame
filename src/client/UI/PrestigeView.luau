@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
 local Theme = require(script.Parent.Theme)
+local Icons = require(script.Parent.Icons)
 local Gui = require(script.Parent.Components.Gui)
 local Button = require(script.Parent.Components.Button)
 local ProgressBar = require(script.Parent.Components.ProgressBar)
@@ -48,8 +49,16 @@ function PrestigeView.new(parent: Frame, transcend: boolean): (Types.ClientState
 		true
 	).TextColor3 =
 		Theme.readable(accent)
-	local gain =
-		Gui.text(reward, "—", UDim2.fromScale(0.94, 0.57), UDim2.fromScale(0.03, 0.35), 52, true)
+	Icons.new(
+		reward,
+		currency.id,
+		UDim2.fromScale(0.18, 0.52),
+		UDim2.fromScale(0.12, 0.38),
+		Theme.readable(accent)
+	)
+	local gain = Gui.left(
+		Gui.text(reward, "-", UDim2.fromScale(0.69, 0.57), UDim2.fromScale(0.31, 0.35), 70, true)
+	)
 	gain.TextColor3 = Theme.readable(accent)
 	Gui.text(
 		preview,
@@ -86,9 +95,7 @@ function PrestigeView.new(parent: Frame, transcend: boolean): (Types.ClientState
 		local tier = Theme.tier(stats.essenceTier)
 		local goal = if transcend then essenceRequirement else stats.ascendRequirement
 		local amount = data.essenceThisAscension
-		gain.Text = Theme.glyphs[currency.id]
-			.. "  +"
-			.. BigNum.format(if transcend then stats.aetherGain else stats.shardGain)
+		gain.Text = "+" .. BigNum.format(if transcend then stats.aetherGain else stats.shardGain)
 		progress.label.Text = BigNum.format(amount) .. " / " .. BigNum.format(goal) .. " ESSENCE"
 		progress.set(
 			Theme.fraction(amount, goal),

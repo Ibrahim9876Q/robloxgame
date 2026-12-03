@@ -6,17 +6,20 @@ local Config = require(script.Parent.Parent.Config)
 local Fx = require(script.Parent.Primitives)
 local Geometry = require(script.Parent.Geometry)
 local Motion = require(script.Parent.Motion)
+local Textures = require(script.Parent.Textures)
 
 local Essence = {}
 
 local MAX_FLIGHTS = 24
 local MAX_LIGHTS = 4
-local MAX_ORNAMENTS = 32
+local MAX_SPARKS = 80
+local MAX_ORNAMENTS = 20
 local FLIGHT_TIME = 0.27
-local coreSize = Vector3.new(0.51, 0.57, 0.51)
+local coreSize = Vector3.new(1.32, 1.43, 1.32)
 local flightCount = 0
 local lightCount = 0
 local ornamentCount = 0
+local sparkCount = 0
 
 type Visual = {
 	tier: number,
@@ -46,32 +49,54 @@ local function decorate(model: Model, v: Visual)
 	v.detail = pivot
 
 	local glow = Fx.particles(
-		pivot,
+		Fx.attach(pivot, Vector3.new(0, 0.37, 0)),
 		Fx.soft,
-		flameColor(v),
-		3,
-		NumberRange.new(0.3, 0.5),
+		ColorSequence.new(v.color),
+		5,
+		NumberRange.new(0.44, 0.63),
 		NumberRange.new(0),
-		NumberSequence.new(0.95)
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 3.25),
+			NumberSequenceKeypoint.new(0.46, 4.65),
+			NumberSequenceKeypoint.new(1, 3.75),
+		})
 	)
+	Textures.bind(glow, "glow")
 	glow.LockedToPart = true
+	glow.LightEmission = 1
+	glow.Brightness = 0.88
 	glow.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.25, 0.73),
-		NumberSequenceKeypoint.new(0.76, 0.76),
+		NumberSequenceKeypoint.new(0.25, 0.53),
+		NumberSequenceKeypoint.new(0.76, 0.75),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	local sparks = Fx.particles(
-		pivot,
-		Fx.spark,
-		flameColor(v),
-		4,
-		NumberRange.new(0.45, 0.8),
-		NumberRange.new(1.5, 2.8),
-		NumberSequence.new(0.17, 0.03)
-	)
-	sparks.Acceleration = Vector3.new(0, 1.8, 0)
-	sparks.SpreadAngle = Vector2.new(33, 33)
+	if sparkCount < MAX_SPARKS then
+		sparkCount += 1
+		local sparks = Fx.particles(
+			Fx.attach(pivot, Vector3.new(0, 0.68, 0)),
+			Fx.spark,
+			flameColor(v),
+			6,
+			NumberRange.new(0.42, 0.94),
+			NumberRange.new(1.8, 3.5),
+			NumberSequence.new(0.39, 0.025)
+		)
+		Textures.bind(sparks, "star")
+		sparks.Acceleration = Vector3.new(0, 1.6, 0)
+		sparks.SpreadAngle = Vector2.new(34, 34)
+		pivot.Destroying:Once(function()
+			sparkCount -= 1
+		end)
+	end
+	if lightCount < MAX_LIGHTS then
+		lightCount += 1
+		local lamp = Fx.attach(pivot, Vector3.new(0, -0.18, 0))
+		Fx.light(lamp, v.color, 8.5, 1.35)
+		pivot.Destroying:Once(function()
+			lightCount -= 1
+		end)
+	end
 
 	if v.tier < 3 or ornamentCount >= MAX_ORNAMENTS then
 		return
@@ -93,30 +118,24 @@ local function decorate(model: Model, v: Visual)
 			6,
 			NumberRange.new(0.21, 0.36),
 			NumberRange.new(0.08),
-			NumberSequence.new(0.19, 0.02)
+			NumberSequence.new(0.32, 0.02)
 		)
 		dust.Drag = 2
 	end
 
 	if v.tier >= 5 then
-		local ring = Geometry.circle(pivot, flameColor(v), 4, 1, 0.045, 0.76)
-		Geometry.resize(ring, 0.65, 0, CFrame.new(0, -0.25, 0) * CFrame.Angles(0.14, 0, 0.14))
+		local ring = Geometry.circle(pivot, flameColor(v), 4, 1, 0.075, 0.76)
+		Geometry.resize(ring, 1.47, 0, CFrame.new(0, -0.27, 0) * CFrame.Angles(0.14, 0, 0.14))
 	end
 	if v.tier >= 6 then
 		local center = Fx.attach(pivot, Vector3.zero)
 		for i = 1, 3 do
 			local angle = i * math.pi * 2 / 3
 			local tip =
-				Fx.attach(pivot, Vector3.new(math.cos(angle) * 0.55, 0.94, math.sin(angle) * 0.55))
-			local ray = Fx.beam(center, tip, flameColor(v), 0.12, 0.02)
+				Fx.attach(pivot, Vector3.new(math.cos(angle) * 1.25, 2.55, math.sin(angle) * 1.25))
+			local ray = Fx.beam(center, tip, flameColor(v), 0.29, 0.025)
+			Textures.bind(ray, "ray")
 			ray.Transparency = NumberSequence.new(0.55, 1)
-		end
-		if lightCount < MAX_LIGHTS then
-			lightCount += 1
-			Fx.light(pivot, v.color, 6, 0.9)
-			pivot.Destroying:Once(function()
-				lightCount -= 1
-			end)
 		end
 	end
 
@@ -126,7 +145,7 @@ local function decorate(model: Model, v: Visual)
 		for i, orbit in orbits do
 			local a = t + math.pi * (i - 1)
 			orbit.Position =
-				Vector3.new(0.68 * math.cos(a), 0.19 * math.sin(a * 1.5), 0.68 * math.sin(a))
+				Vector3.new(1.49 * math.cos(a), 0.48 * math.sin(a * 1.5), 1.49 * math.sin(a))
 		end
 		if v.tier == 9 then
 			local hue = (now * 0.22 + phase) % 1
@@ -148,34 +167,34 @@ function Essence.create(tier: number): Model
 	model.PrimaryPart = core
 	local tip = Fx.part(
 		"EssenceTip",
-		Vector3.new(0.298, 0.79, 0.298),
-		CFrame.new(0.028, 0.185, 0) * CFrame.Angles(0.08, 0, -0.14),
+		Vector3.new(0.79, 2.09, 0.79),
+		CFrame.new(0.076, 0.51, 0) * CFrame.Angles(0.08, 0, -0.14),
 		baseColor,
 		0
 	)
 	tip.Shape = Enum.PartType.Ball
 	tip.Parent = model
 
-	local plume = Fx.attach(core, Vector3.new(0.02, 0.13, 0))
+	local plume = Fx.attach(core, Vector3.new(0.035, 0.51, 0))
 	local flame = Fx.particles(
 		plume,
 		Fx.fire,
 		ColorSequence.new(if def.index == 8 then def.color else baseColor, def.color),
-		7,
-		NumberRange.new(0.33, 0.58),
-		NumberRange.new(1.23, 1.68),
+		8,
+		NumberRange.new(0.4, 0.65),
+		NumberRange.new(1.8, 2.35),
 		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.62),
-			NumberSequenceKeypoint.new(0.28, 0.46),
-			NumberSequenceKeypoint.new(1, 0.07),
+			NumberSequenceKeypoint.new(0, 1.62),
+			NumberSequenceKeypoint.new(0.33, 1.19),
+			NumberSequenceKeypoint.new(1, 0.06),
 		})
 	)
 	flame.LockedToPart = true
 	flame.Rotation = NumberRange.new(-12, 12)
 	flame.RotSpeed = NumberRange.new(-22, 22)
-	flame.SpreadAngle = Vector2.new(8, 8)
-	flame.Acceleration = Vector3.new(0.67, 0.84, 0)
-	flame.LightEmission = 0.75
+	flame.SpreadAngle = Vector2.new(12, 12)
+	flame.Acceleration = Vector3.new(0.81, 1.15, 0)
+	flame.LightEmission = 1
 	local v: Visual = {
 		tier = def.index,
 		color = def.color,
@@ -200,7 +219,7 @@ function Essence.setDetail(model: Model, level: "high" | "low")
 		return
 	end
 	if level == "high" then
-		v.flame.Rate = 7
+		v.flame.Rate = 8
 		if not v.detail then
 			decorate(model, v)
 		end
@@ -262,8 +281,8 @@ function Essence.collect(model: Model, target: BasePart?)
 	end
 
 	v.flame.Enabled = false
-	local top = Fx.attach(v.core, Vector3.new(0, 0.24, 0))
-	local bottom = Fx.attach(v.core, Vector3.new(0, -0.24, 0))
+	local top = Fx.attach(v.core, Vector3.new(0, 0.62, 0))
+	local bottom = Fx.attach(v.core, Vector3.new(0, -0.55, 0))
 	local trail = Instance.new("Trail")
 	trail.Attachment0 = top
 	trail.Attachment1 = bottom
@@ -277,6 +296,7 @@ function Essence.collect(model: Model, target: BasePart?)
 	trail.WidthScale = NumberSequence.new(0.85, 0)
 	trail.Transparency = NumberSequence.new(if reduced then 0.45 else 0.12, 1)
 	trail.Parent = v.core
+	Textures.bind(trail, "ray")
 
 	local start = v.core.Position
 	local finish = target.Position

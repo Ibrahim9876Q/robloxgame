@@ -13,6 +13,17 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	local origin = Vector3.zero
 	Masonry.field(ctx, parent, "pale_field", origin, 80, accent)
 	Build.region(ctx, "pale_hollow", Vector3.new(0, 28, 3), Vector3.new(198, 90, 198))
+	Masonry.deck(
+		parent,
+		"Spawn Plaza",
+		Vector3.new(0, 0.14, 54),
+		22.5,
+		19,
+		1.1,
+		Enum.Material.Slate,
+		Build.slate,
+		"Spawn"
+	)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
@@ -31,7 +42,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	Build.ring(
 		parent,
 		"Arrival Seal",
-		Vector3.new(0, 0.13, 54),
+		Vector3.new(0, 0.20, 54),
 		5.25,
 		12,
 		0.2,
@@ -42,7 +53,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	Build.ring(
 		parent,
 		"Arrival Seal Outer",
-		Vector3.new(0, 0.13, 54),
+		Vector3.new(0, 0.2, 54),
 		6.08,
 		8,
 		0.24,
@@ -56,27 +67,12 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	end
 
 	local boards = {
-		{ id = "EssenceUpgrades", position = Vector3.new(-27, 0.32, -48) },
-		{ id = "AscensionUpgrades", position = Vector3.new(26, 0.32, -48) },
-		{ id = "Ascend", position = Vector3.new(48, 0.32, -23) },
+		{ id = "EssenceUpgrades", position = Vector3.new(-26, 0.28, -46) },
+		{ id = "Ascend", position = Vector3.new(26, 0.28, -46) },
+		{ id = "AscensionUpgrades", position = Vector3.new(46, 0.28, -27) },
 	}
 	for _, board in boards do
-		local position = board.position
-		local frame = CFrame.lookAt(position, Vector3.new(0, position.Y, 0))
-		Masonry.deck(
-			parent,
-			"Board Terrace",
-			position,
-			18,
-			13,
-			0.45,
-			Enum.Material.Slate,
-			Build.slate
-		)
-		Build.board(ctx, board.id, position, origin, accent)
-		for _, side in { -1, 1 } do
-			Props.lantern(parent, (frame * CFrame.new(side * 8, -0.15, -3)).Position, accent, false)
-		end
+		Masonry.board(ctx, parent, board.id, board.position, origin, accent)
 	end
 
 	for _, spot in

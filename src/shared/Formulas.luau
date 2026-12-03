@@ -6,7 +6,7 @@ local Types = require(script.Parent.Types)
 local Formulas = {}
 local ZERO = BigNum.zero()
 local ONE = BigNum.one()
-local AETHER_ESSENCE_LOG = math.log10(Config.TRANSCEND_ESSENCE_REQUIREMENT)
+local TRANSCEND_REQUIREMENT = BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT)
 
 local function growthPower(growth: number, levels: number): Types.BigNum
 	local power = growth ^ levels
@@ -107,14 +107,14 @@ function Formulas.aetherGain(data: Types.PlayerData, multiplier: number?): Types
 	local essence = data.essenceThisAscension
 	if
 		data.ascensions < Config.TRANSCEND_MIN_ASCENSIONS
-		or BigNum.lt(essence, BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT))
+		or BigNum.lt(essence, TRANSCEND_REQUIREMENT)
 	then
 		return BigNum.zero()
 	end
 	local ascensions = BigNum.divNum(BigNum.new(data.ascensions), Config.TRANSCEND_MIN_ASCENSIONS)
 	local base = BigNum.mulNum(
 		BigNum.pow(ascensions, Config.TRANSCEND_AETHER_EXPONENT),
-		(essence.e - AETHER_ESSENCE_LOG) + math.log10(essence.m) + 1
+		BigNum.log10(BigNum.div(essence, TRANSCEND_REQUIREMENT)) + 1
 	)
 	return BigNum.mulNum(BigNum.floor(base), multiplier or 1)
 end

@@ -3,12 +3,13 @@ local Theme = require(script.Parent.Parent.Theme)
 local Gui = require(script.Parent.Gui)
 local Button = require(script.Parent.Button)
 local Scope = require(script.Parent.Parent.Scope)
+local Icons = require(script.Parent.Parent.Icons)
 
 local Panel = {}
 export type Panel = {
 	root: Frame,
 	body: Frame,
-	setHeading: (string, Color3) -> (),
+	setHeading: (string, Color3, string?) -> (),
 }
 
 function Panel.new(
@@ -17,7 +18,8 @@ function Panel.new(
 	position: UDim2,
 	title: string,
 	accent: Color3,
-	close: (() -> ())?
+	close: (() -> ())?,
+	world: boolean?
 ): Panel
 	local root = Gui.slab(parent, "Panel", size, position, accent)
 	local header =
@@ -27,12 +29,23 @@ function Panel.new(
 	local stroke = Gui.stroke(header, accent, 2, 0.38)
 	local gradient = Gui.gradient(header, accent, Theme.ink, 15)
 	local heading = Gui.left(
-		Gui.text(header, title, UDim2.fromScale(0.77, 0.8), UDim2.fromScale(0.04, 0.10), 36, true)
+		Gui.text(
+			header,
+			title,
+			UDim2.fromScale(if close then 0.76 else 0.93, 0.80),
+			UDim2.fromScale(0.036, 0.10),
+			if world then 84 else 46,
+			true
+		)
 	)
+	if world then
+		heading.TextXAlignment = Enum.TextXAlignment.Center
+	end
+	local lettering = Gui.gradient(heading, Theme.text, Theme.text, 88)
 	if close then
 		local exit = Button.new(
 			header,
-			"×",
+			"",
 			UDim2.fromScale(0.125, 0.70),
 			UDim2.fromScale(0.85, 0.13),
 			Theme.error,
@@ -40,15 +53,41 @@ function Panel.new(
 			35
 		)
 		exit.root.Name = "Close"
+		Icons.new(
+			exit.face,
+			"close",
+			UDim2.fromScale(0.85, 0.73),
+			UDim2.fromScale(0.075, 0.135),
+			Theme.text
+		)
 	end
 	local body =
 		Gui.frame(root, "Body", UDim2.fromScale(0.961, 0.77), UDim2.fromScale(0.0195, 0.209))
 
-	local function setHeading(text: string, tint: Color3)
+	local badge: Icons.Icon? = nil
+	local function setHeading(text: string, tint: Color3, icon: string?)
 		heading.Text = text
-		stroke.Color = tint
-		gradient.Color =
-			ColorSequence.new(tint:Lerp(Theme.raised, 0.48), tint:Lerp(Theme.ink, 0.91))
+		local color = Theme.vivid(tint)
+		stroke.Color = color:Lerp(Theme.text, 0.40)
+		stroke.Transparency = 0.06
+		stroke.Thickness = if world then 4 else 3
+		gradient.Color = ColorSequence.new(color:Lerp(Theme.ink, 0.12), color:Lerp(Theme.ink, 0.71))
+		lettering.Color = ColorSequence.new(Theme.text, color:Lerp(Theme.text, 0.58))
+		if badge then
+			badge.root:Destroy()
+			badge = nil
+		end
+		if icon then
+			badge = Icons.new(
+				header,
+				icon,
+				UDim2.fromScale(0.11, 0.72),
+				UDim2.fromScale(0.025, 0.14),
+				Theme.text
+			)
+		end
+		heading.Position = UDim2.fromScale(if icon then 0.14 else 0.036, 0.10)
+		heading.Size = UDim2.fromScale(if icon then 0.68 elseif close then 0.76 else 0.93, 0.80)
 	end
 
 	setHeading(title, accent)

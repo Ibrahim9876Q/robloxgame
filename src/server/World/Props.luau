@@ -136,6 +136,8 @@ end
 
 function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boolean?)
 	local frame = CFrame.new(base)
+	local spread = math.max(accent.R, accent.G, accent.B) - math.min(accent.R, accent.G, accent.B)
+	local glow = if spread < 0.14 then Color3.fromRGB(255, 218, 157) else accent
 	Build.part(
 		parent,
 		"Lantern Foot",
@@ -166,7 +168,7 @@ function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boo
 		Vector3.new(0.78, 0.92, 0.78),
 		frame * CFrame.new(0, 3, 0),
 		Enum.Material.Neon,
-		accent
+		glow
 	)
 	for _, x in { -0.5, 0.5 } do
 		for _, z in { -0.5, 0.5 } do
@@ -200,12 +202,7 @@ function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boo
 	)
 
 	if lit then
-		local light = Instance.new("PointLight")
-		light.Color = accent
-		light.Range = 15
-		light.Brightness = 0.75
-		light.Shadows = false
-		light.Parent = glass
+		Build.pointLight(glass, glow, 23, 2.15)
 	end
 end
 

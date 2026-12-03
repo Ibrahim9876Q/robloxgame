@@ -17,6 +17,7 @@ type Drops = {
 	items: { [number]: Types.EssenceSpawn },
 	count: number,
 	nextId: number,
+	seeded: boolean,
 	spawnElapsed: number,
 	magnetElapsed: number,
 	collectTokens: number,
@@ -28,7 +29,14 @@ local MAX_COLLECT_IDS = 200
 local COLLECT_RATE = 12
 local COLLECT_BURST = 4
 local CHECK_INTERVAL = Config.MIN_SPAWN_INTERVAL / 2
+local MAX_FIELD_HEIGHT = 15
+local STARTER_DROPS = 5
+local GROUND_CLEARANCE = 0.25
+local GROUND_RAY_BELOW = 6
+local RAY_START_OFFSET = Vector3.yAxis * MAX_FIELD_HEIGHT
+local RAY_DIRECTION = -Vector3.yAxis * (MAX_FIELD_HEIGHT + GROUND_RAY_BELOW)
 local rng = Random.new()
+local groundQuery = RaycastParams.new()
 
 local EssenceService = {}
 local stateService: StateApi
@@ -42,6 +50,7 @@ local function addPlayer(player: Player)
 		items = {},
 		count = 0,
 		nextId = 0,
+		seeded = false,
 		spawnElapsed = 0,
 		magnetElapsed = 0,
 		collectTokens = COLLECT_BURST,
@@ -90,18 +99,28 @@ local function standingField(position: Vector3): Field?
 		local part = field.part
 		local point = part.CFrame:PointToObjectSpace(position)
 		local half = part.Size * 0.5
-		if math.abs(point.X) <= half.X and math.abs(point.Z) <= half.Z then
-			local height = math.abs(point.Y - half.Y)
-			if height < closestHeight then
-				closest, closestHeight = field, height
-			end
+		local height = point.Y - half.Y
+		if
+			height >= 0
+			and height <= MAX_FIELD_HEIGHT
+			and height < closestHeight
+			and math.abs(point.X) <= half.X
+			and math.abs(point.Z) <= half.Z
+		then
+			closest, closestHeight = field, height
 		end
 	end
 	return closest
 end
 
-local function spawnDrops(player: Player, drops: Drops, field: Field, stats: Types.DerivedStats)
-	local amount = math.floor(math.min(stats.spawnAmount, stats.fieldCapacity - drops.count))
+local function spawnDrops(
+	player: Player,
+	drops: Drops,
+	field: Field,
+	stats: Types.DerivedStats,
+	requested: number
+)
+	local amount = math.floor(math.min(requested, stats.fieldCapacity - drops.count))
 	if amount <= 0 then
 		return
 	end
@@ -110,21 +129,28 @@ local function spawnDrops(player: Player, drops: Drops, field: Field, stats: Typ
 	local insetX = half.X - math.min(2, half.X * 0.25)
 	local insetZ = half.Z - math.min(2, half.Z * 0.25)
 	local batch: { Types.EssenceSpawn } = table.create(amount)
-	for index = 1, amount do
-		drops.nextId += 1
+	for _ = 1, amount do
 		local offset =
 			Vector3.new(rng:NextNumber(-insetX, insetX), half.Y, rng:NextNumber(-insetZ, insetZ))
+		local surface = part.CFrame:PointToWorldSpace(offset)
+		local hit = Workspace:Raycast(surface + RAY_START_OFFSET, RAY_DIRECTION, groundQuery)
+		if not hit then
+			continue
+		end
+		drops.nextId += 1
 		local item: Types.EssenceSpawn = {
 			id = drops.nextId,
 			field = field.definition.id,
-			position = part.CFrame:PointToWorldSpace(offset),
+			position = hit.Position + Vector3.yAxis * GROUND_CLEARANCE,
 			tier = stats.essenceTier,
 		}
 		drops.items[item.id] = item
-		batch[index] = item
+		table.insert(batch, item)
 	end
-	drops.count += amount
-	Net.event("EssenceSpawned"):FireClient(player, batch)
+	if #batch > 0 then
+		drops.count += #batch
+		Net.event("EssenceSpawned"):FireClient(player, batch)
+	end
 end
 
 local function award(
@@ -266,10 +292,15 @@ local function updatePlayer(player: Player, drops: Drops, elapsed: number)
 		return
 	end
 
-	drops.spawnElapsed += elapsed
-	if drops.spawnElapsed >= stats.spawnInterval then
-		drops.spawnElapsed %= stats.spawnInterval
-		spawnDrops(player, drops, field, stats)
+	if not drops.seeded then
+		drops.seeded = true
+		spawnDrops(player, drops, field, stats, math.max(STARTER_DROPS, stats.spawnAmount))
+	else
+		drops.spawnElapsed += elapsed
+		if drops.spawnElapsed >= stats.spawnInterval then
+			drops.spawnElapsed %= stats.spawnInterval
+			spawnDrops(player, drops, field, stats, stats.spawnAmount)
+		end
 	end
 
 	local interval = stats.magnetInterval
@@ -290,7 +321,12 @@ end
 
 function EssenceService.start()
 	stateService = require(script.Parent.StateService)
-	local fieldFolder = Workspace:WaitForChild("World"):WaitForChild("Fields")
+	local world = Workspace:WaitForChild("World")
+	-- Restrict ground hits to world geometry and terrain, excluding characters and effects.
+	groundQuery.FilterType = Enum.RaycastFilterType.Include
+	groundQuery.FilterDescendantsInstances = { world:WaitForChild("Geometry"), Workspace.Terrain }
+	groundQuery.IgnoreWater = true
+	local fieldFolder = world:WaitForChild("Fields")
 	for _, definition in Config.Fields do
 		local part = fieldFolder:WaitForChild(definition.id)
 		if part:IsA("BasePart") then

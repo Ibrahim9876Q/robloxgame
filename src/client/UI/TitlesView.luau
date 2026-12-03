@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
 local Theme = require(script.Parent.Theme)
+local Icons = require(script.Parent.Icons)
 local Scope = require(script.Parent.Scope)
 local Session = require(script.Parent.RollSession)
 local Gui = require(script.Parent.Components.Gui)
@@ -116,6 +117,13 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 	odds.TextColor3 = Theme.muted
 	local drawRing =
 		CooldownRing.new(feature, UDim2.fromScale(0.19, 0.56), UDim2.fromScale(0.041, 0.09), accent)
+	Icons.new(
+		feature,
+		"titles",
+		UDim2.fromScale(0.105, 0.30),
+		UDim2.fromScale(0.085, 0.215),
+		Theme.readable(accent)
+	)
 	local button = Button.new(
 		feature,
 		"ROLL",
@@ -153,6 +161,7 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 	local slide: Tween? = nil
 	local lastCard: Types.TitleDef? = nil
 	local lastResult: Session.Result? = nil
+	local lastPending = false
 
 	local function drawRoll(roll: Session.Roll)
 		local readyAt = roll.endsAt - os.clock()
@@ -164,14 +173,17 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 			else "ROLL"
 		drawRing(roll.startedAt, roll.endsAt)
 
-		local result = roll.result
+		local result = if roll.pending then nil else roll.result
 		local def = if result then Theme.titles[result.titleId] else roll.candidate
-		if lastCard ~= def or lastResult ~= result then
-			lastCard, lastResult = def, result
+		if lastCard ~= def or lastResult ~= result or lastPending ~= roll.pending then
+			lastCard, lastResult, lastPending = def, result, roll.pending
 			if slide then
 				slide:Cancel()
 			end
-			name.Text = if def then def.name else "ROLL FOR A TITLE"
+			name.Text = if def
+				then def.name
+				elseif roll.pending then "ROLLING..."
+				else "ROLL FOR A TITLE"
 			rim.Color = if def then Theme.readable(def.primary) else accent
 			colors.Color = if def
 				then ColorSequence.new(Theme.readable(def.primary), Theme.readable(def.secondary))

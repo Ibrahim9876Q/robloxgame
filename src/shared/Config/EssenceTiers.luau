@@ -48,7 +48,7 @@ local list: { Types.EssenceTierDef } = {
 		name = "Aurum",
 		color = Color3.fromRGB(255, 195, 35),
 		accent = Color3.fromRGB(255, 245, 160),
-		valueMult = 2.5e4,
+		valueMult = 4e3,
 		ascensionsRequired = 15,
 	},
 	{
@@ -56,7 +56,7 @@ local list: { Types.EssenceTierDef } = {
 		name = "Celestial",
 		color = Color3.fromRGB(255, 105, 200),
 		accent = Color3.fromRGB(255, 210, 245),
-		valueMult = 6e5,
+		valueMult = 1.4e4,
 		ascensionsRequired = 25,
 	},
 	{
@@ -64,7 +64,7 @@ local list: { Types.EssenceTierDef } = {
 		name = "Void",
 		color = Color3.fromRGB(35, 240, 255),
 		accent = Color3.fromRGB(25, 15, 60),
-		valueMult = 2e7,
+		valueMult = 6e4,
 		ascensionsRequired = 40,
 	},
 	{
@@ -72,7 +72,7 @@ local list: { Types.EssenceTierDef } = {
 		name = "Prismatic",
 		color = Color3.fromRGB(255, 255, 255),
 		accent = Color3.fromRGB(255, 80, 255),
-		valueMult = 1e9,
+		valueMult = 3e5,
 		ascensionsRequired = 60,
 	},
 }

@@ -8,6 +8,8 @@ local Config = require(script.Parent.Parent.Config)
 local Fx = require(script.Parent.Primitives)
 local Geometry = require(script.Parent.Geometry)
 local Motion = require(script.Parent.Motion)
+local Sigil = require(script.Parent.Sigil)
+local Textures = require(script.Parent.Textures)
 
 local Burst = {}
 
@@ -52,6 +54,12 @@ local function shockwave(
 	local ring = Geometry.circle(waveAnchor, palette, 4, 1, width, 0.9)
 	local plane = CFrame.new(0, floorHeight, 0)
 	local start = os.clock() + delayTime
+	local texture: ImageLabel?
+	if not Motion.isReduced() then
+		local canvas =
+			Sigil.canvas(waveAnchor, 2.45 * finalRadius, CFrame.new(0, floorHeight + 0.04, 0))
+		texture = Sigil.image(canvas, "shockwave", palette.Keypoints[1].Value, 0.08, 1, 1)
+	end
 	Motion.watch(waveAnchor, 50, function(now)
 		local progress = math.clamp((now - start) / lifetime, 0, 1)
 		if progress == 1 then
@@ -60,6 +68,11 @@ local function shockwave(
 		end
 		local active = now >= start
 		local radius = 1.1 + finalRadius * (1 - (1 - progress) ^ 2)
+		if texture then
+			local scale = radius / finalRadius
+			texture.Size = UDim2.fromScale(scale, scale)
+			texture.ImageTransparency = if active then 0.19 + 0.81 * progress else 1
+		end
 		ring.width = width * (1 - 0.76 * progress)
 		Geometry.resize(ring, radius, 0, plane)
 		local alpha = fade[math.floor(progress * 15) + 1]
@@ -114,6 +127,7 @@ local function particles(
 	scatter.SpreadAngle = Vector2.new(165, 165)
 	scatter.Acceleration = Vector3.new(0, -19, 0)
 	scatter.Drag = 4
+	Textures.bind(scatter, "star")
 	scatter:Emit(if reduced then 16 else math.floor(49 * strength))
 	if not reduced then
 		local haze = Fx.particles(
@@ -126,6 +140,7 @@ local function particles(
 			NumberSequence.new(2.5 * strength, 4.1 * strength)
 		)
 		haze.SpreadAngle = Vector2.new(55, 55)
+		Textures.bind(haze, "glow")
 		haze.Transparency = NumberSequence.new(0.66, 1)
 		haze:Emit(math.floor(12 * strength))
 	end
@@ -144,6 +159,8 @@ local function column(pivot: BasePart, palette: ColorSequence, strength: number)
 			width * 0.32
 		)
 		beam.Transparency = NumberSequence.new(0.12 + i * 0.16, 1)
+		Textures.bind(beam, "ray")
+		beam.TextureSpeed = 0
 		Fx.tween(
 			beam,
 			TweenInfo.new(0.65 + i * 0.1, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
@@ -185,9 +202,9 @@ local function cinematic(
 	shockwave(
 		pivot,
 		palette,
-		(if reduced then 8 else 13) * strength,
+		(if reduced then 8 else 18) * strength,
 		0,
-		0.68,
+		0.78,
 		floor,
 		0.23 * strength
 	)
@@ -195,7 +212,7 @@ local function cinematic(
 
 	if not reduced then
 		shockwave(pivot, palette, 9 * strength, 0.14, 0.74, floor + 0.18, 0.15 * strength)
-		column(pivot, palette, strength)
+		column(pivot, palette, strength * 1.3)
 		local light = Fx.light(pivot, primary, 25 * strength, 4 * strength)
 		Fx.tween(light, TweenInfo.new(0.72), { Brightness = 0 })
 

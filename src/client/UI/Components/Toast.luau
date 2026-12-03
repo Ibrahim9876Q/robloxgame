@@ -2,14 +2,15 @@
 local Gui = require(script.Parent.Gui)
 local Theme = require(script.Parent.Parent.Theme)
 local Scope = require(script.Parent.Parent.Scope)
+local Icons = require(script.Parent.Parent.Icons)
 
 export type Kind = "info" | "success" | "error" | "rare"
-type Style = { accent: Color3, glyph: string }
+type Style = { accent: Color3 }
 local styles: { [string]: Style } = {
-	info = { accent = Theme.currencies.shards.color, glyph = "i" },
-	success = { accent = Theme.success, glyph = "✓" },
-	error = { accent = Theme.error, glyph = "!" },
-	rare = { accent = Theme.rare, glyph = "✦" },
+	info = { accent = Theme.currencies.shards.color },
+	success = { accent = Theme.success },
+	error = { accent = Theme.error },
+	rare = { accent = Theme.rare },
 }
 
 local Toast = {}
@@ -50,15 +51,13 @@ function Toast.stack(parent: Frame): (string, Kind, Color3?, boolean?) -> ()
 			UDim2.fromScale(0.005, 0.015),
 			tint
 		)
-		local icon = Gui.text(
+		Icons.new(
 			plaque,
-			style.glyph,
-			UDim2.fromScale(0.12, 0.8),
-			UDim2.fromScale(0.025, 0.10),
-			27,
-			true
+			kind,
+			UDim2.fromScale(0.12, 0.73),
+			UDim2.fromScale(0.028, 0.135),
+			Theme.readable(tint)
 		)
-		icon.TextColor3 = Theme.readable(tint)
 		Gui.left(
 			Gui.text(
 				plaque,

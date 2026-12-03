@@ -56,6 +56,7 @@ local B = bigNum :: {
 	new: (number) -> Big,
 	fromParts: (number, number) -> Big,
 	toNumber: (Big) -> number,
+	log10: (Big) -> number,
 	eq: (Big, Big) -> boolean,
 	lt: (Big, Big) -> boolean,
 	gte: (Big, Big) -> boolean,
@@ -79,6 +80,8 @@ local C = config :: {
 	Titles: { Roll },
 	EssenceTiers: { { index: number, ascensionsRequired: number } },
 	ASCEND_REQUIREMENT: number,
+	ASCEND_SHARD_DIVISOR: number,
+	ASCEND_SHARD_EXPONENT: number,
 	TRANSCEND_ESSENCE_REQUIREMENT: number,
 	TRANSCEND_MIN_ASCENSIONS: number,
 	OFFLINE_CAP_SECONDS: number,
@@ -133,6 +136,16 @@ expectBulk(enormous, 1199, B.fromParts(1, 1200), 1, B.fromParts(1, 1199))
 
 -- Compare the closed form against iterative addition on both sides of every catalog boundary.
 for _, def in C.Upgrades do
+	local lastLevel = def.maxLevel - 1
+	local lastCost = F.upgradeCost(def, lastLevel)
+	assert(
+		lastCost.m >= 1 and lastCost.m < 10 and math.abs(lastCost.e) < math.huge,
+		`{def.id} has a non-finite or invalid max-level price`
+	)
+	expectBulk(def, lastLevel, lastCost, 1, lastCost)
+	expectBulk(def, lastLevel, B.mulNum(lastCost, 0.9999999), 0, B.new(0))
+	expectBulk(def, def.maxLevel, B.fromParts(1, 500), 0, B.new(0))
+
 	local owned = math.floor(def.maxLevel / 3)
 	local sum = B.new(0)
 	for levels = 1, def.maxLevel - owned do
@@ -154,17 +167,25 @@ local data: Profile =
 	{ ascensions = 0, essenceThisAscension = B.new(0), zones = { pale_hollow = true } }
 close(F.shardGain(data), B.new(0))
 data.essenceThisAscension = B.new(C.ASCEND_REQUIREMENT)
-close(F.shardGain(data, 2.5), B.new(2.5))
+local thresholdShards =
+	math.floor((C.ASCEND_REQUIREMENT / C.ASCEND_SHARD_DIVISOR) ^ C.ASCEND_SHARD_EXPONENT)
+close(F.shardGain(data, 2.5), B.new(thresholdShards * 2.5))
 data.essenceThisAscension = B.fromParts(1, 405)
-close(F.shardGain(data), B.fromParts(1, 180))
+local hugeShardLog = (405 - math.log10(C.ASCEND_SHARD_DIVISOR)) * C.ASCEND_SHARD_EXPONENT
+assert(
+	math.abs(B.log10(F.shardGain(data)) - hugeShardLog) < 1e-10,
+	"Shard rewards should support Essence past 1e308"
+)
 close(F.aetherGain(data), B.new(0))
 data.ascensions = C.TRANSCEND_MIN_ASCENSIONS
 data.essenceThisAscension = B.new(C.TRANSCEND_ESSENCE_REQUIREMENT * 0.99)
 close(F.aetherGain(data), B.new(0))
 data.essenceThisAscension = B.new(C.TRANSCEND_ESSENCE_REQUIREMENT)
 close(F.aetherGain(data, 1.5), B.new(1.5))
+data.essenceThisAscension = B.mulNum(data.essenceThisAscension, 10)
+close(F.aetherGain(data), B.new(2))
 data.essenceThisAscension = B.fromParts(1, 400)
-close(F.aetherGain(data), B.new(383))
+close(F.aetherGain(data), B.new(math.floor(401 - math.log10(C.TRANSCEND_ESSENCE_REQUIREMENT))))
 
 for i, tier in C.EssenceTiers do
 	assert(

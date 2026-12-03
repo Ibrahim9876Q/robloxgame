@@ -13,12 +13,14 @@ local Theme = require(UI.Theme)
 local Scope = require(UI.Scope)
 local Session = require(UI.RollSession)
 local PickupNumbers = require(UI.PickupNumbers)
+local UpgradeFeedback = require(UI.UpgradeFeedback)
 local Announcement = require(UI.Announcement)
 local Gui = require(UI.Components.Gui)
 local Toast = require(UI.Components.Toast)
 
 type Notification = { text: string, kind: Toast.Kind, color: Color3? }
 type Ascension = { ascensions: number, tier: number, shards: Types.BigNum }
+type Purchase = { id: string }
 type Transcendence = { transcendences: number, aether: Types.BigNum }
 
 local Notify = {}
@@ -52,7 +54,7 @@ function Notify.start()
 
 	local push = Toast.stack(stack)
 	local announce = Announcement.new(root)
-	local pickedUp = PickupNumbers.new(playerGui, player, scope)
+	local pickedUp = PickupNumbers.new(root, player, scope)
 	local function isReduced(): boolean
 		local state = StateController.get()
 		return state ~= nil and state.data.settings.reducedEffects
@@ -93,6 +95,9 @@ function Notify.start()
 			Screen.flash(zone.accent, 0.46)
 			announce(string.upper(zone.name), "ZONE UNLOCKED", zone.accent, isReduced())
 		end
+	end))
+	scope.add(Net.event("UpgradeBought").OnClientEvent:Connect(function(payload: Purchase)
+		UpgradeFeedback.confirmed:Fire(payload.id, isReduced())
 	end))
 	scope.add(Session.revealed:Connect(function(result)
 		local title = Theme.titles[result.titleId]

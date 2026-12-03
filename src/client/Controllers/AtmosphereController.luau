@@ -14,6 +14,7 @@ local AtmosphereController = {}
 
 local WHITE = Color3.new(1, 1, 1)
 local DUST = Color3.fromRGB(214, 220, 238)
+local FIREFLY = Color3.fromRGB(255, 232, 169)
 local PALETTE_SIZE = 64
 local PULSE_INTERVAL = 0.1
 local TINT_TWEEN = TweenInfo.new(1.65, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
@@ -71,7 +72,7 @@ local function createMotes(): (Part, ParticleEmitter)
 	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	emitter.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
 	emitter.EmissionDirection = Enum.NormalId.Top
-	emitter.Color = ColorSequence.new(DUST)
+	emitter.Color = ColorSequence.new(DUST, FIREFLY)
 	emitter.Speed = NumberRange.new(0.18, 0.76)
 	emitter.Acceleration = Vector3.new(0.08, 0.1, -0.07)
 	emitter.Drag = 0.35
@@ -120,13 +121,14 @@ function AtmosphereController.start()
 				frame = part.CFrame,
 				half = part.Size * 0.5,
 				tint = WHITE:Lerp(definition.accent, 0.16),
-				motes = ColorSequence.new(DUST, DUST:Lerp(definition.accent, 0.52)),
+				motes = ColorSequence.new(DUST, FIREFLY:Lerp(definition.accent, 0.52)),
 			})
 		end
 	end
 
 	local ribbons: { Ribbon } = {}
-	local stardust: { ParticleEmitter } = {}
+	local lightShafts: { Beam } = {}
+	local backgroundParticles: { ParticleEmitter } = {}
 	for _, instance in skyModel:GetDescendants() do
 		if instance:IsA("Beam") then
 			local index = instance:GetAttribute("Ribbon")
@@ -139,9 +141,11 @@ function AtmosphereController.start()
 					first = instance.CurveSize0,
 					last = instance.CurveSize1,
 				})
+			else
+				table.insert(lightShafts, instance)
 			end
 		elseif instance:IsA("ParticleEmitter") then
-			table.insert(stardust, instance)
+			table.insert(backgroundParticles, instance)
 		end
 	end
 
@@ -167,8 +171,14 @@ function AtmosphereController.start()
 		for _, ribbon in ribbons do
 			ribbon.beam.Enabled = not reduced or ribbon.layer == 1
 		end
-		for _, stars in stardust do
-			stars.Enabled = not reduced
+		for _, shaft in lightShafts do
+			shaft.Enabled = not reduced
+		end
+		for _, particles in backgroundParticles do
+			particles.Enabled = not reduced
+			if reduced then
+				particles:Clear()
+			end
 		end
 	end
 
@@ -281,7 +291,10 @@ function AtmosphereController.start()
 					local beam = ribbon.beam
 					beam.CurveSize0 = ribbon.first + math.sin(phase) * 27 * wave
 					beam.CurveSize1 = ribbon.last + math.cos(phase * 0.87) * 33 * wave
-					local index = (math.floor(clock * 1.15 + ribbon.phase * 7) % PALETTE_SIZE) + 1
+					local index = (
+						math.floor(clock * 1.15 + ribbon.phase * 7 + ribbon.layer * 4)
+						% PALETTE_SIZE
+					) + 1
 					beam.Color = palette[index]
 				end
 			end
@@ -303,8 +316,11 @@ function AtmosphereController.start()
 			ribbon.beam.CurveSize0 = ribbon.first
 			ribbon.beam.CurveSize1 = ribbon.last
 		end
-		for _, stars in stardust do
-			stars.Enabled = true
+		for _, shaft in lightShafts do
+			shaft.Enabled = true
+		end
+		for _, particles in backgroundParticles do
+			particles.Enabled = true
 		end
 		volume:Destroy()
 		grade:Destroy()

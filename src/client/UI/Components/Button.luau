@@ -7,6 +7,7 @@ local Scope = require(script.Parent.Parent.Scope)
 local Button = {}
 export type Button = {
 	root: TextButton,
+	face: Frame,
 	label: TextLabel,
 	setEnabled: (boolean) -> (),
 	setAccent: (Color3) -> (),
@@ -78,10 +79,10 @@ function Button.new(
 	local currentAccent = accent
 
 	local function paint()
-		local tint = if enabled then currentAccent else Theme.line
+		local tint = if enabled then Theme.vivid(currentAccent) else Theme.line
 		gradient.Color = ColorSequence.new(
-			tint:Lerp(Theme.raised, if enabled then 0.25 else 0.55),
-			tint:Lerp(Theme.ink, 0.76)
+			tint:Lerp(if enabled then Theme.text else Theme.raised, if enabled then 0.14 else 0.55),
+			tint:Lerp(Theme.ink, if enabled then 0.50 else 0.76)
 		)
 		stroke.Color = tint:Lerp(WHITE, 0.18)
 		stroke.Transparency = if enabled then (if hovered then 0.02 else 0.24) else 0.63
@@ -157,7 +158,13 @@ function Button.new(
 	end
 
 	paint()
-	return { root = root, label = label, setEnabled = setEnabled, setAccent = setAccent }
+	return {
+		root = root,
+		face = face,
+		label = label,
+		setEnabled = setEnabled,
+		setAccent = setAccent,
+	}
 end
 
 return Button

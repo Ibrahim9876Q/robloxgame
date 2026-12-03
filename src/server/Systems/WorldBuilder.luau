@@ -1,5 +1,6 @@
 --!strict
 
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local World = script.Parent.Parent.World
@@ -12,6 +13,7 @@ local Rift = require(World.Rift)
 local Routes = require(World.Routes)
 local RuneSanctum = require(World.RuneSanctum)
 local StormSpire = require(World.StormSpire)
+local Surfaces = require(World.Surfaces)
 local Terrain = require(World.Terrain)
 local TwilightField = require(World.TwilightField)
 
@@ -43,6 +45,7 @@ function WorldBuilder.init()
 	TwilightField.build(context)
 	Rift.build(context)
 	AstralField.build(context)
+	Surfaces.clearTerrain()
 	Lighting.apply(world)
 
 	-- The Baseplate template's floor and extra spawn would otherwise survive a Rojo sync.
@@ -63,6 +66,11 @@ function WorldBuilder.init()
 	built = true
 end
 
-function WorldBuilder.start() end
+function WorldBuilder.start()
+	if RunService:IsStudio() then
+		Surfaces.audit()
+	end
+	Surfaces.release()
+end
 
 return WorldBuilder

@@ -42,8 +42,7 @@ local function upgrades(parent: Frame): Render
 		local frame = Gui.frame(stack, board.id, UDim2.fromScale(1, 1))
 		frame.Visible = false
 		frames[board.id] = frame
-		updates[board.id] =
-			UpgradeView.new(frame, board.id, 2, 194, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
+		updates[board.id] = UpgradeView.new(frame, board.id, false)
 	end
 	local setTabs = Tabs.new(tabStrip, tabs, function(id)
 		local state = StateController.get()
@@ -159,7 +158,7 @@ function Menu.start()
 		content = frame
 		local render = builders[id](frame)
 		draw = render
-		builtWindow.panel.setHeading(def.icon .. "  " .. def.title, def.accent)
+		builtWindow.panel.setHeading(def.title, def.accent, def.id)
 		render(state)
 		if opening then
 			builtWindow.setOpen(true, state.data.settings.reducedEffects)

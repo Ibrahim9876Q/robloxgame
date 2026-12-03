@@ -78,8 +78,8 @@ function Rift.build(ctx: Build.Context)
 	)
 	Masonry.circle(parent, Vector3.new(0, 0.13, -361), 12, accent)
 
-	Build.board(ctx, "Transcend", Vector3.new(-21, 0.3, -371), center, accent)
-	Build.board(ctx, "TranscendUpgrades", Vector3.new(22, 0.3, -374), center, accent)
+	Masonry.board(ctx, parent, "Transcend", Vector3.new(-25, 0.31, -373), center, accent)
+	Masonry.board(ctx, parent, "TranscendUpgrades", Vector3.new(25, 0.31, -373), center, accent)
 	Masonry.deck(
 		parent,
 		"Transcendence Terrace",

@@ -1,17 +1,36 @@
 --!strict
+local Workspace = game:GetService("Workspace")
+
 local Fx = require(script.Parent.Primitives)
 local Geometry = require(script.Parent.Geometry)
 local Motion = require(script.Parent.Motion)
+local Sigil = require(script.Parent.Sigil)
+local Textures = require(script.Parent.Textures)
 
 local Ambient = {}
 local fullTurn = math.pi * 2
+
+local function floorOf(position: Vector3): Vector3
+	local world = Workspace:FindFirstChild("World")
+	local geometry = world and world:FindFirstChild("Geometry")
+	if not geometry then
+		return position
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { geometry, Workspace.Terrain }
+	params.RespectCanCollide = true
+	params.IgnoreWater = true
+	local hit = Workspace:Raycast(position + Vector3.yAxis * 3, -Vector3.yAxis * 6, params)
+	return if hit then hit.Position + Vector3.yAxis * 0.13 else position
+end
 
 local function above(part: BasePart): CFrame
 	local half = part.Size * 0.5
 	local height = math.abs(part.CFrame.RightVector.Y) * half.X
 		+ math.abs(part.CFrame.UpVector.Y) * half.Y
 		+ math.abs(part.CFrame.LookVector.Y) * half.Z
-	return CFrame.new(part.Position + Vector3.new(0, height + 0.09, 0))
+	return CFrame.new(floorOf(part.Position + Vector3.new(0, height + 0.09, 0)))
 end
 
 local function rim(
@@ -68,11 +87,9 @@ local function circle(
 end
 
 function Ambient.field(anchor: BasePart, color: Color3, reduced: boolean): Part
-	local pivot = Fx.pivot(
-		"FieldRimVFX",
-		anchor.CFrame * CFrame.new(0, anchor.Size.Y * 0.5 + 0.11, 0),
-		anchor
-	)
+	local level = anchor.CFrame:PointToWorldSpace(Vector3.new(0, anchor.Size.Y * 0.5 + 0.11, 0))
+	local pivot =
+		Fx.pivot("FieldRimVFX", CFrame.new(floorOf(level)) * anchor.CFrame.Rotation, anchor)
 	local palette = ColorSequence.new(color, color:Lerp(Fx.white, 0.52))
 	local x, z = anchor.Size.X * 0.5 - 1.25, anchor.Size.Z * 0.5 - 1.25
 	local cut = math.min(x, z) * 0.32
@@ -86,16 +103,24 @@ function Ambient.field(anchor: BasePart, color: Color3, reduced: boolean): Part
 		Vector3.new(-x, 0, -z + cut),
 		Vector3.new(-x + cut, 0, -z),
 	}
-	rim(pivot, corners, palette, if reduced then 0.105 else 0.17, if reduced then 0.68 else 0.31)
-	for i = 1, #corners, if reduced then 4 else 2 do
-		local point = corners[i]:Lerp(corners[i % #corners + 1], 0.5)
-		motes(Fx.attach(pivot, point), palette, if reduced then 2 else 4, 4.4, 0.33, 2.4)
+	rim(pivot, corners, palette, if reduced then 0.11 else 0.26, if reduced then 0.68 else 0.25)
+	for i = 1, #corners, if reduced then 4 else 1 do
+		local from = corners[i]
+		local to = corners[i % #corners + 1]
+		for j = 1, if reduced or (to - from).Magnitude < 19 then 1 else 3 do
+			local point = from:Lerp(to, if j == 1 then 0.5 elseif j == 2 then 0.22 else 0.78)
+			local star =
+				motes(Fx.attach(pivot, point), palette, if reduced then 1 else 3, 4.4, 0.54, 2.35)
+			if not reduced then
+				Textures.bind(star, "star")
+			end
+		end
 	end
 	return pivot
 end
 
 local function rangeOfPad(anchor: BasePart): number
-	return math.min(9, math.max(anchor.Size.X, anchor.Size.Z, anchor.Size.Y) * 0.46)
+	return math.min(15, math.max(anchor.Size.X, anchor.Size.Z, anchor.Size.Y) * 0.46)
 end
 
 local function glyph(pivot: BasePart, color: Color3, size: number): Attachment
@@ -137,24 +162,32 @@ function Ambient.rune(anchor: BasePart, color: Color3, reduced: boolean): Part
 	if reduced then
 		return pivot
 	end
-	Fx.light(pivot, color, 17, 1.7)
+	local seal = Sigil.canvas(pivot, radius * 2.1, CFrame.new(0, 0.04, 0))
+	Sigil.image(seal, "glow", color, 0.92, 0.56, 1)
+	Sigil.spin(Sigil.image(seal, "rune", Color3.fromRGB(143, 255, 219), 0.91, 0.15, 2), 27)
+	Sigil.spin(Sigil.image(seal, "vortex", color, 0.69, 0.22, 3), -8)
+	Fx.light(pivot, color, 27, 2.65)
 	local inner = Geometry.circle(pivot, palette, 11, 0.56, 0.14, 0.82)
 	local crown = Geometry.circle(pivot, palette, 8, 0.63, 0.19, 0.66)
 	local glyphs: { Attachment } = table.create(8)
-	local streamers: { Attachment } = table.create(6)
+	local streamers: { Attachment } = table.create(8)
 	for i = 1, 8 do
 		glyphs[i] = glyph(pivot, color, if i % 2 == 0 then 1.08 else 0.79)
 	end
-	for i = 1, 3 do
+	for i = 1, 4 do
 		local floor = Fx.attach(pivot, Vector3.zero)
 		local apex = Fx.attach(pivot, Vector3.zero)
 		streamers[i * 2 - 1] = floor
 		streamers[i * 2] = apex
-		local stream = Fx.beam(floor, apex, palette, 0.76, 0.09)
-		stream.CurveSize0 = 4.2
-		stream.CurveSize1 = -3.2
-		stream.Transparency = NumberSequence.new(0.49, 0.98)
-		motes(floor, palette, 6, 4.4, 0.28, 1.25)
+		local stream = Fx.beam(floor, apex, palette, 1.65, 0.13)
+		stream.CurveSize0 = radius * 0.53
+		stream.CurveSize1 = -radius * 0.57
+		stream.Segments = 15
+		stream.Transparency = NumberSequence.new(0.26, 0.98)
+		Textures.bind(stream, "ray")
+		stream.TextureSpeed = 0
+		local stars = motes(floor, palette, 8, 6.7, 0.64, 1.65)
+		Textures.bind(stars, "star")
 	end
 	Motion.watch(pivot, 24, function(t)
 		Geometry.resize(ring, radius + math.sin(t * 1.85) * 0.26, 0, CFrame.identity)
@@ -174,14 +207,18 @@ function Ambient.rune(anchor: BasePart, color: Color3, reduced: boolean): Part
 				math.sin(a) * r
 			)
 		end
-		for i = 1, 3 do
-			local a = t * 1.28 + i * fullTurn / 3
-			streamers[2 * i - 1].Position =
-				Vector3.new(math.cos(a) * radius * 0.6, 0.16, math.sin(a) * radius * 0.6)
-			streamers[2 * i].Position = Vector3.new(
-				math.cos(a + 2.35) * 0.8,
-				5.4 + math.sin(a) * 0.7,
-				math.sin(a + 2.35) * 0.8
+		for i = 1, 4 do
+			local a = t * 1.28 + i * fullTurn / 4
+			local b = a + 2.35
+			streamers[2 * i - 1].CFrame = CFrame.fromMatrix(
+				Vector3.new(math.cos(a) * radius * 0.58, 0.16, math.sin(a) * radius * 0.58),
+				Vector3.new(-math.sin(a), 0, math.cos(a)),
+				Vector3.yAxis
+			)
+			streamers[2 * i].CFrame = CFrame.fromMatrix(
+				Vector3.new(math.cos(b) * 1.6, 10.3 + math.sin(a) * 1.7, math.sin(b) * 1.6),
+				Vector3.new(math.sin(b), 0, -math.cos(b)),
+				Vector3.yAxis
 			)
 		end
 	end)
@@ -198,12 +235,16 @@ function Ambient.energy(anchor: BasePart, color: Color3, reduced: boolean): Part
 	if reduced then
 		return pivot
 	end
-	local bolts: { Geometry.Bolt } = table.create(3)
-	for i = 1, 3 do
-		bolts[i] = Geometry.bolt(pivot, palette, 5, 0.13 - i * 0.017)
+	Textures.bind(charged, "star")
+	local seal = Sigil.canvas(pivot, 2.02 * radius, CFrame.new(0, 0.04, 0))
+	Sigil.image(seal, "glow", color, 0.82, 0.52, 1)
+	Sigil.spin(Sigil.image(seal, "rune", color, 0.83, 0.21, 2), -19)
+	local bolts: { Geometry.Bolt } = table.create(4)
+	for i = 1, 4 do
+		bolts[i] = Geometry.bolt(pivot, palette, 6, 0.24 - i * 0.025)
 	end
 	local dashes = Geometry.circle(pivot, palette, 12, 0.34, 0.12, 0.95)
-	local light = Fx.light(pivot, color, 18, 2)
+	local light = Fx.light(pivot, color, 25, 2.3)
 	local rng = Random.new()
 	local lastStrike = 0
 	Motion.watch(pivot, 24, function(t)
@@ -220,7 +261,7 @@ function Ambient.energy(anchor: BasePart, color: Color3, reduced: boolean): Part
 				)
 				local to = Vector3.new(
 					math.cos(angle + i * 1.9) * radius * 0.55,
-					rng:NextNumber(1.6, 4.2),
+					rng:NextNumber(3.2, 8.8),
 					math.sin(angle + i * 1.9) * radius * 0.55
 				)
 				Geometry.strike(bolt, from, to, 0.88, rng)
@@ -244,10 +285,16 @@ local function pillar(
 	local base = Fx.attach(pivot, Vector3.zero)
 	local tip = Fx.attach(pivot, Vector3.new(0, height, 0))
 	local beam = Fx.beam(base, tip, palette, width, width * 0.5)
-	beam.Transparency = NumberSequence.new(0.46, 1)
+	beam.Transparency = NumberSequence.new(0.26, 1)
+	Textures.bind(beam, "ray")
+	beam.TextureSpeed = 0
 	if not reduced then
 		local core = Fx.beam(base, tip, ColorSequence.new(Fx.white), width * 0.23, 0)
-		core.Transparency = NumberSequence.new(0.27, 1)
+		core.Transparency = NumberSequence.new(0.18, 1)
+		local halo = Fx.beam(base, tip, palette, width * 1.8, width * 0.36)
+		Textures.bind(halo, "ray")
+		halo.TextureSpeed = 0
+		halo.Transparency = NumberSequence.new(0.67, 1)
 		Fx.tween(
 			beam,
 			TweenInfo.new(1.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
@@ -262,11 +309,20 @@ end
 function Ambient.shrine(anchor: BasePart, color: Color3, reduced: boolean): Part
 	local pivot = Fx.pivot("TitleShrineVFX", above(anchor), anchor)
 	local palette = ColorSequence.new(color, Color3.fromRGB(157, 88, 255))
-	local radius = math.min(7, rangeOfPad(anchor))
-	pillar(pivot, palette, radius * 0.68, 16, reduced)
-	motes(pivot, palette, if reduced then 6 else 19, 6.3, 0.54, 2.15)
+	local radius = math.clamp(rangeOfPad(anchor), 5.5, 7)
+	pillar(pivot, palette, radius * 0.72, 14, reduced)
+	local rising = motes(pivot, palette, if reduced then 6 else 24, 8.3, 0.75, 2.15)
 	circle(pivot, palette, radius, 0.11, 0.68)
 	if not reduced then
+		Textures.bind(rising, "star")
+		local beacon = Fx.pivot("ShrineRoofBeacon", pivot.CFrame * CFrame.new(0, 27, 0), pivot)
+		pillar(beacon, palette, 3.45, 21.5, false)
+		local skySparks = motes(beacon, palette, 11, 9.3, 0.7, 1.65)
+		Textures.bind(skySparks, "star")
+		local seal = Sigil.canvas(pivot, radius * 2.45, CFrame.new(0, 0.04, 0))
+		Sigil.image(seal, "glow", color, 0.95, 0.4, 1)
+		Sigil.spin(Sigil.image(seal, "rune", color:Lerp(Fx.white, 0.24), 0.87, 0.15, 2), 16)
+		Sigil.spin(Sigil.image(seal, "vortex", color, 0.67, 0.41, 3), -9)
 		local outer = Geometry.circle(pivot, palette, 12, 0.46, 0.15, 0.82)
 		Fx.light(pivot, color, 20, 2.1)
 		Motion.watch(pivot, 22, function(t)
@@ -278,12 +334,16 @@ end
 
 function Ambient.ascend(anchor: BasePart, color: Color3, reduced: boolean): Part
 	local floorY = -anchor.Size.Y / 2 - 0.85
-	local pivot = Fx.pivot("AscensionAltarVFX", anchor.CFrame * CFrame.new(0, floorY, -2.4), anchor)
+	local center = anchor.CFrame:PointToWorldSpace(Vector3.new(0, floorY, -4.8))
+	local pivot = Fx.pivot("AscensionAltarVFX", CFrame.new(floorOf(center)), anchor)
 	local palette = ColorSequence.new(Fx.white:Lerp(color, 0.58), color)
 	circle(pivot, palette, 2.36, 0.13, 0.72)
-	pillar(pivot, palette, 1.6, 5.8, reduced)
+	pillar(pivot, palette, 2.6, 13.8, reduced)
 	motes(pivot, palette, if reduced then 4 else 11, 3.6, 0.49, 1.65)
 	if not reduced then
+		local seal = Sigil.canvas(pivot, 9.8, CFrame.new(0, 0.08, 0))
+		Sigil.image(seal, "glow", color, 0.9, 0.62, 1)
+		Sigil.spin(Sigil.image(seal, "rune", color, 0.82, 0.18, 2), -18)
 		local outer = Geometry.circle(pivot, palette, 8, 0.55, 0.09, 0.85)
 		Fx.light(pivot, color, 12, 1.4)
 		Motion.watch(pivot, 22, function(t)
@@ -298,44 +358,6 @@ function Ambient.ascend(anchor: BasePart, color: Color3, reduced: boolean): Part
 	return pivot
 end
 
-function Ambient.barrier(anchor: BasePart, color: Color3, reduced: boolean): Part
-	local pivot = Fx.pivot("BarrierShimmerVFX", anchor.CFrame, anchor)
-	local palette = ColorSequence.new(color:Lerp(Fx.white, 0.63), color)
-	local half = anchor.Size * 0.5
-	local face = -half.Z - 0.09
-	for _, z in { face, -face } do
-		rim(pivot, {
-			Vector3.new(-half.X, -half.Y, z),
-			Vector3.new(half.X, -half.Y, z),
-			Vector3.new(half.X, half.Y, z),
-			Vector3.new(-half.X, half.Y, z),
-		}, palette, if reduced then 0.095 else 0.19, 0.24)
-	end
-	if reduced then
-		return pivot
-	end
-	local a = Fx.attach(pivot, Vector3.zero)
-	local b = Fx.attach(pivot, Vector3.zero)
-	local c = Fx.attach(pivot, Vector3.zero)
-	local d = Fx.attach(pivot, Vector3.zero)
-	for _, sweep in { Fx.beam(a, b, palette, 0.78, 0.78), Fx.beam(c, d, palette, 0.78, 0.78) } do
-		sweep.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.25, 0.5),
-			NumberSequenceKeypoint.new(0.75, 0.36),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-	end
-	local dust = motes(Fx.attach(pivot, Vector3.new(0, -half.Y, face)), palette, 9, 4.9, 0.28, 1.5)
-	dust.SpreadAngle = Vector2.new(55, 55)
-	Motion.watch(pivot, 24, function(t)
-		local y = ((t * 0.33) % 1) * half.Y * 2 - half.Y
-		a.Position = Vector3.new(-half.X, y, face)
-		b.Position = Vector3.new(half.X, y, face)
-		c.Position = Vector3.new(-half.X, y, -face)
-		d.Position = Vector3.new(half.X, y, -face)
-	end)
-	return pivot
-end
+Ambient.barrier = require(script.Parent.Barrier)
 
 return Ambient

@@ -7,7 +7,7 @@ local Workspace = game:GetService("Workspace")
 local BigNum = require(ReplicatedStorage.Shared.Util.BigNum)
 
 local SAMPLE_INTERVAL = 0.25
-local PAD_VERTICAL_TOLERANCE = 1.25
+local MAX_PAD_HEIGHT = 10
 
 local EnergyService = {}
 
@@ -17,21 +17,19 @@ function EnergyService.isStandingOnPad(character: Model, pad: BasePart): boolean
 	if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
 		return false
 	end
-	local footOffset = root.Size.Y * 0.5 + humanoid.HipHeight
-	if humanoid.RigType == Enum.HumanoidRigType.R6 then
-		local leg = character:FindFirstChild("Left Leg")
-		if leg and leg:IsA("BasePart") then
-			footOffset += leg.Size.Y
-		end
-	end
-	local point = pad.CFrame:PointToObjectSpace(root.Position - Vector3.new(0, footOffset, 0))
+	local frame = pad.CFrame
+	local point = frame:PointToObjectSpace(root.Position)
 	local half = pad.Size * 0.5
 	-- Roblox cylinders run along local X, including when rotated to lie flat.
 	if pad:IsA("Part") and pad.Shape == Enum.PartType.Cylinder then
-		return math.abs(point.X) <= half.X + PAD_VERTICAL_TOLERANCE
+		local height = point.X * math.sign(frame.RightVector.Y) - half.X
+		return height >= 0
+			and height <= MAX_PAD_HEIGHT
 			and (point.Y / half.Y) ^ 2 + (point.Z / half.Z) ^ 2 <= 1
 	end
-	return math.abs(point.Y) <= half.Y + PAD_VERTICAL_TOLERANCE
+	local height = point.Y * math.sign(frame.UpVector.Y) - half.Y
+	return height >= 0
+		and height <= MAX_PAD_HEIGHT
 		and math.abs(point.X) <= half.X
 		and math.abs(point.Z) <= half.Z
 end

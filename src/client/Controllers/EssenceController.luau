@@ -27,9 +27,10 @@ type Drop = {
 	retryAt: number,
 }
 
-local PICKUP_INTERVAL = 0.1
+local BATCH_INTERVAL = 0.1
 local PICKUP_RETRY = 1
 local MAX_COLLECT_IDS = 200
+local QUEUED = math.huge
 local DETAIL_RANGE = 70
 local POP_TIME = 0.28
 local INITIAL_SCALE = 0.45
@@ -176,16 +177,16 @@ function EssenceController.start()
 			local drop = drops[id]
 			drops[id] = nil
 			if drop and drop.visual then
-				Effects.Essence.collect(drop.visual.model, root)
+				if drop.retryAt == 0 then
+					Effects.Essence.collect(drop.visual.model, root)
+				else
+					drop.visual.model:Destroy()
+				end
 			end
 		end
 	end)
 
-	local function scan(now: number)
-		local root = getRoot()
-		local position = if root then root.Position else Vector3.zero
-		local range = if state then state.stats.collectRange else 0
-		local rangeSquared = range * range
+	local function updateDetailsAndSend(now: number)
 		table.clear(pickupIds)
 		for id, drop in drops do
 			local visual = drop.visual
@@ -196,18 +197,10 @@ function EssenceController.start()
 					Effects.Essence.setDetail(visual.model, if lowDetail then "low" else "high")
 					refreshParts(visual)
 				end
-				local offset = drop.spawn.position - position
-				if
-					root
-					and range > 0
-					and #pickupIds < MAX_COLLECT_IDS
-					and offset:Dot(offset) <= rangeSquared
-				then
-					drop.visual = nil
-					drop.flight = visual.model
+			elseif drop.retryAt == QUEUED then
+				if #pickupIds < MAX_COLLECT_IDS then
 					drop.retryAt = now + PICKUP_RETRY
 					table.insert(pickupIds, id)
-					Effects.Essence.collect(visual.model, root)
 				end
 			elseif now >= drop.retryAt then
 				if drop.flight and drop.flight.Parent then
@@ -226,19 +219,32 @@ function EssenceController.start()
 	local heartbeat = RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		elapsed += dt
-		if elapsed >= PICKUP_INTERVAL then
-			elapsed %= PICKUP_INTERVAL
-			scan(now)
-		end
 		table.clear(moveParts)
 		table.clear(movePoses)
+		local root = if next(drops) ~= nil then getRoot() else nil
+		local position = if root then root.Position else Vector3.zero
+		local rangeSquared = if state then state.stats.collectRange ^ 2 else 0
 		for _, drop in drops do
-			if drop.visual then
-				moveVisual(drop, drop.visual, now, reduced, moveParts, movePoses)
+			local visual = drop.visual
+			if not visual then
+				continue
+			end
+			local offset = drop.spawn.position - position
+			if root and rangeSquared > 0 and offset:Dot(offset) <= rangeSquared then
+				drop.visual = nil
+				drop.flight = visual.model
+				drop.retryAt = QUEUED
+				Effects.Essence.collect(visual.model, root)
+			else
+				moveVisual(drop, visual, now, reduced, moveParts, movePoses)
 			end
 		end
 		if #moveParts > 0 then
 			Workspace:BulkMoveTo(moveParts, movePoses, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		if elapsed >= BATCH_INTERVAL then
+			elapsed %= BATCH_INTERVAL
+			updateDetailsAndSend(now)
 		end
 	end)
 

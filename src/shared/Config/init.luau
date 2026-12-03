@@ -10,8 +10,8 @@ local Config = {
 	AUTOSAVE_INTERVAL = 60,
 
 	-- essence
-	BASE_ESSENCE_VALUE = 1,
-	BASE_SPAWN_INTERVAL = 2, -- seconds
+	BASE_ESSENCE_VALUE = 3,
+	BASE_SPAWN_INTERVAL = 1.25, -- seconds
 	MIN_SPAWN_INTERVAL = 0.08,
 	BASE_SPAWN_AMOUNT = 1,
 	BASE_FIELD_CAPACITY = 25,
@@ -24,21 +24,21 @@ local Config = {
 	MAGNET_COLLECT_COUNT = 8, -- essences grabbed per magnet pulse
 
 	-- ascension
-	ASCEND_REQUIREMENT = 1e5, -- essence earned this ascension
-	ASCEND_SHARD_DIVISOR = 1e5,
+	ASCEND_REQUIREMENT = 250000000, -- essence earned this ascension
+	ASCEND_SHARD_DIVISOR = 8000000,
 	ASCEND_SHARD_EXPONENT = 0.45, -- shards = floor((essenceThisAscension / divisor)^exponent) * shardMult
 
 	-- transcendence
 	TRANSCEND_MIN_ASCENSIONS = 10,
-	TRANSCEND_ESSENCE_REQUIREMENT = 1e18, -- essence earned this ascension
-	TRANSCEND_AETHER_EXPONENT = 1.6, -- aether = floor((ascensions / 10)^exp * (log10(essence) - 17)) * aetherMult
+	TRANSCEND_ESSENCE_REQUIREMENT = 8E+22, -- essence earned this ascension
+	TRANSCEND_AETHER_EXPONENT = 1.6, -- base gain = floor((ascensions / minimum)^exp * (1 + log10(essence / requirement)))
 
 	-- energy / runes / titles
 	BASE_ENERGY_PER_SECOND = 1,
-	BASE_RUNE_INTERVAL = 1, -- seconds per open
+	BASE_RUNE_INTERVAL = 0.65, -- seconds per open
 	MIN_RUNE_INTERVAL = 0.05,
 	BASE_RUNE_BULK = 1,
-	BASE_TITLE_COOLDOWN = 2, -- seconds between rolls
+	BASE_TITLE_COOLDOWN = 3, -- seconds between rolls
 	MIN_TITLE_COOLDOWN = 0.5,
 
 	-- offline earnings

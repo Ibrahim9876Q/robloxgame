@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
+local Icons = require(UI.Icons)
 local Scope = require(UI.Scope)
 local UpgradeBoards = require(UI.UpgradeBoards)
 local UpgradeView = require(UI.UpgradeView)
@@ -86,20 +87,13 @@ for _, board in UpgradeBoards.list do
 		build = function(body)
 			local cards = Gui.frame(body, "Cards", UDim2.fromScale(1, 1))
 			cards.Visible = false
-			local draw = UpgradeView.new(
-				cards,
-				board.id,
-				3,
-				172,
-				UDim2.fromScale(1, 1),
-				UDim2.fromScale(0, 0)
-			)
+			local draw = UpgradeView.new(cards, board.id, true)
 			local locked = Gui.text(
 				body,
 				lockedText(board),
 				UDim2.fromScale(0.88, 0.4),
 				UDim2.fromScale(0.06, 0.29),
-				48,
+				58,
 				true
 			)
 			locked.TextColor3 = Theme.readable(accent)
@@ -119,16 +113,15 @@ local function mount(playerGui: PlayerGui, label: string, anchor: BasePart): Mou
 	local surface = Instance.new("SurfaceGui")
 	surface.Name = "Essence_" .. label
 	surface.ResetOnSpawn = false
-	surface.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	surface.CanvasSize =
-		Vector2.new(840, math.max(1, math.round(840 * anchor.Size.Y / anchor.Size.X)))
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 50
 	surface.Face = Enum.NormalId.Front
 	surface.Adornee = anchor
 	surface.Active = true
 	surface.AlwaysOnTop = false
 	surface.LightInfluence = 0
-	surface.Brightness = 1.4
-	surface.MaxDistance = 100
+	surface.Brightness = 1.65
+	surface.MaxDistance = 300 -- measured from the character; spawn is ~100 studs from the boards
 	surface.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local originalQuery = anchor.CanQuery
 	-- The world contract allows invisible non-query anchors, but SurfaceGui input needs a queryable face.
@@ -148,7 +141,9 @@ local function createBoard(mounted: Mounted, spec: BoardSpec)
 		UDim2.fromScale(0.984, 0.98),
 		UDim2.fromScale(0.008, 0.005),
 		spec.name,
-		spec.accent
+		spec.accent,
+		nil,
+		true
 	)
 	local display = Gui.frame(panel.body, "Display", UDim2.fromScale(1, 1))
 	local draw = spec.build(display)
@@ -201,13 +196,20 @@ local function createGate(mounted: Mounted, zone: Types.ZoneDef)
 	heading.TextColor3 = Theme.readable(zone.accent)
 	local cost = BigNum.new(zone.cost)
 	local currency = Theme.currencies[zone.currency]
+	local costIcon = Icons.new(
+		plaque,
+		zone.currency,
+		UDim2.fromScale(0.070, 0.28),
+		UDim2.fromScale(0.035, 0.43),
+		currency.color
+	)
 	local price = Gui.left(
 		Gui.text(
 			plaque,
-			Theme.glyphs[zone.currency] .. "  " .. BigNum.format(cost) .. " " .. currency.name,
-			UDim2.fromScale(0.61, 0.24),
-			UDim2.fromScale(0.035, 0.46),
-			29,
+			BigNum.format(cost) .. " " .. currency.name,
+			UDim2.fromScale(0.52, 0.24),
+			UDim2.fromScale(0.10, 0.46),
+			39,
 			true
 		)
 	)
@@ -237,8 +239,9 @@ local function createGate(mounted: Mounted, zone: Types.ZoneDef)
 		mounted.anchor.LocalTransparencyModifier = if unlocked
 			then 1
 			else mounted.originalTransparency
-		price.TextColor3 =
-			Theme.readable(Theme.currencyColor(zone.currency, state.stats.essenceTier))
+		local tint = Theme.readable(Theme.currencyColor(zone.currency, state.stats.essenceTier))
+		price.TextColor3 = tint
+		costIcon.setColor(tint)
 		requirements.Text = if zone.ascensionsRequired > 0
 			then BigNum.format(state.data.ascensions) .. " / " .. BigNum.format(
 				zone.ascensionsRequired

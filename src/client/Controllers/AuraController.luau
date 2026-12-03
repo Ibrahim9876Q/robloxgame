@@ -4,14 +4,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Effects = require(ReplicatedStorage.Shared.Effects)
+local Aura = require(ReplicatedStorage.Shared.Effects.Aura)
 local Motion = require(ReplicatedStorage.Shared.Effects.Motion)
 
 local AuraController = {}
+local MAX_FULL_REMOTE_AURAS = 3
+local fullRemoteAuras = 0
 
 type Record = {
 	character: Model?,
 	title: string?,
+	distant: boolean?,
+	fullRemote: boolean?,
 	root: BasePart?,
 	cleanup: (() -> ())?,
 	playerConnections: { RBXScriptConnection },
@@ -25,6 +29,11 @@ local function clear(record: Record)
 		record.cleanup = nil
 	end
 	record.title = nil
+	record.distant = nil
+	if record.fullRemote then
+		fullRemoteAuras -= 1
+		record.fullRemote = nil
+	end
 end
 
 local function disconnect(connections: { RBXScriptConnection })
@@ -49,10 +58,15 @@ function AuraController.start()
 		local root = record.root
 		local camera = Workspace.CurrentCamera
 		local visible = player == localPlayer
+		local distant = false
 		if not visible and not hideOthers and root and camera then
 			local cutoff = if record.cleanup then 152 else 132
 			local offset = camera.CFrame.Position - root.Position
-			visible = offset:Dot(offset) < cutoff * cutoff
+			local distance = offset:Dot(offset)
+			local fullDetail = if record.distant == false then 52 else 40
+			visible = distance < cutoff * cutoff
+			distant = distance > fullDetail * fullDetail
+				or (not record.fullRemote and fullRemoteAuras >= MAX_FULL_REMOTE_AURAS)
 		end
 		if
 			not character
@@ -65,10 +79,17 @@ function AuraController.start()
 			clear(record)
 			return
 		end
-		if record.title ~= title then
+		if record.title ~= title or record.distant ~= distant then
 			clear(record)
-			record.cleanup = Effects.Aura.apply(character, title)
+			record.cleanup = if distant
+				then Aura.applyDistant(character, title)
+				else Aura.apply(character, title)
 			record.title = title
+			record.distant = distant
+			if player ~= localPlayer and not distant and not reduced then
+				record.fullRemote = true
+				fullRemoteAuras += 1
+			end
 		end
 	end
 

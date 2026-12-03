@@ -53,11 +53,15 @@ function Session.request()
 	requestToken += 1
 	local token = requestToken
 	current.pending = true
+	if not state.data.settings.reducedEffects then
+		current.candidate = Config.Titles[random:NextInteger(1, #Config.Titles)]
+	end
 	publish()
 	Net.event("RollTitle"):FireServer()
 	task.delay(2, function()
 		if running and token == requestToken and current.pending then
 			current.pending = false
+			current.candidate = nil
 			publish()
 		end
 	end)
@@ -71,7 +75,7 @@ local function onRoll(result: Result)
 	end
 	local cooldown = if state then state.stats.titleRollCooldown else Config.BASE_TITLE_COOLDOWN
 	local reduced = state and state.data.settings.reducedEffects
-	local tempo = if result.auto then 0.52 else 1
+	local tempo = math.min(if result.auto then 0.52 else 1, cooldown / 0.85)
 	requestToken += 1
 	reelToken += 1
 	local token = reelToken
@@ -79,6 +83,7 @@ local function onRoll(result: Result)
 	current.endsAt = current.startedAt + cooldown
 	current.pending = true
 	current.result = nil
+	current.candidate = nil
 
 	if not reduced then
 		local index = random:NextInteger(1, #Config.Titles)

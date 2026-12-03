@@ -170,7 +170,7 @@ local function promenade(
 		end
 		for index = 0, sections do
 			local base = from:Lerp(to, index / sections) + offset
-			Props.lantern(parent, base, accent, index % 3 == 0)
+			Props.lantern(parent, base, accent, index % 2 == 0)
 		end
 	end
 end

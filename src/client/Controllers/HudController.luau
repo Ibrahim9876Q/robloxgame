@@ -9,6 +9,7 @@ local Types = require(Shared.Types)
 
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
+local Icons = require(UI.Icons)
 local Scope = require(UI.Scope)
 local Navigation = require(UI.Navigation)
 local Gui = require(UI.Components.Gui)
@@ -72,12 +73,13 @@ local function buildWallet(root: Frame): (Frame, (Types.ClientState) -> ())
 end
 
 local function buildProgress(root: Frame, scope: Scope.Scope): (Frame, (Types.ClientState) -> ())
-	local panel = Gui.slab(
+	local panel, tint = Gui.tintedSlab(
 		root,
 		"AscensionProgress",
 		UDim2.fromOffset(548, 100),
 		UDim2.fromScale(0.5, 0),
-		Theme.muted
+		Theme.muted,
+		false
 	)
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	Gui.left(
@@ -96,6 +98,7 @@ local function buildProgress(root: Frame, scope: Scope.Scope): (Frame, (Types.Cl
 	local bar = ProgressBar.new(panel, UDim2.fromScale(0.92, 0.40), UDim2.fromScale(0.04, 0.47))
 	local pulse: Tween? = nil
 	local pulsing = false
+	local lastTier: number?
 	scope.onDestroy(function()
 		if pulse then
 			pulse:Cancel()
@@ -106,6 +109,10 @@ local function buildProgress(root: Frame, scope: Scope.Scope): (Frame, (Types.Cl
 		function(state)
 			local stats, data = state.stats, state.data
 			local essenceTier = Theme.tier(stats.essenceTier)
+			if lastTier ~= stats.essenceTier then
+				lastTier = stats.essenceTier
+				tint(essenceTier.accent)
+			end
 			tier.Text = string.upper(essenceTier.name) .. " TIER"
 			tier.TextColor3 = Theme.readable(essenceTier.color)
 			local amount = BigNum.format(data.essenceThisAscension)
@@ -171,20 +178,26 @@ local function buildDock(root: Frame): (Frame, (Types.ClientState) -> ())
 		if cap then
 			cap.MaxTextSize = 13
 		end
-		local icon = Gui.text(
-			button.label.Parent :: Instance,
-			page.icon,
-			UDim2.fromScale(1, 0.57),
-			UDim2.fromScale(0, 0.055),
-			37,
-			true
+		local icon = Icons.new(
+			button.face,
+			page.id,
+			UDim2.fromScale(0.58, 0.58),
+			UDim2.fromScale(0.21, 0.06),
+			Theme.text
 		)
 		local zone = page.zone
 		if zone then
+			local badge = Icons.new(
+				button.face,
+				"locked",
+				UDim2.fromScale(0.53, 0.53),
+				UDim2.fromScale(0.235, 0.08),
+				Theme.muted
+			)
 			local function lock(unlocked: boolean)
 				button.setEnabled(unlocked)
-				icon.Text = if unlocked then page.icon else "🔒"
-				icon.TextColor3 = if unlocked then Theme.text else Theme.muted
+				icon.root.Visible = unlocked
+				badge.root.Visible = not unlocked
 			end
 			lock(false)
 			table.insert(locks, function(state)

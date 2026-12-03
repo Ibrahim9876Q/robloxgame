@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 
 local Fx = require(script.Parent.Primitives)
 local Motion = require(script.Parent.Motion)
+local Sigil = require(script.Parent.Sigil)
 
 local Screen = {}
 
@@ -204,6 +205,33 @@ function Screen.rareRoll(titleId: string)
 			if title.order >= 13 then 22 else 16
 		)
 		dust(group, title.primary, title.secondary)
+		local corona =
+			frame(group, UDim2.fromScale(1.05, 1.05), UDim2.fromScale(0.5, 0.48), Fx.white, 1)
+		local aspect = Instance.new("UIAspectRatioConstraint")
+		aspect.AspectRatio = 1
+		aspect.AspectType = Enum.AspectType.FitWithinMaxSize
+		aspect.Parent = corona
+		local hue = title.secondary:Lerp(title.primary, 0.52):Lerp(Fx.white, 0.2)
+		Sigil.image(corona, "glow", hue, 1.58, 0.76, 1)
+		local portal = Sigil.image(
+			corona,
+			if title.order >= 11 then "galaxy" else "vortex",
+			hue,
+			1.12,
+			0.64,
+			2
+		)
+		portal.Rotation = -22
+		Fx.tween(
+			portal,
+			TweenInfo.new(3.05, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+			{ Rotation = 69 }
+		)
+		local ripple = Sigil.image(corona, "shockwave", hue, 0.24, 0.49, 3)
+		Fx.tween(ripple, TweenInfo.new(1.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Size = UDim2.fromScale(1.9, 1.9),
+			ImageTransparency = 1,
+		})
 	end
 
 	local lockup = frame(group, UDim2.fromScale(0.88, 0.3), UDim2.fromScale(0.5, 0.48), night, 1)

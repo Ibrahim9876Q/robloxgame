@@ -29,13 +29,6 @@ local Theme = {
 	currencies = {} :: { [string]: Types.CurrencyDef },
 	zones = {} :: { [string]: Types.ZoneDef },
 	titles = {} :: { [string]: Types.TitleDef },
-	glyphs = {
-		essence = "✦",
-		shards = "◆",
-		energy = "ϟ",
-		runeDust = "◈",
-		aether = "✧",
-	},
 }
 
 for _, def in Config.Currencies do
@@ -54,6 +47,14 @@ end
 
 function Theme.readable(color: Color3): Color3
 	return color:Lerp(Theme.text, 0.28)
+end
+
+function Theme.vivid(accent: Color3): Color3
+	local hue, saturation, value = accent:ToHSV()
+	if saturation < 0.16 then
+		return accent:Lerp(Color3.fromRGB(102, 151, 255), 0.42)
+	end
+	return Color3.fromHSV(hue, math.max(0.55, saturation), math.max(0.77, value))
 end
 
 function Theme.currencyColor(id: Types.CurrencyId, tier: number): Color3

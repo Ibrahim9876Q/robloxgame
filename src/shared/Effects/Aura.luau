@@ -6,6 +6,8 @@ local Fx = require(script.Parent.Primitives)
 local Motion = require(script.Parent.Motion)
 local Presets = require(script.Parent.AuraPresets)
 local Shapes = require(script.Parent.AuraShapes)
+local Spectacle = require(script.Parent.AuraSpectacle)
+local Textures = require(script.Parent.Textures)
 
 local Aura = {}
 
@@ -119,6 +121,9 @@ local function mountLayer(
 		})
 	)
 	emitter.Parent = attachment
+	if title.order >= 6 and layer.texture == Fx.spark then
+		Textures.bind(emitter, "star")
+	end
 	emitter.Acceleration = Vector3.new(0, layer.lift, 0)
 	emitter.SpreadAngle = Vector2.new(layer.spread, layer.spread)
 	emitter.EmissionDirection = layer.direction or Enum.NormalId.Top
@@ -153,7 +158,7 @@ end
 
 local function noop() end
 
-function Aura.apply(character: Model, titleId: string): () -> ()
+local function render(character: Model, titleId: string, distant: boolean): () -> ()
 	local title = Fx.title(titleId)
 	local layers = Presets[titleId]
 	if not RunService:IsClient() or not title or not layers then
@@ -177,34 +182,39 @@ function Aura.apply(character: Model, titleId: string): () -> ()
 		else 2.5
 	local height = math.max(foot + top, 3.5)
 	local reduced = Motion.isReduced()
+	local simplified = reduced or distant
 	local folder = Instance.new("Folder")
 	folder.Name = "EssenceAura"
 	folder.Parent = character
 	local pivot = Fx.pivot("AuraOrigin", root.CFrame * CFrame.new(0, -foot, 0), folder)
 	Fx.weld(pivot, root)
-	overhead(Fx.attach(pivot, Vector3.new(0, height + 0.92, 0)), title, reduced)
+	local titleLift = if title.order >= 10 and not simplified then 2.45 else 0.92
+	overhead(Fx.attach(pivot, Vector3.new(0, height + titleLift, 0)), title, simplified)
 
 	local steps: { (number) -> () } = {}
 	for i, layer in layers do
-		if i == 1 or not reduced then
-			mountLayer(pivot, title, layer, height, i, reduced, steps)
+		if i == 1 or not simplified then
+			mountLayer(pivot, title, layer, height, i, simplified, steps)
 		end
 	end
 	if not reduced then
+		Spectacle.build(pivot, title, steps, distant)
+	end
+	if not simplified then
 		Shapes.build(pivot, title, height, steps)
-		if title.order >= 5 and title.id ~= "wanderer" and title.order ~= 7 then
+		if title.order >= 5 then
 			local color = if title.id == "voidtouched" then title.secondary else title.primary
 			local center = Fx.attach(pivot, Vector3.new(0, height * 0.3, 0))
 			local light = Fx.light(
 				center,
 				color,
-				math.min(18, title.order * 0.95 + 3),
-				0.75 + title.order * 0.08
+				if title.order >= 10 then 28 else 8 + title.order * 1.05,
+				0.75 + title.order * 0.11
 			)
 			if title.order >= 8 then
 				table.insert(steps, function(t)
-					light.Brightness = 0.9
-						+ title.order * 0.076
+					light.Brightness = 0.63
+						+ title.order * 0.093
 						+ 0.45 * math.sin(t * (if title.id == "stormborn" then 21 else 2.1))
 				end)
 			end
@@ -224,7 +234,7 @@ function Aura.apply(character: Model, titleId: string): () -> ()
 
 	if #steps > 0 then
 		local start = os.clock()
-		Motion.watch(folder, 28, function(now)
+		Motion.watch(folder, 32, function(now)
 			for _, step in steps do
 				step(now - start)
 			end
@@ -238,6 +248,14 @@ function Aura.apply(character: Model, titleId: string): () -> ()
 			folder:Destroy()
 		end
 	end
+end
+
+function Aura.apply(character: Model, titleId: string): () -> ()
+	return render(character, titleId, false)
+end
+
+function Aura.applyDistant(character: Model, titleId: string): () -> ()
+	return render(character, titleId, true)
 end
 
 return Aura

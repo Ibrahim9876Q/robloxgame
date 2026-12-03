@@ -9,6 +9,7 @@ local Types = require(Shared.Types)
 local Gui = require(script.Parent.Components.Gui)
 local ProgressBar = require(script.Parent.Components.ProgressBar)
 local Theme = require(script.Parent.Theme)
+local Icons = require(script.Parent.Icons)
 local StatNames = require(script.Parent.StatNames)
 
 local RunesView = {}
@@ -23,13 +24,12 @@ function RunesView.new(parent: Instance, columns: number): (Types.ClientState) -
 		local card =
 			Gui.slab(cards, rune.id, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), rune.color)
 		card.LayoutOrder = rune.order
-		local gem = Gui.text(
+		local gem = Icons.new(
 			card,
-			"◈",
-			UDim2.fromScale(0.18, 0.44),
+			"runes",
+			UDim2.fromScale(0.18, 0.45),
 			UDim2.fromScale(0.02, 0.06),
-			38,
-			true
+			rune.color
 		)
 		local name = Gui.left(
 			Gui.text(card, "", UDim2.fromScale(0.76, 0.3), UDim2.fromScale(0.21, 0.07), 19, true)
@@ -50,7 +50,8 @@ function RunesView.new(parent: Instance, columns: number): (Types.ClientState) -
 			lastCount = count
 			local found = count > 0
 			local color = if found then Theme.readable(rune.color) else Theme.muted
-			gem.TextColor3, name.TextColor3, boost.TextColor3 = color, color, color
+			gem.setColor(color)
+			name.TextColor3, boost.TextColor3 = color, color
 			name.Text = if found then rune.name else "???"
 			odds.Text = "1 / "
 				.. BigNum.format(rune.chance)
