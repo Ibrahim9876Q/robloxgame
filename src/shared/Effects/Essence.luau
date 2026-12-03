@@ -5,6 +5,7 @@ local Debris = game:GetService("Debris")
 local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
 local EssenceIdle = require(script.Parent.EssenceIdle)
+local EssenceLights = require(script.Parent.EssenceLights)
 local FlameBody = require(script.Parent.FlameBody)
 local Fx = require(script.Parent.Primitives)
 local Geometry = require(script.Parent.Geometry)
@@ -14,13 +15,11 @@ local Textures = require(script.Parent.Textures)
 local Essence = {}
 
 local MAX_FLIGHTS = 24
-local MAX_LIGHTS = 4
 local MAX_ORNAMENTS = 20
 local FLIGHT_TIME = 0.27
 local TIP_RATE = 4.3
 local LOW_TIP_RATE = 1.7
 local flightCount = 0
-local lightCount = 0
 local ornamentCount = 0
 
 type Visual = {
@@ -56,14 +55,7 @@ local function decorate(model: Model, v: Visual)
 	local tint = if v.tier == 1 then v.accent else v.color
 	EssenceIdle.start(model, pivot, v.flame, tint, flameColor(v), v.born, not v.offeredShine)
 	v.offeredShine = true
-	if lightCount < MAX_LIGHTS then
-		lightCount += 1
-		local lamp = Fx.attach(pivot, Vector3.new(0, -0.18, 0))
-		Fx.light(lamp, v.color, 6.2, 0.55)
-		pivot.Destroying:Once(function()
-			lightCount -= 1
-		end)
-	end
+	EssenceLights.track(pivot, v.color)
 
 	if v.tier < 3 or ornamentCount >= MAX_ORNAMENTS then
 		return

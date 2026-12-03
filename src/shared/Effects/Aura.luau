@@ -19,7 +19,7 @@ local auraHeights: { [string]: number } = {
 	solaris = 16.8,
 	voidtouched = 9.3,
 	starforged = 13.7,
-	eclipse = 13.9,
+	eclipse = 9,
 	celestial_crown = 17.5,
 	primordial = 22.5,
 }
@@ -54,12 +54,15 @@ local function overhead(
 	limit.MaxTextSize = 16 + order
 	limit.Parent = name
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(16, 11, 28)
-	stroke.Thickness = if order >= 8 then 2.4 else 1.35
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	stroke.Color = Color3.fromRGB(12, 8, 19)
+	stroke.Thickness = 2.8
+	stroke.Transparency = 0.1
 	stroke.Parent = name
 
+	local accent = if title.id == "eclipse" then Color3.fromRGB(255, 185, 93) else title.secondary
 	local gradient =
-		Fx.gradient(name, title.primary:Lerp(Fx.white, 0.25), title.secondary:Lerp(Fx.white, 0.3))
+		Fx.gradient(name, title.primary:Lerp(Fx.white, 0.25), accent:Lerp(Fx.white, 0.37))
 	if order >= 14 then
 		gradient.Color = Fx.rainbow
 	end

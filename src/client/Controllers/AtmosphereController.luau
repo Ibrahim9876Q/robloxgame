@@ -17,7 +17,6 @@ local DUST = Color3.fromRGB(214, 220, 238)
 local FIREFLY = Color3.fromRGB(255, 232, 169)
 local PALETTE_SIZE = 64
 local PULSE_INTERVAL = 0.1
-local DRIFT_RANGE_SQUARED = 120 ^ 2
 local TINT_TWEEN = TweenInfo.new(1.65, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local MOTES_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 
@@ -35,7 +34,67 @@ type Zone = {
 	motes: ColorSequence,
 }
 type LocalEmitter = { emitter: ParticleEmitter, position: Vector3, rangeSquared: number }
-type Crystal = { model: Model, origin: CFrame, phase: number, parts: { BasePart } }
+type SceneryMotion = {
+	model: Model,
+	origin: CFrame,
+	phase: number,
+	parts: { BasePart },
+	rangeSquared: number,
+	bob: number,
+	axis: Vector3,
+	spin: number,
+	orbitCenter: Vector3?,
+	orbitRate: number,
+}
+
+local function numberAttribute(model: Model, name: string, fallback: number): number
+	local value = model:GetAttribute(name)
+	return if typeof(value) == "number" then value else fallback
+end
+
+local function describeMotion(model: Model, phase: number): SceneryMotion
+	local parts: { BasePart } = {}
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") then
+			table.insert(parts, child)
+		end
+	end
+	local orbitCenter = model:GetAttribute("DriftOrbitCenter")
+	local axis = model:GetAttribute("DriftAxis")
+	return {
+		model = model,
+		origin = model:GetPivot(),
+		phase = phase,
+		parts = parts,
+		rangeSquared = numberAttribute(model, "DriftRadius", 120) ^ 2,
+		bob = numberAttribute(model, "DriftBob", 1.06),
+		axis = if typeof(axis) == "Vector3" then axis else Vector3.yAxis,
+		spin = numberAttribute(model, "DriftSpin", 0),
+		orbitCenter = if typeof(orbitCenter) == "Vector3" then orbitCenter else nil,
+		orbitRate = numberAttribute(model, "DriftOrbitRate", 0),
+	}
+end
+
+local function moveScenery(motion: SceneryMotion, position: Vector3, clock: number)
+	local pivot = motion.origin
+	local orbit = motion.orbitCenter
+	local offset = (orbit or pivot.Position) - position
+	if offset:Dot(offset) > motion.rangeSquared then
+		return
+	end
+	if orbit then
+		pivot = (CFrame.Angles(0, clock * motion.orbitRate, 0) * (pivot - orbit)) + orbit
+	end
+	local t = clock * 0.46 + motion.phase
+	local drift = if motion.bob == 0
+		then Vector3.zero
+		else Vector3.new(
+			math.cos(t * 0.71) * 0.59,
+			math.sin(t) * motion.bob,
+			math.sin(t * 0.69) * 0.7
+		)
+	motion.model:PivotTo((pivot + drift) * CFrame.fromAxisAngle(motion.axis, clock * motion.spin))
+end
 
 local function auroraPalette(): { ColorSequence }
 	local green = Color3.fromRGB(92, 255, 153)
@@ -136,7 +195,7 @@ function AtmosphereController.start()
 	local backgroundBeams: { Beam } = {}
 	local backgroundParticles: { ParticleEmitter } = {}
 	local localEmitters: { LocalEmitter } = {}
-	local crystals: { Crystal } = {}
+	local movingScenery: { SceneryMotion } = {}
 	for _, instance in skyModel:GetDescendants() do
 		if instance:IsA("Beam") then
 			local index = instance:GetAttribute("Ribbon")
@@ -166,16 +225,7 @@ function AtmosphereController.start()
 		elseif instance:IsA("Model") then
 			local phase = instance:GetAttribute("DriftPhase")
 			if typeof(phase) == "number" then
-				local parts: { BasePart } = {}
-				for _, child in instance:GetChildren() do
-					if child:IsA("BasePart") then
-						table.insert(parts, child)
-					end
-				end
-				table.insert(
-					crystals,
-					{ model = instance, origin = instance:GetPivot(), phase = phase, parts = parts }
-				)
+				table.insert(movingScenery, describeMotion(instance, phase))
 			end
 		end
 	end
@@ -191,9 +241,9 @@ function AtmosphereController.start()
 	local activeZone: Zone? = nil
 	local root: BasePart? = nil
 
-	local function setCrystalVisibility(visible: boolean)
-		for _, crystal in crystals do
-			for _, part in crystal.parts do
+	local function setSceneryVisibility(visible: boolean)
+		for _, motion in movingScenery do
+			for _, part in motion.parts do
 				part.LocalTransparencyModifier = if visible then 0 else 1
 			end
 		end
@@ -226,7 +276,7 @@ function AtmosphereController.start()
 				particles:Clear()
 			end
 		end
-		setCrystalVisibility(not reduced)
+		setSceneryVisibility(not reduced)
 		if reduced then
 			stopLocalEmitters()
 		end
@@ -351,17 +401,8 @@ function AtmosphereController.start()
 						local lift = Vector3.yAxis * (math.sin(clock * 0.74) * 0.42)
 						crown:PivotTo((crownOrigin + lift) * CFrame.Angles(0, clock * 0.26, 0))
 					end
-					for _, crystal in crystals do
-						local offset = crystal.origin.Position - position
-						if offset:Dot(offset) <= DRIFT_RANGE_SQUARED then
-							local t = clock * 0.46 + crystal.phase
-							local drift = Vector3.new(
-								math.cos(t * 0.71) * 0.66,
-								math.sin(t) * 1.18,
-								math.sin(t * 0.69) * 0.78
-							)
-							crystal.model:PivotTo(crystal.origin + drift * 0.9)
-						end
+					for _, motion in movingScenery do
+						moveScenery(motion, position, clock)
 					end
 				end
 			end
@@ -405,9 +446,9 @@ function AtmosphereController.start()
 			particles.Enabled = true
 		end
 		stopLocalEmitters()
-		setCrystalVisibility(true)
-		for _, crystal in crystals do
-			crystal.model:PivotTo(crystal.origin)
+		setSceneryVisibility(true)
+		for _, motion in movingScenery do
+			motion.model:PivotTo(motion.origin)
 		end
 		if crown and crownOrigin then
 			crown:PivotTo(crownOrigin)

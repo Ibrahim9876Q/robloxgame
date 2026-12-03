@@ -2,6 +2,7 @@
 
 local Workspace = game:GetService("Workspace")
 
+local AstralScenery = require(script.Parent.AstralScenery)
 local Build = require(script.Parent.Build)
 local Masonry = require(script.Parent.Masonry)
 local Props = require(script.Parent.Props)
@@ -72,7 +73,7 @@ local function steppingStone(
 	end
 end
 
-function AstralField.build(ctx: Build.Context)
+function AstralField.build(ctx: Build.Context, atmosphere: Model)
 	local parent = Build.folder(ctx.geometry, "Astral Field")
 	local accent = Build.zone("astral_field").accent
 	local center = AXIS + Vector3.new(0, 160, 0)
@@ -159,6 +160,7 @@ function AstralField.build(ctx: Build.Context)
 	)
 	Props.pier(parent, face * CFrame.new(-8.1, -5.8, 0), 7.2, 1.3)
 	Props.pier(parent, face * CFrame.new(8.1, -5.8, 0), 7.2, 1.3)
+	AstralScenery.build(parent, atmosphere, center, accent)
 end
 
 return AstralField

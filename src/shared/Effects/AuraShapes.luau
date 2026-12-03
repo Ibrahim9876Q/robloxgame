@@ -1,4 +1,6 @@
 --!strict
+local Workspace = game:GetService("Workspace")
+
 local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
 local Fx = require(script.Parent.Primitives)
@@ -98,20 +100,11 @@ local function lightning(
 	end)
 end
 
-local function disc(
-	pivot: BasePart,
-	position: Vector3,
-	radius: number,
-	vertical: boolean,
-	color: Color3
-)
-	local orientation = if vertical
-		then CFrame.Angles(0, math.pi * 0.5, 0)
-		else CFrame.Angles(0, 0, math.pi * 0.5)
+local function disc(pivot: BasePart, position: Vector3, radius: number, color: Color3)
 	local part = Fx.part(
 		"Umbra",
 		Vector3.new(0.12, radius * 2, radius * 2),
-		pivot.CFrame * CFrame.new(position) * orientation,
+		pivot.CFrame * CFrame.new(position) * CFrame.Angles(0, 0, math.pi * 0.5),
 		color,
 		0.07
 	)
@@ -119,6 +112,55 @@ local function disc(
 	part.Material = Enum.Material.SmoothPlastic
 	Fx.weld(part, pivot)
 	part.Parent = pivot
+end
+
+local function eclipseRing(pivot: BasePart, height: number, corona: ColorSequence, steps: { Step })
+	local umbra = Geometry.circle(pivot, ColorSequence.new(Color3.fromRGB(9, 4, 12)), 4, 1, 0.98, 1)
+	local heat = Geometry.circle(pivot, corona, 4, 1, 0.9, 0.22)
+	local rim = Geometry.circle(pivot, corona, 4, 1, 0.27, 0.97)
+	local flames: { Attachment } = table.create(4)
+	for _, beam in umbra.beams do
+		beam.LightEmission = 0
+	end
+	for i = 1, 4 do
+		local flame = Fx.attach(pivot, Vector3.zero)
+		flames[i] = flame
+		local embers = Fx.particles(
+			flame,
+			Fx.fire,
+			corona,
+			9,
+			NumberRange.new(0.38, 0.65),
+			NumberRange.new(1.1, 2.8),
+			NumberSequence.new(0.92, 0.08)
+		)
+		embers.SpreadAngle = Vector2.new(24, 24)
+		embers.LightEmission = 1
+	end
+	table.insert(steps, function(t)
+		local center = pivot.CFrame:PointToWorldSpace(Vector3.new(0, height * 0.72, 0))
+		local camera = Workspace.CurrentCamera
+		local offset = if camera then camera.CFrame.Position - center else -pivot.CFrame.LookVector
+		local toward = if offset.Magnitude > 0.01 then offset.Unit else -pivot.CFrame.LookVector
+		local up = if math.abs(toward.Y) > 0.98 then Vector3.zAxis else Vector3.yAxis
+		local outer = 4.8 + 0.09 * math.sin(t * 3)
+		local backdrop = center - toward * 3.4
+		local verticalRadius = outer * math.sqrt(math.max(0, 1 - toward.Y * toward.Y))
+		local lift = math.max(0, pivot.Position.Y + verticalRadius + 0.2 - backdrop.Y)
+		local plane = pivot.CFrame:ToObjectSpace(
+			CFrame.lookAlong(backdrop + Vector3.yAxis * lift, toward, up)
+		) * upright
+		Geometry.resize(umbra, 4.32, 0, plane)
+		Geometry.resize(heat, outer, t * 0.43, plane)
+		Geometry.resize(rim, 4.8, -t * 0.26, plane)
+		for i, flame in flames do
+			local angle = t * 1.8 + i * math.pi * 0.5
+			local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local position = radial * outer
+			flame.CFrame = plane
+				* CFrame.fromMatrix(position, Vector3.new(radial.Z, 0, -radial.X), radial)
+		end
+	end)
 end
 
 local function crystals(pivot: BasePart, color: Color3)
@@ -244,7 +286,7 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 		circle(pivot, steps, both, 5.45, ground, 0, 0, 0.09, 0.27)
 	elseif key == "voidtouched" then
 		local cyan = ColorSequence.new(title.secondary, title.secondary:Lerp(Fx.white, 0.65))
-		disc(pivot, Vector3.new(0, 0.12, 0), 1.38, false, title.primary)
+		disc(pivot, Vector3.new(0, 0.12, 0), 1.38, title.primary)
 		circle(pivot, steps, cyan, 1.46, ground, 0, 0.6, 0.19, 0.06)
 		circle(
 			pivot,
@@ -282,11 +324,8 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 			0.12
 		)
 	elseif key == "eclipse" then
-		local center = Vector3.new(0, height * 1.12, 1.86)
 		local corona = ColorSequence.new(title.primary, Color3.fromRGB(255, 156, 63))
-		disc(pivot, center, 4.38, true, title.secondary)
-		circle(pivot, steps, corona, 4.42, CFrame.new(center) * upright, 0, 0, 0.32, 0.055)
-		circle(pivot, steps, corona, 4.91, CFrame.new(center) * upright, 12, -0.3, 0.24, 0.18)
+		eclipseRing(pivot, height, corona, steps)
 		circle(pivot, steps, corona, 7.6, ground, 14, 0.39, 0.2, 0)
 		lightning(pivot, steps, corona, height * 1.85, 5.2)
 	elseif key == "celestial_crown" then
