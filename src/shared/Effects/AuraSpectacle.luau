@@ -16,10 +16,10 @@ type Style = {
 }
 
 local groundStyles: { [string]: Style } = {
-	emberheart = { radius = 6, mark = "vortex", accent = "shockwave" },
-	frostveil = { radius = 6.5, mark = "rune", accent = "shockwave" },
-	stormborn = { radius = 7.5, mark = "rune", accent = "vortex" },
-	duskweaver = { radius = 8.5, mark = "vortex", accent = "rune" },
+	emberheart = { radius = 7.6, mark = "vortex", accent = "shockwave" },
+	frostveil = { radius = 8.1, mark = "rune", accent = "shockwave" },
+	stormborn = { radius = 9, mark = "rune", accent = "vortex" },
+	duskweaver = { radius = 9.6, mark = "vortex", accent = "rune" },
 	solaris = { radius = 9, mark = "rune", accent = "shockwave" },
 	voidtouched = {
 		radius = 11,
@@ -227,47 +227,76 @@ function Spectacle.build(pivot: BasePart, title: Types.TitleDef, steps: { Step }
 
 	local key = title.id
 	if key == "emberheart" then
-		local flame, emitter = airLayer(
+		for i = 1, 2 do
+			local flame, emitter = airLayer(
+				pivot,
+				"flame",
+				ColorSequence.new(Fx.white, color),
+				15,
+				5.65,
+				1.07,
+				2.9,
+				0.23,
+				Vector3.zero
+			)
+			emitter.Rotation = NumberRange.new(-12, 12)
+			emitter.RotSpeed = NumberRange.new(-22, 22)
+			orbit(flame, steps, 4.05, 0.8, 2.4, i * math.pi)
+		end
+		local ash = airLayer(pivot, "star", tint, 18, 0.7, 1.85, 4.9, 0.19, Vector3.zero)
+		orbit(ash, steps, 4.75, 1.0, -1.8, 1.4)
+	elseif key == "frostveil" then
+		for i = 1, 2 do
+			local snow, flakes =
+				airLayer(pivot, "star", tint, 17, 0.65, 2.55, 3.4, 0.3, Vector3.zero)
+			flakes.EmissionDirection = Enum.NormalId.Bottom
+			orbit(snow, steps, 5.5, 7.5, 1.08, i * math.pi)
+		end
+		local mist = airLayer(
 			pivot,
-			"flame",
-			ColorSequence.new(Fx.white, color),
-			18,
-			5.9,
-			0.96,
-			2.7,
-			0.16,
+			"wisp",
+			ColorSequence.new(color, Color3.fromRGB(87, 166, 233)),
+			11,
+			6.2,
+			2.15,
+			1.9,
+			0.65,
 			Vector3.zero
 		)
-		emitter.Rotation = NumberRange.new(-12, 12)
-		emitter.RotSpeed = NumberRange.new(-22, 22)
-		orbit(flame, steps, 3.35, 0.9, 2.4, 0)
-		local ash = airLayer(pivot, "star", tint, 13, 0.8, 1.65, 4.9, 0.16, Vector3.zero)
-		orbit(ash, steps, 3.75, 1.0, -1.8, 1.4)
-	elseif key == "frostveil" then
-		local snow, mist = airLayer(pivot, "star", tint, 24, 0.77, 2.4, 3.1, 0.25, Vector3.zero)
-		mist.EmissionDirection = Enum.NormalId.Bottom
-		orbit(snow, steps, 4.4, 7.0, 1.08, 0)
-		Relics.orbit(pivot, accent, 4.6, 7, steps, false)
+		orbit(mist, steps, 4.75, 0.25, -2.1, 0)
+		Relics.orbit(pivot, accent, 5.9, 8, steps, false)
 	elseif key == "stormborn" then
 		local sparks = airLayer(
 			pivot,
 			"lightning",
 			ColorSequence.new(Fx.white, color),
-			12,
-			5.8,
+			16,
+			6.3,
 			0.37,
 			1,
 			0.18,
 			Vector3.zero
 		)
-		orbit(sparks, steps, 4.8, 3.0, -4.3, 1.85)
-		pillars(pivot, tint, 5.5, 7.7, 3, steps)
+		orbit(sparks, steps, 5.9, 3.1, -4.3, 1.85)
+		pillars(pivot, tint, 6.55, 9.1, 4, steps)
 	elseif key == "duskweaver" then
-		for i = 1, 2 do
-			local smoke = airLayer(pivot, "wisp", tint, 11, 6.7, 2.6, 2.4, 0.57, Vector3.zero)
-			orbit(smoke, steps, 4.35, 2.3 + i, -1.65, i * math.pi)
+		for i = 1, 3 do
+			local smoke = airLayer(pivot, "wisp", tint, 10, 6.9, 2.4, 1.65, 0.65, Vector3.zero)
+			orbit(smoke, steps, 5.25, 1.6 + i, -1.65, i * arc / 3)
 		end
-		Relics.orbit(pivot, accent, 5.5, 5, steps, true)
+		local eyes = airLayer(
+			pivot,
+			"star",
+			ColorSequence.new(accent, color),
+			18,
+			0.6,
+			2,
+			3.5,
+			0.26,
+			Vector3.zero
+		)
+		orbit(eyes, steps, 5.7, 2.6, 1.8, 0)
+		Relics.orbit(pivot, accent, 6.4, 6, steps, true)
 	elseif key == "solaris" then
 		pillars(pivot, ColorSequence.new(Fx.white, color), 6.9, 13.3, 6, steps)
 		local corona = airLayer(pivot, "glow", tint, 10, 4.15, 1.55, 3.45, 0.69, Vector3.zero)

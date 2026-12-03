@@ -47,6 +47,7 @@ type Profile = {
 	upgrades: { [string]: number },
 	runes: { [string]: number },
 	runesOpenedTotal: number,
+	titles: { [string]: number },
 	equippedTitle: string?,
 	ascensions: number,
 	essenceThisAscension: Big,
@@ -100,6 +101,8 @@ local C = config :: {
 	ASCEND_SHARD_EXPONENT: number,
 	TRANSCEND_ESSENCE_REQUIREMENT: number,
 	TRANSCEND_MIN_ASCENSIONS: number,
+	TITLE_INDEX_BONUS: number,
+	RUNE_INDEX_BONUS: number,
 	Runes: { { id: string, stat: string, perStack: number } },
 	Upgrades: { { id: string, effect: { stat: string, kind: string, perLevel: number } } },
 	EssenceTiers: { { valueMult: number } },
@@ -121,6 +124,7 @@ local data: Profile = {
 	upgrades = {},
 	runes = {},
 	runesOpenedTotal = 0,
+	titles = {},
 	ascensions = 0,
 	essenceThisAscension = B.new(0),
 }
@@ -155,6 +159,26 @@ assert(
 close(B.toNumber(base.essenceValue), C.BASE_ESSENCE_VALUE)
 close(B.toNumber(base.energyPerSecond), C.BASE_ENERGY_PER_SECOND)
 close(B.toNumber(base.ascendRequirement), C.ASCEND_REQUIREMENT)
+close(base.multipliers.titleIndex, 1)
+close(base.multipliers.runeIndex, 1)
+
+-- Owning an unequipped title counts, while duplicates and nonpositive records do not.
+data.titles = { wanderer = 100, emberheart = 1, glimmer = 0, ashen = -1 }
+data.runes = { storm = 80, tide = 1, gale = 0, dawn = -1 }
+local collection = S.compute(data)
+local titleIndex = (1 + C.TITLE_INDEX_BONUS) ^ 2
+local runeIndex = (1 + C.RUNE_INDEX_BONUS) ^ 2
+close(collection.multipliers.titleIndex, titleIndex)
+close(collection.multipliers.runeIndex, runeIndex)
+close(B.toNumber(collection.essenceValue), C.BASE_ESSENCE_VALUE * titleIndex * runeIndex)
+data.titles.wanderer = 200
+data.runes.storm = 160
+local duplicates = S.compute(data)
+close(duplicates.multipliers.titleIndex, titleIndex)
+close(duplicates.multipliers.runeIndex, runeIndex)
+close(B.toNumber(duplicates.essenceValue), B.toNumber(collection.essenceValue))
+data.titles = {}
+data.runes = {}
 
 -- Verify every upgrade line, including the permanent board beyond the first Transcendence.
 for _, def in C.Upgrades do
@@ -202,6 +226,7 @@ data.upgrades = {
 data.runes =
 	{ dawn = 100, tide = 100, gale = 100, ember = 100, storm = 100, verdant = 100, dusk = 100 }
 data.runesOpenedTotal = 1e6
+data.titles = { emberheart = 1, wanderer = 25 }
 data.equippedTitle = "emberheart"
 data.ascensions = C.TRANSCEND_MIN_ASCENSIONS
 data.essenceThisAscension = B.new(C.TRANSCEND_ESSENCE_REQUIREMENT)
@@ -212,7 +237,12 @@ local persistentEssence = effects.asc_essence ^ 3
 	* effects.en_essence
 	* effects.tr_essence
 	* tierMultiplier
-local essenceMult = effects.ess_value ^ 2 * persistentEssence * 1.5 * 2
+local essenceMult = effects.ess_value ^ 2
+	* persistentEssence
+	* 1.5
+	* 2
+	* titleIndex
+	* (1 + C.RUNE_INDEX_BONUS) ^ 7
 assert(
 	combined.essenceTier == 5 and combined.canAscend and combined.canTranscend,
 	"Prestige should be available at both thresholds"
@@ -274,7 +304,10 @@ assert(
 	clamped.runeBulk == combined.runeBulk + 1,
 	"Additive rune bulk should floor the bonus before applying it"
 )
-close(B.toNumber(clamped.essenceValue), C.BASE_ESSENCE_VALUE * persistentEssence)
+close(
+	B.toNumber(clamped.essenceValue),
+	C.BASE_ESSENCE_VALUE * persistentEssence * titleIndex * (1 + C.RUNE_INDEX_BONUS) ^ 3
+)
 
 capacityRune.stat = "spawnSpeed"
 data.runesOpenedTotal = 999

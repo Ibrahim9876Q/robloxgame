@@ -1,17 +1,16 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Signal = require(Shared.Util.Signal)
 local Types = require(Shared.Types)
 local StateController = require(script.Parent.Parent.Controllers.StateController)
-
 local Scope = require(script.Parent.Scope)
 local Theme = require(script.Parent.Theme)
 
 export type Result = { titleId: string, isNew: boolean, auto: boolean }
 export type Roll = {
-	candidate: Types.TitleDef?,
 	result: Result?,
 	startedAt: number,
 	endsAt: number,
@@ -20,18 +19,42 @@ export type Roll = {
 
 local Session = {
 	changed = Signal.new() :: Signal.Signal<Roll>,
+	ticked = Signal.new() :: Signal.Signal<boolean, Types.TitleDef?>,
 	revealed = Signal.new() :: Signal.Signal<Result>,
+	finished = Signal.new() :: Signal.Signal<Result>,
 }
 
+-- Fractions of the reel's duration. Larger gaps near the end sell the slowdown.
+local MANUAL_TICKS: { number } = {
+	0,
+	0.026,
+	0.052,
+	0.079,
+	0.109,
+	0.142,
+	0.177,
+	0.215,
+	0.26,
+	0.311,
+	0.371,
+	0.441,
+	0.522,
+	0.617,
+	0.73,
+	0.855,
+}
+local AUTO_TICKS: { number } = { 0, 0.075, 0.159, 0.256, 0.377, 0.527, 0.725 }
 local random = Random.new()
-local Config = require(Shared.Config)
-local reelSteps = { 0.035, 0.04, 0.05, 0.065, 0.09, 0.13, 0.19 }
+local queue: { Result } = {}
 local current: Roll = { startedAt = 0, endsAt = 0, pending = false }
 local running = false
+local playing = false
+local awaiting = false
 local requestToken = 0
-local reelToken = 0
+local generation = 0
 
 local function publish()
+	current.pending = awaiting or playing
 	Session.changed:Fire(table.clone(current))
 end
 
@@ -50,61 +73,91 @@ function Session.request()
 	then
 		return
 	end
+
 	requestToken += 1
 	local token = requestToken
-	current.pending = true
-	if not state.data.settings.reducedEffects then
-		current.candidate = Config.Titles[random:NextInteger(1, #Config.Titles)]
-	end
+	awaiting = true
 	publish()
 	Net.event("RollTitle"):FireServer()
 	task.delay(2, function()
-		if running and token == requestToken and current.pending then
-			current.pending = false
-			current.candidate = nil
+		if running and token == requestToken and awaiting then
+			awaiting = false
 			publish()
 		end
 	end)
 end
 
-local function onRoll(result: Result)
-	local title = Theme.titles[result.titleId]
-	local state = StateController.get()
-	if not running or not title then
-		return
+local function waitUntil(deadline: number)
+	local remaining = deadline - os.clock()
+	if remaining > 0 then
+		task.wait(remaining)
 	end
-	local cooldown = if state then state.stats.titleRollCooldown else Config.BASE_TITLE_COOLDOWN
-	local reduced = state and state.data.settings.reducedEffects
-	local tempo = math.min(if result.auto then 0.52 else 1, cooldown / 0.85)
-	requestToken += 1
-	reelToken += 1
-	local token = reelToken
-	current.startedAt = os.clock()
-	current.endsAt = current.startedAt + cooldown
-	current.pending = true
-	current.result = nil
-	current.candidate = nil
+end
 
-	if not reduced then
+local function playReel(auto: boolean, token: number, cooldown: number)
+	local state = StateController.get()
+	local reduced = state ~= nil and state.data.settings.reducedEffects
+	-- Leave room for the reveal on servers with a shortened automatic cooldown.
+	local duration = if auto then math.min(0.60, cooldown * 0.64) else 2.24
+	local started = os.clock()
+
+	if reduced or #Config.Titles <= 1 then
+		Session.ticked:Fire(auto, nil)
+	else
 		local index = random:NextInteger(1, #Config.Titles)
-		for _, delay in reelSteps do
-			if not running or token ~= reelToken then
+		local ticks = if auto then AUTO_TICKS else MANUAL_TICKS
+		for tick = 1, #ticks do
+			waitUntil(started + duration * ticks[tick])
+			if generation ~= token then
 				return
 			end
-			current.candidate = Config.Titles[index]
-			publish()
-			index = index % #Config.Titles + 1
-			task.wait(delay * tempo)
+			Session.ticked:Fire(auto, Config.Titles[index])
+			index = (index + random:NextInteger(1, #Config.Titles - 1) - 1) % #Config.Titles + 1
 		end
 	end
-	if not running or token ~= reelToken then
+	waitUntil(started + duration)
+end
+
+local function onRoll(result: Result)
+	if not running or not Theme.titles[result.titleId] then
 		return
 	end
-	current.pending = false
-	current.candidate = nil
-	current.result = result
+	local state = StateController.get()
+	local cooldown = if state then state.stats.titleRollCooldown else Config.BASE_TITLE_COOLDOWN
+	requestToken += 1
+	awaiting = false
+	current.startedAt = os.clock()
+	current.endsAt = current.startedAt + cooldown
+	table.insert(queue, result)
+	if playing then
+		publish()
+		return
+	end
+
+	playing = true
 	publish()
-	Session.revealed:Fire(result)
+	local token = generation
+	while generation == token do
+		local nextResult = table.remove(queue, 1)
+		if not nextResult then
+			playing = false
+			publish()
+			return
+		end
+
+		playReel(nextResult.auto, token, cooldown)
+		if generation ~= token then
+			return
+		end
+		current.result = nextResult
+		publish()
+		Session.revealed:Fire(nextResult)
+		task.wait(if nextResult.auto then math.min(0.20, cooldown * 0.25) else 0.56)
+		if generation ~= token then
+			return
+		end
+		Session.finished:Fire(nextResult)
+	end
 end
 
 function Session.start(playerGui: PlayerGui)
@@ -115,8 +168,11 @@ function Session.start(playerGui: PlayerGui)
 	local scope = Scope.new(playerGui)
 	scope.onDestroy(function()
 		running = false
+		generation += 1
 		requestToken += 1
-		reelToken += 1
+		awaiting = false
+		playing = false
+		table.clear(queue)
 		current = { startedAt = 0, endsAt = 0, pending = false }
 	end)
 	scope.add(Net.event("TitleRolled").OnClientEvent:Connect(onRoll))

@@ -17,6 +17,7 @@ local DUST = Color3.fromRGB(214, 220, 238)
 local FIREFLY = Color3.fromRGB(255, 232, 169)
 local PALETTE_SIZE = 64
 local PULSE_INTERVAL = 0.1
+local DRIFT_RANGE_SQUARED = 120 ^ 2
 local TINT_TWEEN = TweenInfo.new(1.65, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local MOTES_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 
@@ -33,6 +34,8 @@ type Zone = {
 	tint: Color3,
 	motes: ColorSequence,
 }
+type LocalEmitter = { emitter: ParticleEmitter, position: Vector3, rangeSquared: number }
+type Crystal = { model: Model, origin: CFrame, phase: number, parts: { BasePart } }
 
 local function auroraPalette(): { ColorSequence }
 	local green = Color3.fromRGB(92, 255, 153)
@@ -112,6 +115,9 @@ function AtmosphereController.start()
 	if not zoneModel or not skyModel then
 		return
 	end
+	local crownInstance = skyModel:FindFirstChild("Essence Crown")
+	local crown = if crownInstance and crownInstance:IsA("Model") then crownInstance else nil
+	local crownOrigin = if crown then crown:GetPivot() else nil
 
 	local regions: { Zone } = {}
 	for _, definition in Config.Zones do
@@ -127,8 +133,10 @@ function AtmosphereController.start()
 	end
 
 	local ribbons: { Ribbon } = {}
-	local lightShafts: { Beam } = {}
+	local backgroundBeams: { Beam } = {}
 	local backgroundParticles: { ParticleEmitter } = {}
+	local localEmitters: { LocalEmitter } = {}
+	local crystals: { Crystal } = {}
 	for _, instance in skyModel:GetDescendants() do
 		if instance:IsA("Beam") then
 			local index = instance:GetAttribute("Ribbon")
@@ -142,10 +150,33 @@ function AtmosphereController.start()
 					last = instance.CurveSize1,
 				})
 			else
-				table.insert(lightShafts, instance)
+				table.insert(backgroundBeams, instance)
 			end
 		elseif instance:IsA("ParticleEmitter") then
-			table.insert(backgroundParticles, instance)
+			local radius = instance:GetAttribute("AmbientRadius")
+			local carrier = instance.Parent
+			if typeof(radius) == "number" and carrier and carrier:IsA("BasePart") then
+				table.insert(
+					localEmitters,
+					{ emitter = instance, position = carrier.Position, rangeSquared = radius ^ 2 }
+				)
+			else
+				table.insert(backgroundParticles, instance)
+			end
+		elseif instance:IsA("Model") then
+			local phase = instance:GetAttribute("DriftPhase")
+			if typeof(phase) == "number" then
+				local parts: { BasePart } = {}
+				for _, child in instance:GetChildren() do
+					if child:IsA("BasePart") then
+						table.insert(parts, child)
+					end
+				end
+				table.insert(
+					crystals,
+					{ model = instance, origin = instance:GetPivot(), phase = phase, parts = parts }
+				)
+			end
 		end
 	end
 
@@ -160,6 +191,21 @@ function AtmosphereController.start()
 	local activeZone: Zone? = nil
 	local root: BasePart? = nil
 
+	local function setCrystalVisibility(visible: boolean)
+		for _, crystal in crystals do
+			for _, part in crystal.parts do
+				part.LocalTransparencyModifier = if visible then 0 else 1
+			end
+		end
+	end
+
+	local function stopLocalEmitters()
+		for _, entry in localEmitters do
+			entry.emitter.Enabled = false
+			entry.emitter:Clear()
+		end
+	end
+
 	local function syncSettings()
 		local state = StateController.get()
 		local enabled = state ~= nil and state.data.settings.reducedEffects
@@ -171,14 +217,18 @@ function AtmosphereController.start()
 		for _, ribbon in ribbons do
 			ribbon.beam.Enabled = not reduced or ribbon.layer == 1
 		end
-		for _, shaft in lightShafts do
-			shaft.Enabled = not reduced
+		for _, beam in backgroundBeams do
+			beam.Enabled = not reduced
 		end
 		for _, particles in backgroundParticles do
 			particles.Enabled = not reduced
 			if reduced then
 				particles:Clear()
 			end
+		end
+		setCrystalVisibility(not reduced)
+		if reduced then
+			stopLocalEmitters()
 		end
 	end
 
@@ -273,8 +323,8 @@ function AtmosphereController.start()
 				return
 			end
 			elapsed %= PULSE_INTERVAL
-			if root then
-				local position = root.Position
+			local position = if root then root.Position else nil
+			if position then
 				volume.Position = position + Vector3.new(0, 1.8, 0)
 				if not emitter.Enabled then
 					emitter.Enabled = true
@@ -282,6 +332,38 @@ function AtmosphereController.start()
 				setZone(zoneAt(position))
 			else
 				setZone(nil)
+			end
+
+			if not reduced then
+				for _, entry in localEmitters do
+					local offset = if position then entry.position - position else nil
+					local nearby = offset ~= nil and offset:Dot(offset) <= entry.rangeSquared
+					if entry.emitter.Enabled ~= nearby then
+						entry.emitter.Enabled = nearby
+					end
+				end
+				if position then
+					if
+						crown
+						and crownOrigin
+						and (crownOrigin.Position - position).Magnitude < 105
+					then
+						local lift = Vector3.yAxis * (math.sin(clock * 0.74) * 0.42)
+						crown:PivotTo((crownOrigin + lift) * CFrame.Angles(0, clock * 0.26, 0))
+					end
+					for _, crystal in crystals do
+						local offset = crystal.origin.Position - position
+						if offset:Dot(offset) <= DRIFT_RANGE_SQUARED then
+							local t = clock * 0.46 + crystal.phase
+							local drift = Vector3.new(
+								math.cos(t * 0.71) * 0.66,
+								math.sin(t) * 1.18,
+								math.sin(t * 0.69) * 0.78
+							)
+							crystal.model:PivotTo(crystal.origin + drift * 0.9)
+						end
+					end
+				end
 			end
 
 			for _, ribbon in ribbons do
@@ -316,11 +398,19 @@ function AtmosphereController.start()
 			ribbon.beam.CurveSize0 = ribbon.first
 			ribbon.beam.CurveSize1 = ribbon.last
 		end
-		for _, shaft in lightShafts do
-			shaft.Enabled = true
+		for _, beam in backgroundBeams do
+			beam.Enabled = true
 		end
 		for _, particles in backgroundParticles do
 			particles.Enabled = true
+		end
+		stopLocalEmitters()
+		setCrystalVisibility(true)
+		for _, crystal in crystals do
+			crystal.model:PivotTo(crystal.origin)
+		end
+		if crown and crownOrigin then
+			crown:PivotTo(crownOrigin)
 		end
 		volume:Destroy()
 		grade:Destroy()

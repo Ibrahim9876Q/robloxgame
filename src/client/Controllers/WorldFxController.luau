@@ -9,6 +9,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ambient = require(ReplicatedStorage.Shared.Effects.Ambient)
 local Burst = require(ReplicatedStorage.Shared.Effects.Burst)
+local FlameBody = require(ReplicatedStorage.Shared.Effects.FlameBody)
 
 local WorldFxController = {}
 
@@ -47,6 +48,7 @@ end
 function WorldFxController.init() end
 
 function WorldFxController.start()
+	FlameBody.prepare()
 	local StateController = require(script.Parent.StateController)
 	local snapshot: Types.ClientState? = StateController.get()
 	local reduced = snapshot ~= nil and snapshot.data.settings.reducedEffects

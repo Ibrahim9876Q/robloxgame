@@ -28,10 +28,22 @@ local BASE_STATS: { [string]: number } = table.freeze({
 	runeDustMult = 1,
 	energyMult = 1,
 	titleLuck = 1,
+	titleIndex = 1,
+	runeIndex = 1,
 	aetherMult = 1,
 	keepEssenceUpgrades = 0,
 	autoAscend = 0,
 })
+
+local function collectionMultiplier(counts: { [string]: number }, bonus: number): number
+	local uniqueCount = 0
+	for _, count in counts do
+		if count > 0 then
+			uniqueCount += 1
+		end
+	end
+	return (1 + bonus) ^ uniqueCount
+end
 
 function Stats.compute(data: Types.PlayerData): Types.DerivedStats
 	local values = table.clone(BASE_STATS)
@@ -71,6 +83,10 @@ function Stats.compute(data: Types.PlayerData): Types.DerivedStats
 			end
 		end
 	end
+
+	values.titleIndex = collectionMultiplier(data.titles, Config.TITLE_INDEX_BONUS)
+	values.runeIndex = collectionMultiplier(data.runes, Config.RUNE_INDEX_BONUS)
+	values.essenceMult *= values.titleIndex * values.runeIndex
 
 	local tier = Formulas.essenceTier(data.ascensions)
 	local title = data.equippedTitle

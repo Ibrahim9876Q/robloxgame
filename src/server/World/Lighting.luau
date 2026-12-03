@@ -93,7 +93,7 @@ local function stardust(model: Model, position: Vector3)
 	emitter.Parent = cloud
 end
 
-function WorldLighting.apply(world: Folder)
+function WorldLighting.apply(world: Folder): Model
 	Lighting.ClockTime = 0.5
 	Lighting.GeographicLatitude = 57
 	-- tuned in Studio playtest: readable characters, still a dark night so neon pops
@@ -124,12 +124,12 @@ function WorldLighting.apply(world: Folder)
 	sky.Parent = Lighting
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmosphere.Name = "Violet Haze"
-	atmosphere.Color = Color3.fromRGB(146, 155, 193)
-	atmosphere.Decay = Color3.fromRGB(70, 58, 102)
-	atmosphere.Density = 0.19
-	atmosphere.Offset = 0.07
-	atmosphere.Haze = 0.92
+	atmosphere.Name = "Indigo Night"
+	atmosphere.Color = Color3.fromRGB(24, 30, 53)
+	atmosphere.Decay = Color3.fromRGB(12, 10, 32)
+	atmosphere.Density = 0.18
+	atmosphere.Offset = 0.16
+	atmosphere.Haze = 0.32
 	atmosphere.Glare = 0
 	atmosphere.Parent = Lighting
 
@@ -172,6 +172,7 @@ function WorldLighting.apply(world: Folder)
 	stardust(model, Vector3.new(-53, 148, -288))
 	stardust(model, Vector3.new(81, 238, -439))
 	SkyEffects.build(model)
+	return model
 end
 
 return WorldLighting

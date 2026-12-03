@@ -11,14 +11,20 @@ local ProgressBar = require(script.Parent.Components.ProgressBar)
 local Theme = require(script.Parent.Theme)
 local Icons = require(script.Parent.Icons)
 local StatNames = require(script.Parent.StatNames)
+local CollectionIndex = require(script.Parent.CollectionIndex)
 
 local RunesView = {}
 
 function RunesView.new(parent: Instance, columns: number): (Types.ClientState) -> ()
 	local accent = Theme.zones.rune_sanctum.accent
-	local cards = Gui.scroll(parent, UDim2.fromScale(1, 0.51), UDim2.fromScale(0, 0))
+	local world = columns == 3
+	local indexBonus = Gui.left(
+		Gui.text(parent, "", UDim2.fromScale(0.94, 0.082), UDim2.fromScale(0.026, 0), 20, true)
+	)
+	indexBonus.TextColor3 = Theme.readable(accent)
+	local cards = Gui.scroll(parent, UDim2.fromScale(1, 0.445), UDim2.fromScale(0, 0.084))
 	Gui.padding(cards, 8, 8)
-	Gui.grid(cards, columns, 100, 10)
+	Gui.grid(cards, columns, if world then 125 else 100, 10)
 	local runeUpdates: { ({ [string]: number }) -> () } = {}
 	for _, rune in Config.Runes do
 		local card =
@@ -78,7 +84,7 @@ function RunesView.new(parent: Instance, columns: number): (Types.ClientState) -
 		local row = Gui.slab(
 			milestones,
 			"Milestone",
-			UDim2.new(1, -9, 0, 55),
+			UDim2.new(1, -9, 0, if world then 69 else 55),
 			UDim2.fromScale(0, 0),
 			accent
 		)
@@ -112,6 +118,7 @@ function RunesView.new(parent: Instance, columns: number): (Types.ClientState) -
 
 	return function(state)
 		local total = state.data.runesOpenedTotal
+		indexBonus.Text = "Rune Index: " .. CollectionIndex.detail(state, "runes")
 		heading.Text = "MILESTONES  •  " .. BigNum.format(total) .. " OPENED"
 		for _, draw in runeUpdates do
 			draw(state.data.runes)

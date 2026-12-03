@@ -12,7 +12,9 @@ local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
 local Scope = require(UI.Scope)
 local Session = require(UI.RollSession)
+local RollOverlay = require(UI.RollOverlay)
 local PickupNumbers = require(UI.PickupNumbers)
+local ComboMeter = require(UI.ComboMeter)
 local UpgradeFeedback = require(UI.UpgradeFeedback)
 local Announcement = require(UI.Announcement)
 local Gui = require(UI.Components.Gui)
@@ -24,7 +26,6 @@ type Purchase = { id: string }
 type Transcendence = { transcendences: number, aether: Types.BigNum }
 
 local Notify = {}
-local RARE_ROLL = 1000
 
 function Notify.init() end
 
@@ -33,6 +34,8 @@ function Notify.start()
 	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	local screen, root = Gui.screen(playerGui, "EssenceNotifications", 25)
 	local scope = Scope.new(screen)
+	local rollScreen, rollRoot = Gui.screen(playerGui, "EssenceTitleRoll", 35)
+	RollOverlay.mount(rollRoot, Scope.new(rollScreen))
 	local stack = Gui.frame(root, "ToastStack", UDim2.fromOffset(308, 286))
 	stack.AnchorPoint = Vector2.new(1, 0)
 	local scale = Gui.scale(stack)
@@ -41,20 +44,21 @@ function Notify.start()
 		scale.Scale = math.clamp(math.min(view.X / 690, view.Y / 565), 0.50, 1.08)
 		local progressScale = math.min(view.X / 610, view.Y / 580, view.X / 575, 1.22)
 		local progressRight = view.X / 2 + 274 * progressScale
+		local comboScale = ComboMeter.scale(progressScale)
+		local comboRight = view.X / 2 + ComboMeter.MAX_WIDTH * comboScale / 2
 		local stackLeft = view.X - 12 - 308 * scale.Scale
-		stack.Position = UDim2.new(
-			1,
-			-12,
-			0,
-			if stackLeft < progressRight + 10 then 18 + 100 * progressScale else 18
-		)
+		local top = if stackLeft < comboRight + 10
+			then 28 + 100 * progressScale + ComboMeter.HEIGHT * comboScale
+			elseif stackLeft < progressRight + 10 then 18 + 100 * progressScale
+			else 18
+		stack.Position = UDim2.new(1, -12, 0, top)
 	end
 	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()
 
 	local push = Toast.stack(stack)
 	local announce = Announcement.new(root)
-	local pickedUp = PickupNumbers.new(root, player, scope)
+	local pickedUp = PickupNumbers.new(playerGui, player, scope)
 	local function isReduced(): boolean
 		local state = StateController.get()
 		return state ~= nil and state.data.settings.reducedEffects
@@ -98,14 +102,6 @@ function Notify.start()
 	end))
 	scope.add(Net.event("UpgradeBought").OnClientEvent:Connect(function(payload: Purchase)
 		UpgradeFeedback.confirmed:Fire(payload.id, isReduced())
-	end))
-	scope.add(Session.revealed:Connect(function(result)
-		local title = Theme.titles[result.titleId]
-		if title.chance >= RARE_ROLL then
-			Screen.rareRoll(result.titleId)
-		elseif result.isNew and result.auto then
-			push(title.name .. " added to your titles", "success", title.primary, isReduced())
-		end
 	end))
 	Session.start(playerGui)
 end

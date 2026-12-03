@@ -109,6 +109,15 @@ never touch them, so two agents never fight over the same app.
 - Keep effects cheap: particle Rate/Lifetime as low as looks right, effects destroyed when done,
   and a global "reduced effects" setting that halves or disables them.
 
+## Roblox gotchas found in playtests
+
+- Setting `TextWrapped = false` on a label resets `TextScaled` to false. Set `TextScaled = true`
+  again afterwards (or set TextWrapped first).
+- `SurfaceGui.MaxDistance` is measured from the character, not the camera; spawn is ~100 studs
+  from the Pale Hollow boards, so keep it >= 300.
+- Never parent non-Model helpers (folders) inside a folder that code iterates expecting Models
+  (e.g. `Workspace.LocalEssences` holds an `EssenceGroundGlows` folder) — filter with `IsA`.
+
 ## Testing
 
 - Pure math (cost curves, BigNum, offline earnings, rebirth multipliers) lives in shared modules

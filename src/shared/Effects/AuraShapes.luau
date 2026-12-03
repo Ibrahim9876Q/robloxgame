@@ -231,8 +231,9 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 		circle(pivot, steps, both, 2.25, ground, 0, 0.2, 0.07, 0)
 		crystals(pivot, title.primary)
 	elseif key == "stormborn" then
-		lightning(pivot, steps, both, height, 2.35)
-		circle(pivot, steps, both, 2.2, ground, 7, 0.7, 0.1, 0.15)
+		lightning(pivot, steps, both, height * 1.36, 4.8)
+		lightning(pivot, steps, ColorSequence.new(Fx.white, title.primary), height * 1.73, 5.6)
+		circle(pivot, steps, both, 3.85, ground, 9, 0.7, 0.12, 0.24)
 	elseif key == "duskweaver" then
 		circle(pivot, steps, both, 2.3, ground, 8, -0.25, 0.08, 0.06)
 	elseif key == "solaris" then

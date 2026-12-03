@@ -12,6 +12,7 @@ local Theme = require(UI.Theme)
 local Icons = require(UI.Icons)
 local Scope = require(UI.Scope)
 local Navigation = require(UI.Navigation)
+local ComboMeter = require(UI.ComboMeter)
 local Gui = require(UI.Components.Gui)
 local Button = require(UI.Components.Button)
 local Pill = require(UI.Components.Pill)
@@ -216,14 +217,17 @@ end
 function Hud.init() end
 
 function Hud.start()
-	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	local screen, root = Gui.screen(playerGui, "EssenceHUD", 10)
 	local scope = Scope.new(screen)
 	local wallet, drawWallet = buildWallet(root)
 	local progress, drawProgress = buildProgress(root, scope)
 	local dock, drawDock = buildDock(root)
+	local combo = ComboMeter.new(root, player)
 	local walletScale, progressScale, dockScale =
 		Gui.scale(wallet), Gui.scale(progress), Gui.scale(dock)
+	local comboScale = Gui.scale(combo)
 
 	local function resize()
 		local view = root.AbsoluteSize
@@ -237,21 +241,35 @@ function Hud.start()
 		local touchClearance = if UserInputService.TouchEnabled and view.X < view.Y
 			then math.clamp(view.Y * 0.14, 75, 112)
 			else 12
-		local availableHeight = math.max(
-			0,
-			view.Y - touchClearance - 21 - 100 * progressScale.Scale - 82 * dockScale.Scale
-		)
+		comboScale.Scale = ComboMeter.scale(progressScale.Scale)
+		local comboTop = 18 + 100 * progressScale.Scale
+		local comboLeft = (view.X - combo.Size.X.Offset * comboScale.Scale) / 2
+		local walletWidth = 226 * math.min(unit, view.X / 650)
+		local overlapsCombo = compact and combo.Visible and 9 + walletWidth > comboLeft - 8
+		local walletTop = if overlapsCombo
+			then comboTop + ComboMeter.HEIGHT * comboScale.Scale + 8
+			else 19 + 100 * progressScale.Scale
+		local availableHeight =
+			math.max(0, view.Y - touchClearance - walletTop - 82 * dockScale.Scale - 4)
+		local dockLeft = (view.X - 460 * dockScale.Scale) / 2
+		local centeredHeight = view.Y - 2 * (touchClearance + 82 * dockScale.Scale + 5)
+		local centeredScale = if 18 + 226 * unit > dockLeft
+			then math.max(0.24, math.min(unit, centeredHeight / 326))
+			else unit
 		walletScale.Scale = if compact
 			then math.max(0.24, math.min(unit, view.X / 650, availableHeight / 326))
-			else unit
+			else centeredScale
 		progress.Position = UDim2.new(0.5, 0, 0, 8)
+		combo.Position = UDim2.new(0.5, 0, 0, comboTop)
 		dock.Position = UDim2.new(0.5, 0, 1, -touchClearance)
 		wallet.AnchorPoint = if compact then Vector2.new(0, 0) else Vector2.new(0, 0.5)
 		wallet.Position = if compact
-			then UDim2.fromOffset(9, 19 + 100 * progressScale.Scale)
+			then UDim2.fromOffset(9, walletTop)
 			else UDim2.new(0, 18, 0.5, 0)
 	end
 	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+	scope.add(combo:GetPropertyChangedSignal("Visible"):Connect(resize))
+	scope.add(combo:GetPropertyChangedSignal("Size"):Connect(resize))
 	resize()
 	scope.state(function(state)
 		drawWallet(state)

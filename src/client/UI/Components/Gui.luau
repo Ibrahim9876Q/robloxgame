@@ -80,7 +80,8 @@ function Gui.text(
 	end
 	local constraint = Instance.new("UITextSizeConstraint")
 	constraint.MinTextSize = 1
-	constraint.MaxTextSize = maxSize
+	local world = parent:IsA("SurfaceGui") or parent:FindFirstAncestorWhichIsA("SurfaceGui") ~= nil
+	constraint.MaxTextSize = if world then math.round(maxSize * 1.25) else maxSize
 	constraint.Parent = label
 	label.Parent = parent
 	return label

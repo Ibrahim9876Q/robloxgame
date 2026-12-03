@@ -11,7 +11,13 @@ local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 
 type StateApi = typeof(require(script.Parent.StateService))
-type Field = { part: BasePart, definition: Types.FieldDef }
+type PlotEdge = { outward: Vector3, innerEdge: number }
+type Field = {
+	part: BasePart,
+	definition: Types.FieldDef,
+	floors: { [Instance]: boolean },
+	edges: { PlotEdge },
+}
 type Drops = {
 	field: Field?,
 	items: { [number]: Types.EssenceSpawn },
@@ -22,6 +28,11 @@ type Drops = {
 	magnetElapsed: number,
 	collectTokens: number,
 	collectCheckedAt: number,
+	combo: number,
+	comboCharacter: Model?,
+	lastPickupAt: number,
+	mirroredCombo: number,
+	comboMirroredAt: number,
 }
 type Candidate = { id: number, distance: number }
 
@@ -29,8 +40,12 @@ local MAX_COLLECT_IDS = 200
 local COLLECT_RATE = 12
 local COLLECT_BURST = 4
 local CHECK_INTERVAL = Config.MIN_SPAWN_INTERVAL / 2
+local COMBO_MIRROR_INTERVAL = 0.1
 local MAX_FIELD_HEIGHT = 15
 local STARTER_DROPS = 5
+local SPAWN_INSET = 5
+local SPAWN_ATTEMPTS = 4
+local FLOOR_ALIGNMENT_TOLERANCE = 0.1
 local GROUND_CLEARANCE = 0.25
 local GROUND_RAY_BELOW = 6
 local RAY_START_OFFSET = Vector3.yAxis * MAX_FIELD_HEIGHT
@@ -44,7 +59,27 @@ local fields: { Field } = {}
 local paleField: Field? = nil
 local dropsByPlayer: { [Player]: Drops } = {}
 
+local function mirrorCombo(player: Player, combo: number)
+	player:SetAttribute("Combo", combo)
+	local ranks = Config.COMBO_RANKS
+	for index = #ranks, 1, -1 do
+		local rank = ranks[index]
+		if combo >= rank.combo then
+			player:SetAttribute("ComboRank", rank.rank)
+			break
+		end
+	end
+end
+
+local function refreshCombo(drops: Drops, character: Model?, now: number)
+	if drops.comboCharacter ~= character or now - drops.lastPickupAt > Config.COMBO_TIMEOUT then
+		drops.comboCharacter = character
+		drops.combo = 0
+	end
+end
+
 local function addPlayer(player: Player)
+	local now = os.clock()
 	dropsByPlayer[player] = {
 		field = nil,
 		items = {},
@@ -54,8 +89,14 @@ local function addPlayer(player: Player)
 		spawnElapsed = 0,
 		magnetElapsed = 0,
 		collectTokens = COLLECT_BURST,
-		collectCheckedAt = os.clock(),
+		collectCheckedAt = now,
+		combo = 0,
+		comboCharacter = player.Character,
+		lastPickupAt = -math.huge,
+		mirroredCombo = 0,
+		comboMirroredAt = now,
 	}
+	mirrorCombo(player, 0)
 end
 
 local function clearDrops(player: Player, drops: Drops)
@@ -113,6 +154,51 @@ local function standingField(position: Vector3): Field?
 	return closest
 end
 
+local function fieldGeometry(part: BasePart, definition: Types.FieldDef, geometry: Instance): Field
+	local field: Field =
+		{ part = part, definition = definition, floors = { [part] = true }, edges = {} }
+	local center = part.CFrame:PointToWorldSpace(Vector3.yAxis * (part.Size.Y / 2))
+	for _, plot in geometry:GetChildren() do
+		local floor = plot:FindFirstChild("Field Foundation")
+		if not floor or not floor:IsA("BasePart") then
+			continue
+		end
+		local top = floor.CFrame:PointToWorldSpace(Vector3.yAxis * (floor.Size.Y / 2))
+		if (center - top).Magnitude > FLOOR_ALIGNMENT_TOLERANCE then
+			continue
+		end
+
+		field.floors[floor] = true
+		for _, detail in plot:GetChildren() do
+			if not detail:IsA("BasePart") then
+				continue
+			end
+			if detail.Name == "Honed Plot Tile" then
+				field.floors[detail] = true
+			elseif detail.Name == "Basalt Curb" then
+				-- The foundation spans the full rectangle and the decorative curb is non-queryable.
+				local outward = detail.CFrame.RightVector
+				if outward:Dot(detail.Position - center) < 0 then
+					outward = -outward
+				end
+				local innerEdge = outward:Dot(detail.Position) - detail.Size.X / 2
+				table.insert(field.edges, { outward = outward, innerEdge = innerEdge })
+			end
+		end
+		break
+	end
+	return field
+end
+
+local function insidePlot(field: Field, position: Vector3): boolean
+	for _, edge in field.edges do
+		if edge.outward:Dot(position) >= edge.innerEdge then
+			return false
+		end
+	end
+	return true
+end
+
 local function spawnDrops(
 	player: Player,
 	drops: Drops,
@@ -125,16 +211,26 @@ local function spawnDrops(
 		return
 	end
 	local part = field.part
+	local frame = part.CFrame
 	local half = part.Size * 0.5
-	local insetX = half.X - math.min(2, half.X * 0.25)
-	local insetZ = half.Z - math.min(2, half.Z * 0.25)
+	local insetX = half.X - SPAWN_INSET
+	local insetZ = half.Z - SPAWN_INSET
+	if insetX < 0 or insetZ < 0 then
+		return
+	end
 	local batch: { Types.EssenceSpawn } = table.create(amount)
-	for _ = 1, amount do
-		local offset =
-			Vector3.new(rng:NextNumber(-insetX, insetX), half.Y, rng:NextNumber(-insetZ, insetZ))
-		local surface = part.CFrame:PointToWorldSpace(offset)
+	for _ = 1, amount * SPAWN_ATTEMPTS do
+		local offset = Vector3.new(
+			if insetX > 0 then rng:NextNumber(-insetX, insetX) else 0,
+			half.Y,
+			if insetZ > 0 then rng:NextNumber(-insetZ, insetZ) else 0
+		)
+		local surface = frame:PointToWorldSpace(offset)
+		if not insidePlot(field, surface) then
+			continue
+		end
 		local hit = Workspace:Raycast(surface + RAY_START_OFFSET, RAY_DIRECTION, groundQuery)
-		if not hit then
+		if not hit or not field.floors[hit.Instance] then
 			continue
 		end
 		drops.nextId += 1
@@ -146,6 +242,9 @@ local function spawnDrops(
 		}
 		drops.items[item.id] = item
 		table.insert(batch, item)
+		if #batch == amount then
+			break
+		end
 	end
 	if #batch > 0 then
 		drops.count += #batch
@@ -163,11 +262,21 @@ local function award(
 	if #ids == 0 then
 		return
 	end
+	local now = os.clock()
+	refreshCombo(drops, player.Character, now)
+	drops.lastPickupAt = now
+	local units = 0
+	-- Apply each drop's own tier of the combo bonus so batching cannot change the payout.
 	for _, id in ids do
 		drops.items[id] = nil
+		drops.combo += 1
+		units += math.min(
+			Config.COMBO_MAX_MULT,
+			1 + Config.COMBO_MULT_PER_LOG * math.log10(1 + drops.combo)
+		)
 	end
 	drops.count -= #ids
-	local gained = BigNum.mulNum(stats.essenceValue, #ids * field.definition.valueMult)
+	local gained = BigNum.mulNum(stats.essenceValue, units * field.definition.valueMult)
 	stateService.addCurrency(player, "essence", gained)
 	Net.event("EssenceCollected"):FireClient(player, ids, gained)
 end
@@ -322,15 +431,16 @@ end
 function EssenceService.start()
 	stateService = require(script.Parent.StateService)
 	local world = Workspace:WaitForChild("World")
-	-- Restrict ground hits to world geometry and terrain, excluding characters and effects.
-	groundQuery.FilterType = Enum.RaycastFilterType.Include
-	groundQuery.FilterDescendantsInstances = { world:WaitForChild("Geometry"), Workspace.Terrain }
-	groundQuery.IgnoreWater = true
+	local geometry = world:WaitForChild("Geometry")
 	local fieldFolder = world:WaitForChild("Fields")
+	-- World geometry and terrain can block a sample without serving as that field's floor.
+	groundQuery.FilterType = Enum.RaycastFilterType.Include
+	groundQuery.FilterDescendantsInstances = { geometry, fieldFolder, Workspace.Terrain }
+	groundQuery.IgnoreWater = true
 	for _, definition in Config.Fields do
 		local part = fieldFolder:WaitForChild(definition.id)
 		if part:IsA("BasePart") then
-			local field = { definition = definition, part = part }
+			local field = fieldGeometry(part, definition, geometry)
 			table.insert(fields, field)
 			if definition.id == "pale_field" then
 				paleField = field
@@ -341,6 +451,7 @@ function EssenceService.start()
 	local joined = Players.PlayerAdded:Connect(addPlayer)
 	local leaving = Players.PlayerRemoving:Connect(function(player)
 		dropsByPlayer[player] = nil
+		mirrorCombo(player, 0)
 	end)
 	for _, player in Players:GetPlayers() do
 		addPlayer(player)
@@ -349,6 +460,8 @@ function EssenceService.start()
 	local reset = stateService.progressReset:Connect(function(player)
 		local drops = dropsByPlayer[player]
 		if drops then
+			drops.combo = 0
+			drops.lastPickupAt = -math.huge
 			clearDrops(player, drops)
 			drops.spawnElapsed = 0
 			drops.magnetElapsed = 0
@@ -359,8 +472,18 @@ function EssenceService.start()
 	local heartbeat = RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
 		if elapsed >= CHECK_INTERVAL then
+			local now = os.clock()
 			for player, drops in dropsByPlayer do
+				refreshCombo(drops, player.Character, now)
 				updatePlayer(player, drops, elapsed)
+				if
+					drops.combo ~= drops.mirroredCombo
+					and now - drops.comboMirroredAt >= COMBO_MIRROR_INTERVAL
+				then
+					drops.mirroredCombo = drops.combo
+					drops.comboMirroredAt = now
+					mirrorCombo(player, drops.combo)
+				end
 			end
 			elapsed = 0
 		end

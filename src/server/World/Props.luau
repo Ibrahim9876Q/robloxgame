@@ -3,6 +3,9 @@
 local Build = require(script.Parent.Build)
 
 local Props = {}
+local FROST_GLASS = Color3.fromRGB(158, 195, 227)
+local PALE_CRYSTAL = Color3.fromRGB(192, 210, 228)
+local FAINT_ICE = Color3.fromRGB(161, 211, 245)
 
 function Props.rock(parent: Instance, position: Vector3, scale: number, rng: Random)
 	for index = 1, 3 do
@@ -63,6 +66,38 @@ function Props.shard(
 	)
 end
 
+local function crystalLeaf(
+	parent: Instance,
+	pose: CFrame,
+	length: number,
+	width: number,
+	clear: boolean
+): WedgePart
+	local facet = Build.wedge(
+		parent,
+		"Crystal Leaf Facet",
+		Vector3.new(width, length, width * 1.36),
+		pose * CFrame.new(0, length / 2, 0),
+		if clear then Enum.Material.Glass else Enum.Material.SmoothPlastic,
+		if clear then FROST_GLASS else PALE_CRYSTAL
+	)
+	facet.Transparency = if clear then 0.24 else 0.08
+	facet.Reflectance = if clear then 0.04 else 0.1
+	return facet
+end
+
+local function iceTip(parent: Instance, pose: CFrame, length: number, width: number)
+	local tip = Build.wedge(
+		parent,
+		"Crystal Leaf Tip",
+		Vector3.new(width * 0.33, length * 0.22, width * 0.42),
+		pose * CFrame.new(0, length * 0.92, width * 0.62),
+		Enum.Material.Neon,
+		FAINT_ICE
+	)
+	tip.Transparency = 0.22
+end
+
 function Props.crystalTree(parent: Instance, base: Vector3, height: number, rng: Random)
 	local leaning = CFrame.Angles(
 		rng:NextNumber(-0.18, 0.18),
@@ -108,30 +143,18 @@ function Props.crystalTree(parent: Instance, base: Vector3, height: number, rng:
 				+ Vector3.new(math.cos(spin), 0, math.sin(spin)) * height * 0.051
 			local length = height * rng:NextNumber(0.1, 0.23)
 			local width = height * 0.043
-			local tilt = CFrame.Angles(0.62, spin, 0.29 * leaf)
-			if leaf == 1 then
-				Props.shard(parent, crown, length, width, tilt, Enum.Material.Neon, Build.white)
-			else
-				Build.wedge(
-					parent,
-					"Frosted Leaf",
-					Vector3.new(width, length, width * 1.4),
-					CFrame.new(crown) * tilt * CFrame.new(0, length / 2, 0),
-					Enum.Material.Glacier,
-					Build.bone
-				)
+			local pose = CFrame.new(crown) * CFrame.Angles(0.62, spin, 0.29 * leaf)
+			crystalLeaf(parent, pose, length, width, leaf ~= 2)
+			if leaf == 1 and index % 2 == 1 then
+				iceTip(parent, pose, length, width)
 			end
 		end
 	end
-	Props.shard(
-		parent,
-		trunk:PointToWorldSpace(Vector3.new(0, height * 0.83, 0)),
-		height * 0.22,
-		height * 0.055,
-		leaning,
-		Enum.Material.Neon,
-		Build.white
-	)
+	local crownPose = trunk * CFrame.new(0, height * 0.83, 0)
+	local crown = crystalLeaf(parent, crownPose, height * 0.22, height * 0.055, true)
+	iceTip(parent, crownPose, height * 0.22, height * 0.055)
+	local light = Build.pointLight(crown, FAINT_ICE, math.clamp(height * 0.66, 9, 17), 0.55)
+	light.Name = "Soft Crystal Crown"
 end
 
 function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boolean?)

@@ -172,6 +172,60 @@ local function column(pivot: BasePart, palette: ColorSequence, strength: number)
 	end
 end
 
+local function ascensionCrown(pivot: BasePart, floor: number, palette: ColorSequence)
+	local charge = Fx.pivot("AscensionCrown", pivot.CFrame, pivot)
+	local floorFrame = CFrame.new(0, floor + 0.15, 0)
+	local circle = Geometry.circle(charge, palette, 10, 0.34, 0.19, 0.86)
+	local bases: { Attachment } = table.create(7)
+	local tips: { Attachment } = table.create(7)
+	local rays: { Beam } = table.create(7)
+	for i = 1, 7 do
+		local bottom = Fx.attach(charge, Vector3.zero)
+		local top = Fx.attach(charge, Vector3.zero)
+		local ray = Fx.beam(bottom, top, palette, 2.1, 0.06)
+		Textures.bind(ray, "ray")
+		ray.TextureSpeed = 0
+		ray.CurveSize0 = 1.85
+		ray.CurveSize1 = -3.4
+		ray.Transparency = NumberSequence.new(0.24, 1)
+		bases[i] = bottom
+		tips[i] = top
+		rays[i] = ray
+	end
+	local started = os.clock()
+	Motion.watch(charge, 48, function(now)
+		local progress = math.clamp((now - started) / 0.95, 0, 1)
+		if progress >= 1 then
+			charge:Destroy()
+			return
+		end
+		local expansion = 1 - (1 - progress) ^ 3
+		local radius = 1.8 + 8.3 * expansion
+		local rotation = progress * 1.9
+		local height = 4 + 18 * expansion
+		Geometry.resize(circle, radius, rotation, floorFrame)
+		local alpha = fade[math.floor(progress * 15) + 1]
+		for _, edge in circle.beams do
+			edge.Transparency = alpha
+		end
+		for i, bottom in bases do
+			local angle = i * math.pi * 2 / 7 + rotation
+			local lean = angle + 0.9
+			bottom.CFrame = CFrame.fromMatrix(
+				Vector3.new(math.cos(angle) * radius, floor, math.sin(angle) * radius),
+				Vector3.new(-math.sin(angle), 0, math.cos(angle)),
+				Vector3.yAxis
+			)
+			tips[i].CFrame = CFrame.fromMatrix(
+				Vector3.new(math.cos(lean) * radius * 1.3, height, math.sin(lean) * radius * 1.3),
+				Vector3.new(math.sin(lean), 0, -math.cos(lean)),
+				Vector3.yAxis
+			)
+			rays[i].Width0 = 2.1 * (1 - progress)
+		end
+	end)
+end
+
 local function cinematic(
 	character: Model,
 	primary: Color3,
@@ -202,7 +256,7 @@ local function cinematic(
 	shockwave(
 		pivot,
 		palette,
-		(if reduced then 8 else 18) * strength,
+		(if reduced then 8 elseif isVoid then 18 else 25) * strength,
 		0,
 		0.78,
 		floor,
@@ -211,12 +265,22 @@ local function cinematic(
 	particles(pivot, palette, strength, reduced)
 
 	if not reduced then
-		shockwave(pivot, palette, 9 * strength, 0.14, 0.74, floor + 0.18, 0.15 * strength)
+		shockwave(
+			pivot,
+			palette,
+			(if isVoid then 9 else 16) * strength,
+			0.14,
+			0.74,
+			floor + 0.18,
+			0.15 * strength
+		)
 		column(pivot, palette, strength * 1.3)
 		local light = Fx.light(pivot, primary, 25 * strength, 4 * strength)
 		Fx.tween(light, TweenInfo.new(0.72), { Brightness = 0 })
 
-		if isVoid then
+		if not isVoid then
+			ascensionCrown(pivot, floor, palette)
+		else
 			local dark = Fx.part(
 				"Aether Core",
 				Vector3.one * 2.4,
@@ -242,7 +306,7 @@ local function cinematic(
 			)
 		end
 	end
-	shake(character, 0.14 * strength)
+	shake(character, (if isVoid then 0.14 else 0.2) * strength)
 end
 
 function Burst.ascend(character: Model, tier: number)

@@ -11,7 +11,25 @@ local Textures = require(script.Parent.Textures)
 
 local Aura = {}
 
-local function overhead(anchor: Attachment, title: Types.TitleDef, reduced: boolean)
+local auraHeights: { [string]: number } = {
+	emberheart = 8.2,
+	frostveil = 9.5,
+	stormborn = 12.2,
+	duskweaver = 12.6,
+	solaris = 16.8,
+	voidtouched = 9.3,
+	starforged = 13.7,
+	eclipse = 13.9,
+	celestial_crown = 17.5,
+	primordial = 22.5,
+}
+
+local function overhead(
+	anchor: Attachment,
+	title: Types.TitleDef,
+	reduced: boolean,
+	altitude: number
+)
 	local order = title.order
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "AuraTitle"
@@ -20,6 +38,8 @@ local function overhead(anchor: Attachment, title: Types.TitleDef, reduced: bool
 	gui.MaxDistance = 90 + order * 3
 	gui.AlwaysOnTop = false
 	gui.LightInfluence = 0
+	gui.Brightness = 1
+	gui.StudsOffsetWorldSpace = Vector3.new(0, altitude, 0)
 
 	local name = Instance.new("TextLabel")
 	name.Name = "Title"
@@ -188,8 +208,10 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 	folder.Parent = character
 	local pivot = Fx.pivot("AuraOrigin", root.CFrame * CFrame.new(0, -foot, 0), folder)
 	Fx.weld(pivot, root)
-	local titleLift = if title.order >= 10 and not simplified then 2.45 else 0.92
-	overhead(Fx.attach(pivot, Vector3.new(0, height + titleLift, 0)), title, simplified)
+	local altitude = if simplified
+		then height + 0.92
+		else math.max(height + 0.92, auraHeights[titleId] or 0)
+	overhead(Fx.attach(pivot, Vector3.zero), title, simplified, altitude)
 
 	local steps: { (number) -> () } = {}
 	for i, layer in layers do

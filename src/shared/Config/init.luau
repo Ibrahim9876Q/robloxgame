@@ -24,13 +24,13 @@ local Config = {
 	MAGNET_COLLECT_COUNT = 8, -- essences grabbed per magnet pulse
 
 	-- ascension
-	ASCEND_REQUIREMENT = 250000000, -- essence earned this ascension
-	ASCEND_SHARD_DIVISOR = 8000000,
+	ASCEND_REQUIREMENT = 5.8e8, -- essence earned this ascension
+	ASCEND_SHARD_DIVISOR = 1.8e7,
 	ASCEND_SHARD_EXPONENT = 0.45, -- shards = floor((essenceThisAscension / divisor)^exponent) * shardMult
 
 	-- transcendence
 	TRANSCEND_MIN_ASCENSIONS = 10,
-	TRANSCEND_ESSENCE_REQUIREMENT = 8E+22, -- essence earned this ascension
+	TRANSCEND_ESSENCE_REQUIREMENT = 2.5e23, -- essence earned this ascension
 	TRANSCEND_AETHER_EXPONENT = 1.6, -- base gain = floor((ascensions / minimum)^exp * (1 + log10(essence / requirement)))
 
 	-- energy / runes / titles

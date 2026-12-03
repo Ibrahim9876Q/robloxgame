@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BigNum = require(ReplicatedStorage.Shared.Util.BigNum)
 local Types = require(ReplicatedStorage.Shared.Types)
 local StatNames = require(script.Parent.StatNames)
+local CollectionIndex = require(script.Parent.CollectionIndex)
 local Theme = require(script.Parent.Theme)
 local Gui = require(script.Parent.Components.Gui)
 
@@ -161,23 +162,15 @@ end)
 
 local function append(
 	scroll: ScrollingFrame,
-	row: Row,
+	name: string,
 	order: number,
 	breakdown: boolean
 ): TextLabel
 	local accent = if breakdown then Theme.currencies.energy.color else Theme.muted
-	local plate =
-		Gui.slab(scroll, row.name, UDim2.new(1, -10, 0, 43), UDim2.fromScale(0, 0), accent)
+	local plate = Gui.slab(scroll, name, UDim2.new(1, -10, 0, 43), UDim2.fromScale(0, 0), accent)
 	plate.LayoutOrder = order
 	Gui.left(
-		Gui.text(
-			plate,
-			row.name,
-			UDim2.fromScale(0.51, 0.82),
-			UDim2.fromScale(0.04, 0.08),
-			18,
-			true
-		)
+		Gui.text(plate, name, UDim2.fromScale(0.51, 0.82), UDim2.fromScale(0.04, 0.08), 18, true)
 	)
 	local value =
 		Gui.text(plate, "", UDim2.fromScale(0.42, 0.82), UDim2.fromScale(0.54, 0.08), 17, true)
@@ -202,7 +195,7 @@ function StatsView.new(parent: Frame): (Types.ClientState) -> ()
 	Gui.list(scroll, 8)
 	local values: { TextLabel } = {}
 	for index, row in rows do
-		values[index] = append(scroll, row, index, false)
+		values[index] = append(scroll, row.name, index, false)
 	end
 	local section = Gui.left(
 		Gui.text(
@@ -216,6 +209,13 @@ function StatsView.new(parent: Frame): (Types.ClientState) -> ()
 	)
 	section.LayoutOrder = #rows + 1
 	section.TextColor3 = Theme.currencies.energy.color
+
+	local titleIndex = append(scroll, "Title Index", #rows + 2, true)
+	local runeIndex = append(scroll, "Rune Index", #rows + 3, true)
+	titleIndex.Size = UDim2.fromScale(0.53, 0.82)
+	titleIndex.Position = UDim2.fromScale(0.43, 0.08)
+	runeIndex.Size = titleIndex.Size
+	runeIndex.Position = titleIndex.Position
 
 	local breakdowns: { Row } = {}
 	for index, id in multiplierIds do
@@ -243,9 +243,11 @@ function StatsView.new(parent: Frame): (Types.ClientState) -> ()
 			end,
 		}
 		breakdowns[index] = row
-		values[#rows + index] = append(scroll, row, #rows + index + 1, true)
+		values[#rows + index] = append(scroll, row.name, #rows + index + 3, true)
 	end
 	return function(state)
+		titleIndex.Text = CollectionIndex.detail(state, "titles")
+		runeIndex.Text = CollectionIndex.detail(state, "runes")
 		for index, row in rows do
 			values[index].Text = format(row.value(state.stats))
 		end

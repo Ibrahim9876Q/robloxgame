@@ -51,8 +51,8 @@ function UpgradeCard.new(parent: Instance, def: Types.UpgradeDef, world: boolean
 		Gui.text(
 			root,
 			def.name,
-			UDim2.fromScale(0.65, 0.22),
-			UDim2.fromScale(0.325, 0.058),
+			UDim2.fromScale(0.65, if world then 0.25 else 0.22),
+			UDim2.fromScale(0.325, if world then 0.042 else 0.058),
 			if world then 41 else 24,
 			true
 		)
@@ -61,8 +61,8 @@ function UpgradeCard.new(parent: Instance, def: Types.UpgradeDef, world: boolean
 		Gui.text(
 			root,
 			"",
-			UDim2.fromScale(0.64, 0.13),
-			UDim2.fromScale(0.325, 0.30),
+			UDim2.fromScale(0.64, if world then 0.15 else 0.13),
+			UDim2.fromScale(0.325, if world then 0.291 else 0.30),
 			if world then 28 else 17,
 			true
 		)

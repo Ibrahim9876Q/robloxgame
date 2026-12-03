@@ -40,6 +40,8 @@ local function fogBank(model: Model, at: Vector3, size: Vector3, yaw: number, ti
 	fog.SpreadAngle = Vector2.new(6, 12)
 	fog.Acceleration = Vector3.new(0.05, 0.01, -0.08)
 	fog.LockedToPart = false
+	fog:SetAttribute("AmbientRadius", 125)
+	fog.Enabled = false
 	fog.Parent = carrier
 end
 
@@ -72,6 +74,8 @@ local function snowfall(model: Model, at: Vector3)
 	ash.Acceleration = Vector3.new(0.18, -0.17, 0.12)
 	ash.Rotation = NumberRange.new(-180, 180)
 	ash.RotSpeed = NumberRange.new(-18, 18)
+	ash:SetAttribute("AmbientRadius", 105)
+	ash.Enabled = false
 	ash.Parent = carrier
 end
 
@@ -106,7 +110,8 @@ end
 
 function SkyEffects.build(model: Model)
 	local mist = Color3.fromRGB(166, 174, 209)
-	fogBank(model, Vector3.new(-65, -0.15, -61), Vector3.new(46, 1.3, 18), -0.44, mist)
+	fogBank(model, Vector3.new(-65, -1.7, -61), Vector3.new(46, 1.3, 18), -0.44, mist)
+	fogBank(model, Vector3.new(-78, -1.2, -46), Vector3.new(28, 0.7, 15), 0.5, mist)
 	fogBank(model, Vector3.new(22, 0.22, 44), Vector3.new(36, 0.85, 11), -0.54, mist)
 	fogBank(model, Vector3.new(-19, 0.24, -31), Vector3.new(30, 1.1, 11), 2.5, mist)
 	fogBank(
@@ -124,6 +129,7 @@ function SkyEffects.build(model: Model)
 		Build.zone("aura_shrine").accent
 	)
 	fogBank(model, Vector3.new(213, 24.55, 20), Vector3.new(34, 1.3, 11), 0.42, mist)
+	fogBank(model, Vector3.new(101, 0.1, -19), Vector3.new(32, 0.8, 13), 1.1, mist)
 	fogBank(
 		model,
 		Vector3.new(-20, 0.23, 211),
@@ -138,6 +144,7 @@ function SkyEffects.build(model: Model)
 		1.1,
 		Build.zone("rift").accent
 	)
+	fogBank(model, Vector3.new(-58, -14, -378), Vector3.new(23, 1.25, 22), 0.28, mist)
 	fogBank(
 		model,
 		Vector3.new(-14, 160.3, -383),

@@ -57,6 +57,9 @@ moduleTree.Formulas = F
 local S = load("Stats", { Parent = moduleTree }) :: { compute: (Data) -> Stats }
 
 local FIELD_HARVEST_SHARE = 0.70
+local COMBO_UPTIME = 0.60
+local TYPICAL_COMBO_MIN = 30
+local TYPICAL_COMBO_MAX = 150
 local RUNE_PAD_SHARE = 0.20
 local ENERGY_PAD_SHARE = 0.15
 local SWEEP_SECONDS = 4
@@ -70,6 +73,18 @@ local DUST: Types.CurrencyId = "runeDust"
 local AETHER: Types.CurrencyId = "aether"
 local SHARD_MULT: Types.StatId = "shardMult"
 local AETHER_MULT: Types.StatId = "aetherMult"
+
+-- Use a uniform spread of active streaks, limited by pickups since the last reset.
+local comboMultipliers: { [number]: number } = {}
+local comboSum = 0
+for count = 0, TYPICAL_COMBO_MAX do
+	local multiplier = math.min(C.COMBO_MAX_MULT, 1 + C.COMBO_MULT_PER_LOG * math.log10(1 + count))
+	comboSum += if count >= TYPICAL_COMBO_MIN then multiplier else 0
+	local average = if count >= TYPICAL_COMBO_MIN
+		then comboSum / (count - TYPICAL_COMBO_MIN + 1)
+		else multiplier
+	comboMultipliers[count] = 1 + COMBO_UPTIME * (average - 1)
+end
 
 local zones: { [string]: Zone } = {}
 local titles: { [string]: Types.TitleDef } = {}
@@ -129,7 +144,11 @@ local function makeProfile(): Data
 	}
 end
 
-local function essenceRate(stats: Stats, fieldMultiplier: number, fieldTime: number): BigNum
+local function essenceRate(
+	stats: Stats,
+	fieldMultiplier: number,
+	fieldTime: number
+): (BigNum, number)
 	local coverage = stats.walkSpeed / C.BASE_WALK_SPEED * stats.collectRange / C.BASE_COLLECT_RANGE
 	local spawns = math.min(
 		stats.spawnAmount / stats.spawnInterval,
@@ -137,8 +156,8 @@ local function essenceRate(stats: Stats, fieldMultiplier: number, fieldTime: num
 	)
 	local manual = spawns * (1 - (1 - FIELD_HARVEST_SHARE) / math.sqrt(coverage))
 	local magnet = if stats.magnetInterval then C.MAGNET_COLLECT_COUNT / stats.magnetInterval else 0
-	local collected = manual + math.min(spawns - manual, magnet)
-	return B.mulNum(stats.essenceValue, collected * fieldTime * fieldMultiplier)
+	local collected = (manual + math.min(spawns - manual, magnet)) * fieldTime
+	return B.mulNum(stats.essenceValue, collected * fieldMultiplier), collected
 end
 
 local function timeTo(target: BigNum, balance: BigNum, rate: BigNum): number
@@ -296,6 +315,7 @@ local function simulate(seed: number): Report
 	local runeRng, titleRng = random(seed), random(seed + 104729)
 	local lastTitleRoll = -math.huge
 	local runeCharge, runePadSeconds = 0, 0
+	local comboPickups = 0
 	local function log(seconds: number, key: string, label: string)
 		report.times[key] = report.times[key] or seconds / 60
 		table.insert(report.events, { minutes = seconds / 60, text = label })
@@ -312,7 +332,9 @@ local function simulate(seed: number): Report
 		local runeTime = if data.zones.rune_sanctum then RUNE_PAD_SHARE else 0
 		local energyTime = if data.zones.storm_spire then ENERGY_PAD_SHARE else 0
 		local fieldTime = 1 - runeTime - energyTime
-		local rate = essenceRate(stats, fieldMultiplier, fieldTime)
+		local earningMultiplier = fieldMultiplier * comboMultipliers[math.floor(comboPickups)]
+		local rate, pickups = essenceRate(stats, earningMultiplier, fieldTime)
+		comboPickups = math.min(TYPICAL_COMBO_MAX, comboPickups + pickups)
 		data.currencies[ESSENCE] = B.add(data.currencies[ESSENCE], rate)
 		data.essenceThisAscension = B.add(data.essenceThisAscension, rate)
 		data.essenceLifetime = B.add(data.essenceLifetime, rate)
@@ -383,6 +405,7 @@ local function simulate(seed: number): Report
 				`Transcendence {data.transcendences + 1} (+{B.format(stats.aetherGain)} Aether)`
 			)
 			reset(data, stats, true)
+			comboPickups = 0
 			log(seconds, "tier_reset", `Essence tier: {C.EssenceTiers[1].name}`)
 		else
 			local horizon, ascend = progressTargets(data, stats, rate)
@@ -393,6 +416,7 @@ local function simulate(seed: number): Report
 					`Ascension {data.ascensions + 1} (+{B.format(stats.shardGain)} Shards)`
 				)
 				reset(data, stats, false)
+				comboPickups = 0
 				local tier = S.compute(data).essenceTier
 				if tier ~= stats.essenceTier then
 					log(seconds, `tier_{tier}`, `Essence tier: {C.EssenceTiers[tier].name}`)
@@ -402,8 +426,8 @@ local function simulate(seed: number): Report
 					data,
 					stats,
 					report,
-					essenceRate(stats, fieldMultiplier, fieldTime),
-					fieldMultiplier,
+					essenceRate(stats, earningMultiplier, fieldTime),
+					earningMultiplier,
 					fieldTime,
 					horizon
 				)
@@ -421,7 +445,9 @@ assert(
 	"Sample count must be an integer from 1 to 50"
 )
 local reports: { Report } = {}
-print("Engaged solo player | 70% base harvest + magnet | 20% altar and 15% energy when unlocked")
+print(
+	"Engaged solo player | 70% base harvest + magnet | 60% combo uptime (30–150) | 20% altar and 15% energy when unlocked"
+)
 for offset = 0, samples - 1 do
 	local report = simulate(seed + offset)
 	table.insert(reports, report)

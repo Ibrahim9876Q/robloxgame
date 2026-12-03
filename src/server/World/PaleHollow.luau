@@ -28,7 +28,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Size = Vector3.new(8, 0.5, 8)
-	spawn.CFrame = CFrame.lookAt(Vector3.new(0, 0.35, 54), Vector3.new(0, 0.35, 0))
+	spawn.CFrame = CFrame.lookAt(Vector3.new(0, 0.35, 54), Vector3.new(17.5, 0.35, 18))
 	spawn.Anchored = true
 	spawn.CanCollide = false
 	spawn.CanTouch = false

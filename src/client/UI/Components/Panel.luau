@@ -22,8 +22,12 @@ function Panel.new(
 	world: boolean?
 ): Panel
 	local root = Gui.slab(parent, "Panel", size, position, accent)
-	local header =
-		Gui.frame(root, "Header", UDim2.fromScale(0.967, 0.17), UDim2.fromScale(0.0165, 0.022))
+	local header = Gui.frame(
+		root,
+		"Header",
+		UDim2.fromScale(0.967, if world then 0.205 else 0.17),
+		UDim2.fromScale(0.0165, 0.022)
+	)
 	header.BackgroundColor3 = Color3.new(1, 1, 1)
 	Gui.corner(header, 14)
 	local stroke = Gui.stroke(header, accent, 2, 0.38)
@@ -32,8 +36,8 @@ function Panel.new(
 		Gui.text(
 			header,
 			title,
-			UDim2.fromScale(if close then 0.76 else 0.93, 0.80),
-			UDim2.fromScale(0.036, 0.10),
+			UDim2.fromScale(if close then 0.76 else 0.93, if world then 0.87 else 0.80),
+			UDim2.fromScale(0.036, if world then 0.065 else 0.10),
 			if world then 84 else 46,
 			true
 		)
@@ -61,8 +65,12 @@ function Panel.new(
 			Theme.text
 		)
 	end
-	local body =
-		Gui.frame(root, "Body", UDim2.fromScale(0.961, 0.77), UDim2.fromScale(0.0195, 0.209))
+	local body = Gui.frame(
+		root,
+		"Body",
+		UDim2.fromScale(0.961, if world then 0.743 else 0.77),
+		UDim2.fromScale(0.0195, if world then 0.237 else 0.209)
+	)
 
 	local badge: Icons.Icon? = nil
 	local function setHeading(text: string, tint: Color3, icon: string?)
@@ -86,8 +94,12 @@ function Panel.new(
 				Theme.text
 			)
 		end
-		heading.Position = UDim2.fromScale(if icon then 0.14 else 0.036, 0.10)
-		heading.Size = UDim2.fromScale(if icon then 0.68 elseif close then 0.76 else 0.93, 0.80)
+		heading.Position =
+			UDim2.fromScale(if icon then 0.14 else 0.036, if world then 0.065 else 0.10)
+		heading.Size = UDim2.fromScale(
+			if icon then 0.68 elseif close then 0.76 else 0.93,
+			if world then 0.87 else 0.80
+		)
 	end
 
 	setHeading(title, accent)

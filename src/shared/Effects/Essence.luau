@@ -3,6 +3,9 @@ local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
 local Config = require(script.Parent.Parent.Config)
+local Types = require(script.Parent.Parent.Types)
+local EssenceIdle = require(script.Parent.EssenceIdle)
+local FlameBody = require(script.Parent.FlameBody)
 local Fx = require(script.Parent.Primitives)
 local Geometry = require(script.Parent.Geometry)
 local Motion = require(script.Parent.Motion)
@@ -12,23 +15,25 @@ local Essence = {}
 
 local MAX_FLIGHTS = 24
 local MAX_LIGHTS = 4
-local MAX_SPARKS = 80
 local MAX_ORNAMENTS = 20
 local FLIGHT_TIME = 0.27
-local coreSize = Vector3.new(1.32, 1.43, 1.32)
+local TIP_RATE = 4.3
+local LOW_TIP_RATE = 1.7
 local flightCount = 0
 local lightCount = 0
 local ornamentCount = 0
-local sparkCount = 0
 
 type Visual = {
+	definition: Types.EssenceTierDef,
 	tier: number,
 	color: Color3,
 	accent: Color3,
 	core: BasePart,
-	tip: BasePart,
+	body: FlameBody.Body,
 	flame: ParticleEmitter,
 	detail: BasePart?,
+	born: number,
+	offeredShine: boolean,
 	collecting: boolean,
 }
 
@@ -45,54 +50,16 @@ local function flameColor(v: Visual): ColorSequence
 end
 
 local function decorate(model: Model, v: Visual)
-	local pivot = Fx.pivot("FlameDetail", v.core.CFrame, model)
+	local pivot = Fx.pivot("FlameDetail", model:GetPivot(), model)
 	v.detail = pivot
 
-	local glow = Fx.particles(
-		Fx.attach(pivot, Vector3.new(0, 0.37, 0)),
-		Fx.soft,
-		ColorSequence.new(v.color),
-		5,
-		NumberRange.new(0.44, 0.63),
-		NumberRange.new(0),
-		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 3.25),
-			NumberSequenceKeypoint.new(0.46, 4.65),
-			NumberSequenceKeypoint.new(1, 3.75),
-		})
-	)
-	Textures.bind(glow, "glow")
-	glow.LockedToPart = true
-	glow.LightEmission = 1
-	glow.Brightness = 0.88
-	glow.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.25, 0.53),
-		NumberSequenceKeypoint.new(0.76, 0.75),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	if sparkCount < MAX_SPARKS then
-		sparkCount += 1
-		local sparks = Fx.particles(
-			Fx.attach(pivot, Vector3.new(0, 0.68, 0)),
-			Fx.spark,
-			flameColor(v),
-			6,
-			NumberRange.new(0.42, 0.94),
-			NumberRange.new(1.8, 3.5),
-			NumberSequence.new(0.39, 0.025)
-		)
-		Textures.bind(sparks, "star")
-		sparks.Acceleration = Vector3.new(0, 1.6, 0)
-		sparks.SpreadAngle = Vector2.new(34, 34)
-		pivot.Destroying:Once(function()
-			sparkCount -= 1
-		end)
-	end
+	local tint = if v.tier == 1 then v.accent else v.color
+	EssenceIdle.start(model, pivot, v.flame, tint, flameColor(v), v.born, not v.offeredShine)
+	v.offeredShine = true
 	if lightCount < MAX_LIGHTS then
 		lightCount += 1
 		local lamp = Fx.attach(pivot, Vector3.new(0, -0.18, 0))
-		Fx.light(lamp, v.color, 8.5, 1.35)
+		Fx.light(lamp, v.color, 6.2, 0.55)
 		pivot.Destroying:Once(function()
 			lightCount -= 1
 		end)
@@ -118,14 +85,14 @@ local function decorate(model: Model, v: Visual)
 			6,
 			NumberRange.new(0.21, 0.36),
 			NumberRange.new(0.08),
-			NumberSequence.new(0.32, 0.02)
+			NumberSequence.new(0.23, 0.02)
 		)
 		dust.Drag = 2
 	end
 
 	if v.tier >= 5 then
-		local ring = Geometry.circle(pivot, flameColor(v), 4, 1, 0.075, 0.76)
-		Geometry.resize(ring, 1.47, 0, CFrame.new(0, -0.27, 0) * CFrame.Angles(0.14, 0, 0.14))
+		local ring = Geometry.circle(pivot, flameColor(v), 4, 1, 0.05, 0.59)
+		Geometry.resize(ring, 1.16, 0, CFrame.new(0, -0.30, 0) * CFrame.Angles(0.14, 0, 0.14))
 	end
 	if v.tier >= 6 then
 		local center = Fx.attach(pivot, Vector3.zero)
@@ -135,7 +102,7 @@ local function decorate(model: Model, v: Visual)
 				Fx.attach(pivot, Vector3.new(math.cos(angle) * 1.25, 2.55, math.sin(angle) * 1.25))
 			local ray = Fx.beam(center, tip, flameColor(v), 0.29, 0.025)
 			Textures.bind(ray, "ray")
-			ray.Transparency = NumberSequence.new(0.55, 1)
+			ray.Transparency = NumberSequence.new(0.76, 1)
 		end
 	end
 
@@ -145,12 +112,11 @@ local function decorate(model: Model, v: Visual)
 		for i, orbit in orbits do
 			local a = t + math.pi * (i - 1)
 			orbit.Position =
-				Vector3.new(1.49 * math.cos(a), 0.48 * math.sin(a * 1.5), 1.49 * math.sin(a))
+				Vector3.new(1.21 * math.cos(a), 0.52 * math.sin(a * 1.5), 1.21 * math.sin(a))
 		end
 		if v.tier == 9 then
 			local hue = (now * 0.22 + phase) % 1
-			v.core.Color = Color3.fromHSV(hue, 0.68, 1)
-			v.tip.Color = v.core.Color
+			FlameBody.applyColors(v.body, v.definition, Color3.fromHSV(hue, 0.67, 1))
 		end
 	end)
 end
@@ -160,55 +126,55 @@ function Essence.create(tier: number): Model
 	local def = Config.EssenceTiers[tier] or Config.EssenceTiers[1]
 	local model = Instance.new("Model")
 	model.Name = def.name .. " Essence"
-	local baseColor = if def.index == 8 then def.accent else def.color
-	local core = Fx.part("EssenceCore", coreSize, CFrame.identity, baseColor, 0)
-	core.Shape = Enum.PartType.Ball
-	core.Parent = model
-	model.PrimaryPart = core
-	local tip = Fx.part(
-		"EssenceTip",
-		Vector3.new(0.79, 2.09, 0.79),
-		CFrame.new(0.076, 0.51, 0) * CFrame.Angles(0.08, 0, -0.14),
-		baseColor,
-		0
-	)
-	tip.Shape = Enum.PartType.Ball
-	tip.Parent = model
+	local body = FlameBody.create(model, def)
+	local core = body.shell
 
-	local plume = Fx.attach(core, Vector3.new(0.035, 0.51, 0))
+	local plume = Fx.attach(core, core.CFrame:PointToObjectSpace(Vector3.new(0.14, 1.74, 0)))
+	local tipColor = if def.index == 1 then def.accent else def.color
 	local flame = Fx.particles(
 		plume,
-		Fx.fire,
-		ColorSequence.new(if def.index == 8 then def.color else baseColor, def.color),
-		8,
-		NumberRange.new(0.4, 0.65),
-		NumberRange.new(1.8, 2.35),
+		Fx.spark,
+		if def.index == 9 then Fx.rainbow else ColorSequence.new(tipColor, def.accent),
+		TIP_RATE,
+		NumberRange.new(0.55, 0.75),
+		NumberRange.new(1.15, 1.65),
 		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1.62),
-			NumberSequenceKeypoint.new(0.33, 1.19),
-			NumberSequenceKeypoint.new(1, 0.06),
+			NumberSequenceKeypoint.new(0, 0.24),
+			NumberSequenceKeypoint.new(0.24, 0.33),
+			NumberSequenceKeypoint.new(0.71, 0.18),
+			NumberSequenceKeypoint.new(1, 0.04),
 		})
 	)
-	flame.LockedToPart = true
-	flame.Rotation = NumberRange.new(-12, 12)
-	flame.RotSpeed = NumberRange.new(-22, 22)
-	flame.SpreadAngle = Vector2.new(12, 12)
-	flame.Acceleration = Vector3.new(0.81, 1.15, 0)
-	flame.LightEmission = 1
+	Textures.bind(flame, "star")
+	flame.Name = "TipSparks"
+	flame.RotSpeed = NumberRange.new(-85, 85)
+	flame.SpreadAngle = Vector2.new(19, 19)
+	flame.Acceleration = Vector3.new(0.52, 1.05, 0)
+	flame.LightEmission = 0.78
+	flame.Brightness = 1.12
+	flame.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.20),
+		NumberSequenceKeypoint.new(0.24, 0.13),
+		NumberSequenceKeypoint.new(0.7, 0.34),
+		NumberSequenceKeypoint.new(1, 1),
+	})
 	local v: Visual = {
+		definition = def,
 		tier = def.index,
 		color = def.color,
 		accent = def.accent,
 		core = core,
-		tip = tip,
+		body = body,
 		flame = flame,
+		born = os.clock(),
+		offeredShine = false,
 		collecting = false,
 	}
 	visuals[model] = v
 	if not Motion.isReduced() then
 		decorate(model, v)
 	else
-		flame.Rate = 4
+		flame.Rate = LOW_TIP_RATE
 	end
 	return model
 end
@@ -219,7 +185,7 @@ function Essence.setDetail(model: Model, level: "high" | "low")
 		return
 	end
 	if level == "high" then
-		v.flame.Rate = 8
+		v.flame.Rate = TIP_RATE
 		if not v.detail then
 			decorate(model, v)
 		end
@@ -228,10 +194,9 @@ function Essence.setDetail(model: Model, level: "high" | "low")
 		if detail then
 			detail:Destroy()
 			v.detail = nil
-			v.core.Color = if v.tier == 8 then v.accent else v.color
-			v.tip.Color = v.core.Color
+			FlameBody.applyColors(v.body, v.definition, nil)
 		end
-		v.flame.Rate = 4
+		v.flame.Rate = LOW_TIP_RATE
 	end
 end
 
