@@ -1,0 +1,91 @@
+# robloxgame — project rules for every agent (Claude and Codex)
+
+A Roblox **incremental / idle game**: players earn currency, buy generators and upgrades
+that multiply income, and periodically **rebirth** (prestige) to reset progress for a
+permanent multiplier. Code is Luau, synced into Studio with Rojo.
+
+## Layout
+
+```text
+default.project.json      Rojo mapping (src/ -> Studio)
+src/shared/               -> ReplicatedStorage.Shared   (types, config, pure math, formatting)
+  Config/                 all balance numbers live here, nowhere else
+  Types.luau
+  Util/                   BigNum, NumberFormat, Signal, etc.
+src/server/               -> ServerScriptService.Server
+  init.server.luau        bootstrap: require every system, call :Init() then :Start()
+  Systems/                one ModuleScript per system (Currency, Generators, Upgrades, Rebirth, Data, ...)
+src/client/               -> StarterPlayerScripts.Client
+  init.client.luau        bootstrap for controllers
+  Controllers/            one ModuleScript per UI/feature controller
+```
+
+Until `/roblox-dev:setup` has been run, this layout is the plan; create files to match it.
+
+## Commands
+
+- `rojo serve` — live-sync `src/` into Studio (Rojo plugin must be connected)
+- `rojo build -o build.rbxl` — build a place file (never commit it)
+- `selene src` — lint; must pass before committing
+- `stylua src` — format; `stylua --check src` must pass before committing
+- `wally install` — install packages into `Packages/` (git-ignored)
+
+## Code rules
+
+- Every `.luau` file starts with `--!strict`. Fix type errors; do not silence them with `any`.
+- ModuleScripts only. No `_G`, no `shared`, no loose Scripts inside Workspace parts.
+- Systems expose `Init()` (wire up, no yielding) and `Start()` (begin loops). No cross-system
+  `require` cycles; talk through the system's public functions or Signals.
+- One file per system or controller. Keep files under ~400 lines; split when they grow.
+- Clean up every connection (store it, disconnect on PlayerRemoving / Destroy).
+- No allocations in `RunService` per-frame callbacks; income ticks run on the server at a
+  fixed interval (for example 1 s), not every frame.
+
+## Incremental-game rules (the important part)
+
+- **Server is the only source of truth for money.** The client never sends amounts, prices or
+  results. A purchase remote sends only *what* to buy (an id); the server looks up the price in
+  Config, checks the balance, deducts, grants, and replicates the new state.
+- Validate every remote argument's type and range, and rate-limit every remote per player.
+- **Big numbers:** values pass 1e308 in late game. Store currency through the shared `BigNum`
+  module (mantissa + exponent), never a raw `number`, once values can exceed ~1e15.
+  All formatting goes through `Util/NumberFormat` (1.23K, 4.56M, ... then 1.23e45).
+- **Balance lives in `src/shared/Config`**: base costs, growth rates (cost = base * growth^owned),
+  production rates, rebirth thresholds and multipliers. Never hard-code a number in a system.
+- **Offline earnings** are computed on the server at join from the saved timestamp
+  (`os.time()`), capped (for example 8 hours) and multiplied by the offline rate in Config.
+- **Rebirth** resets an explicit list of fields and keeps an explicit list; both lists live in
+  Config so nothing is reset or kept by accident.
+- **Saving:** DataStore through one Data system only, with session locking, retry with backoff,
+  autosave every ~60 s, save on PlayerRemoving and in `game:BindToClose`. Every profile has a
+  `schemaVersion`; add a migration whenever the shape changes. Never wipe data on a load error:
+  kick the player instead.
+- Leaderstats and UI show *replicated* values; they are never read back as truth.
+- Dev products and game passes are granted only in `MarketplaceService.ProcessReceipt`, which
+  must be idempotent (record the PurchaseId before returning PurchaseGranted).
+
+## UI
+
+- Scale-based sizing with `UIAspectRatioConstraint`; test at phone and desktop sizes.
+- Numbers tween up instead of jumping; purchase buttons give instant feedback (sound + scale pop)
+  but the real result comes from the server.
+
+## Testing
+
+- Pure math (cost curves, BigNum, offline earnings, rebirth multipliers) lives in shared modules
+  with no Roblox services, so it can be unit-tested.
+- Debug/cheat remotes (give money, skip time) exist only behind a `RunService:IsStudio()` check
+  plus an allow-list of user ids, and are never reachable in a live server.
+
+## Working with several agents at once
+
+- Each agent owns the files of its task. Do not edit files outside your task; if you need a
+  change elsewhere, say so in your final message instead.
+- Shared files (`Types.luau`, `Config/`) change in small additive edits only.
+- End every task with: files changed, what was verified (selene/stylua/Studio playtest), and
+  anything left undone.
+
+## Git
+
+- Never commit `*.rbxl`, `*.rbxlx`, `Packages/`, `sourcemap.json` or secrets (Open Cloud API keys).
+- Small commits with plain messages ("Add generator purchase system").
