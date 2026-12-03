@@ -10,6 +10,8 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Ambient = require(ReplicatedStorage.Shared.Effects.Ambient)
 local Burst = require(ReplicatedStorage.Shared.Effects.Burst)
 local FlameBody = require(ReplicatedStorage.Shared.Effects.FlameBody)
+local WorldMotion = require(ReplicatedStorage.Shared.Effects.WorldMotion)
+local Spectacle = require(ReplicatedStorage.Shared.Effects.WorldSpectacle)
 
 local WorldFxController = {}
 
@@ -30,12 +32,39 @@ local fields: { [string]: Style } = {}
 for _, field in Config.Fields do
 	fields[field.id] = { build = Ambient.field, color = zones[field.zone] }
 end
+fields.star_field = { build = Ambient.field, color = zones.starfall_isle }
+fields.nebula_field = { build = Ambient.field, color = zones.nebula_drift }
 local pads: { [string]: Style } = {
 	RuneAltar = { build = Ambient.rune, color = zones.rune_sanctum },
 	EnergyPad = { build = Ambient.energy, color = zones.storm_spire },
 	TitleShrine = { build = Ambient.shrine, color = zones.aura_shrine },
+	GalaxyFeed = { build = Spectacle.dome, color = zones.starfall_isle },
+	SolarFocus = { build = Spectacle.dome, color = zones.solar_array },
+	VoidFeed = { build = Spectacle.dome, color = zones.void_singularity },
 }
-local ascend: Style = { build = Ambient.ascend, color = Config.Currencies[2].color }
+local skyZones: { [string]: boolean } = {
+	pale_hollow = true,
+	starfall_isle = true,
+	lunar_crater = true,
+	nebula_drift = true,
+	comet_reach = true,
+	solar_array = true,
+	void_singularity = true,
+	constellation_peak = true,
+}
+local boardColors: { [string]: Color3 } = {
+	Ascend = Config.Currencies[2].color,
+	Galaxy = zones.starfall_isle,
+	VoidFeed = zones.void_singularity,
+	Classes = zones.aura_shrine,
+}
+
+local function buildAscend(anchor: BasePart, color: Color3, reduced: boolean): Part
+	local frame = Spectacle.board(anchor, color, reduced)
+	local beacon = Ambient.ascend(anchor, color, reduced)
+	beacon.Parent = frame
+	return frame
+end
 
 local function reset(record: Record)
 	local effect = record.effect
@@ -52,6 +81,9 @@ function WorldFxController.start()
 	local StateController = require(script.Parent.StateController)
 	local snapshot: Types.ClientState? = StateController.get()
 	local reduced = snapshot ~= nil and snapshot.data.settings.reducedEffects
+	local clearWorldMotion = WorldMotion.start(function()
+		return reduced
+	end)
 	local records: { [BasePart]: Record } = {}
 	local connections: { RBXScriptConnection } = {}
 	local world: Instance? = nil
@@ -73,8 +105,17 @@ function WorldFxController.start()
 				distance += math.max(instance.Size.X, instance.Size.Z) * 0.5
 			elseif parent.Name == "Pads" then
 				style = pads[instance.Name]
-			elseif parent.Name == "Boards" and instance.Name == "Ascend" then
-				style = ascend
+			elseif parent.Name == "Boards" then
+				style = {
+					build = if instance.Name == "Ascend" then buildAscend else Spectacle.board,
+					color = boardColors[instance.Name] or zones.pale_hollow,
+				}
+				distance = 98
+			elseif parent.Name == "Zones" and skyZones[instance.Name] then
+				style = { build = Spectacle.sky, color = zones[instance.Name] }
+				distance = 166
+			elseif parent.Name == "Void" and instance.Name == "Singularity" then
+				style = { build = Spectacle.voidOrb, color = zones.void_singularity }
 			end
 		elseif instance.Name == "Barrier" and parent:IsA("Model") then
 			local gateFolder = parent.Parent
@@ -142,7 +183,7 @@ function WorldFxController.start()
 				end
 			end)
 		)
-		for _, name in { "Fields", "Pads", "Boards", "Gates" } do
+		for _, name in { "Fields", "Pads", "Boards", "Gates", "Zones", "Void" } do
 			local container = newWorld:FindFirstChild(name)
 			if container then
 				for _, child in container:GetChildren() do
@@ -199,6 +240,7 @@ function WorldFxController.start()
 		removing:Disconnect()
 		changed:Disconnect()
 		heartbeat:Disconnect()
+		clearWorldMotion()
 		for _, reward in rewards do
 			reward:Disconnect()
 		end

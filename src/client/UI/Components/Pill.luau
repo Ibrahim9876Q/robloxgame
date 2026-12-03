@@ -24,7 +24,8 @@ function Pill.new(parent: Instance, def: Types.CurrencyDef): Pill
 	)
 	root.LayoutOrder = def.order
 	local disk =
-		Gui.frame(root, "CurrencyIcon", UDim2.fromOffset(39, 39), UDim2.new(0, 11, 0.5, -19))
+		Gui.frame(root, "CurrencyIcon", UDim2.fromScale(0.17, 0.75), UDim2.fromScale(0.045, 0.125))
+	Gui.square(disk)
 	disk.BackgroundColor3 = Color3.new(1, 1, 1)
 	Gui.corner(disk, 13)
 	local glow = Gui.stroke(disk, def.color, 3, 0.5)
@@ -42,12 +43,19 @@ function Pill.new(parent: Instance, def: Types.CurrencyDef): Pill
 			string.upper(def.name),
 			UDim2.fromScale(0.7, 0.29),
 			UDim2.fromScale(0.26, 0.10),
-			13,
+			Theme.typeSize.caption,
 			true
 		)
 	)
 	local count = Gui.left(
-		Gui.text(root, "0", UDim2.fromScale(0.68, 0.5), UDim2.fromScale(0.26, 0.38), 28, true)
+		Gui.text(
+			root,
+			"0",
+			UDim2.fromScale(0.68, 0.5),
+			UDim2.fromScale(0.26, 0.38),
+			Theme.typeSize.value,
+			true
+		)
 	)
 	local rate =
 		Gui.text(root, "", UDim2.fromScale(0.32, 0.29), UDim2.fromScale(0.64, 0.52), 12, true)

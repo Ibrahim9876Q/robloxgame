@@ -1,60 +1,25 @@
 --!strict
 -- Run from the repo root. An optional second argument count samples consecutive seeds.
-local fs = require("@lune/fs")
-local luau = require("@lune/luau")
 local process = require("@lune/process")
-local Color3 = require("@lune/roblox").Color3
 local Types = require("../../src/shared/Types")
+local Modules = require("../SharedModules")
+local Cosmos = require("./SpaceProgression")
 
-type Config = typeof(require("../../src/shared/Config/init"))
 type BigNum = Types.BigNum
 type Data = Types.PlayerData
 type Stats = Types.DerivedStats
 type Upgrade = Types.UpgradeDef
-type Zone = Types.ZoneDef
 type Rng = { NextNumber: (Rng) -> number }
 type Event = { minutes: number, text: string }
 type Report = { events: { Event }, times: { [string]: number }, purchases: { [string]: number } }
 
-local function load(path: string, scriptTree: { [string]: unknown }): unknown
-	return luau.load(fs.readFile("src/shared/" .. path .. ".luau"), {
-		debugName = path,
-		environment = {
-			script = scriptTree,
-			Color3 = Color3,
-			require = function(module: unknown)
-				return module
-			end,
-		},
-	})()
-end
-
-local configTree: { [string]: unknown } = { Parent = { Types = Types } }
-for _, name in
-	{
-		"Currencies",
-		"EssenceTiers",
-		"Fields",
-		"RuneMilestones",
-		"Runes",
-		"Titles",
-		"Upgrades",
-		"Zones",
-	}
-do
-	configTree[name] = load("Config/" .. name, { Parent = { Parent = { Types = Types } } })
-end
-local C = load("Config/init", configTree) :: Config
-local B =
-	load("Util/BigNum", { Parent = { Parent = { Types = Types } } }) :: typeof(require("../../src/shared/Util/BigNum"))
-local moduleTree: { [string]: unknown } = { Types = Types, Config = C, Util = { BigNum = B } }
-local F = load("Formulas", { Parent = moduleTree }) :: {
+local C, B, S = Modules.Config, Modules.BigNum, Modules.Stats
+local F = (Modules.Formulas :: unknown) :: {
 	upgradeCost: (Upgrade, number) -> BigNum,
 	rollRune: (number, Rng) -> string,
 	rollTitle: (number, Rng) -> string,
+	requirementProgress: (Data, Types.UnlockRequirement) -> (number, number, boolean),
 }
-moduleTree.Formulas = F
-local S = load("Stats", { Parent = moduleTree }) :: { compute: (Data) -> Stats }
 
 local FIELD_HARVEST_SHARE = 0.70
 local COMBO_UPTIME = 0.60
@@ -86,12 +51,8 @@ for count = 0, TYPICAL_COMBO_MAX do
 	comboMultipliers[count] = 1 + COMBO_UPTIME * (average - 1)
 end
 
-local zones: { [string]: Zone } = {}
 local titles: { [string]: Types.TitleDef } = {}
 local runes: { [string]: Types.RuneDef } = {}
-for _, def in C.Zones do
-	zones[def.id] = def
-end
 for _, def in C.Titles do
 	titles[def.id] = def
 end
@@ -110,37 +71,6 @@ local function random(seed: number): Rng
 			value = value * 48271 % 2147483647
 			return value / 2147483647
 		end,
-	}
-end
-
-local function makeProfile(): Data
-	return {
-		schemaVersion = C.SCHEMA_VERSION,
-		currencies = {
-			essence = B.zero(),
-			shards = B.zero(),
-			runeDust = B.zero(),
-			energy = B.zero(),
-			aether = B.zero(),
-		},
-		essenceThisAscension = B.zero(),
-		essenceLifetime = B.zero(),
-		upgrades = {},
-		ascensions = 0,
-		transcendences = 0,
-		zones = { pale_hollow = true },
-		runes = {},
-		runesOpenedTotal = 0,
-		titles = {},
-		titleRolls = 0,
-		settings = {
-			autoRoll = true,
-			reducedEffects = false,
-			hideOtherAuras = false,
-			autoAscend = false,
-		},
-		lastOnline = 0,
-		playTime = 0,
 	}
 end
 
@@ -168,39 +98,20 @@ local function timeTo(target: BigNum, balance: BigNum, rate: BigNum): number
 end
 
 local function progressTargets(data: Data, stats: Stats, rate: BigNum): (number, boolean)
-	local untilGate = math.huge
-	for _, zone in C.Zones do
-		if
-			not data.zones[zone.id]
-			and zone.currency == ESSENCE
-			and data.ascensions >= zone.ascensionsRequired
-		then
-			untilGate =
-				math.min(untilGate, timeTo(B.new(zone.cost), data.currencies[ESSENCE], rate))
-		end
-	end
 	if data.ascensions >= C.TRANSCEND_MIN_ASCENSIONS then
-		-- Once qualified by Ascension count, bank progress toward the first Transcendence.
 		local untilRequirement =
 			timeTo(B.new(C.TRANSCEND_ESSENCE_REQUIREMENT), data.essenceThisAscension, rate)
-		if untilRequirement == 0 then
-			return math.min(MAX_PAYBACK_SECONDS, untilGate), false
-		end
-		return math.min(MAX_PAYBACK_SECONDS, untilGate, untilRequirement), false
+		return math.min(MAX_PAYBACK_SECONDS, untilRequirement), false
 	end
-	local shardTarget = if data.ascensions == 0 then math.max(1, zones.storm_spire.cost) else 2
+	local shardTarget = 2
 	local baseNeeded = math.ceil(shardTarget / stats.multipliers[SHARD_MULT])
 	local essenceTarget = math.max(
 		C.ASCEND_REQUIREMENT,
 		C.ASCEND_SHARD_DIVISOR * baseNeeded ^ (1 / C.ASCEND_SHARD_EXPONENT)
 	)
 	local untilAscend = timeTo(B.new(essenceTarget), data.essenceThisAscension, rate)
-	-- Finish a nearby gate before discarding the Essence balance.
-	if untilGate <= math.min(MAX_PAYBACK_SECONDS, untilAscend + 120) then
-		return math.min(MAX_PAYBACK_SECONDS, untilGate), false
-	end
 	local ascend = stats.canAscend and B.gte(stats.shardGain, B.new(shardTarget))
-	return math.min(MAX_PAYBACK_SECONDS, untilGate, untilAscend), ascend
+	return math.min(MAX_PAYBACK_SECONDS, untilAscend), ascend
 end
 
 local function gain(after: number, before: number): number
@@ -310,7 +221,8 @@ local function reset(data: Data, stats: Stats, transcend: boolean)
 end
 
 local function simulate(seed: number): Report
-	local data = makeProfile()
+	local data = Modules.ProfileSchema.new(0)
+	local cosmosClock = Cosmos.newClock()
 	local report: Report = { events = {}, times = {}, purchases = {} }
 	local runeRng, titleRng = random(seed), random(seed + 104729)
 	local lastTitleRoll = -math.huge
@@ -331,7 +243,7 @@ local function simulate(seed: number): Report
 		end
 		local runeTime = if data.zones.rune_sanctum then RUNE_PAD_SHARE else 0
 		local energyTime = if data.zones.storm_spire then ENERGY_PAD_SHARE else 0
-		local fieldTime = 1 - runeTime - energyTime
+		local fieldTime = 1 - runeTime - energyTime - Cosmos.earn(data, stats.space, cosmosClock)
 		local earningMultiplier = fieldMultiplier * comboMultipliers[math.floor(comboPickups)]
 		local rate, pickups = essenceRate(stats, earningMultiplier, fieldTime)
 		comboPickups = math.min(TYPICAL_COMBO_MAX, comboPickups + pickups)
@@ -383,25 +295,50 @@ local function simulate(seed: number): Report
 				log(seconds, "rare_title", `First 1-in-1,000+ title: {title.name}`)
 			end
 		end
+
+		local function logNow(key: string, label: string)
+			log(seconds, key, label)
+		end
+		-- The simulated player buys trees and visits the core in batches.
+		if data.zones.starfall_isle and not report.times.galaxy_1 then
+			logNow("galaxy_1", C.Space.GALAXY_STAGES[1].name)
+		end
+		if seconds % 12 == 0 then
+			Cosmos.buy(data, report.purchases)
+		end
+		if seconds % 60 == 0 then
+			Cosmos.feed(data, S.compute(data).space, logNow)
+		end
 		for _, zone in C.Zones do
-			if not data.zones[zone.id] and data.ascensions >= zone.ascensionsRequired then
-				local cost = B.new(zone.cost)
-				if B.gte(data.currencies[zone.currency], cost) then
-					data.currencies[zone.currency] = B.sub(data.currencies[zone.currency], cost)
+			if not data.zones[zone.id] then
+				local _, _, met = F.requirementProgress(data, zone.requirement)
+				if met then
 					data.zones[zone.id] = true
-					log(seconds, zone.id, zone.name)
+					logNow(zone.id, zone.name)
 				end
 			end
 		end
-		if data.zones.astral_field then
+		for _, class in C.Classes do
+			if not data.classes[class.id] then
+				local _, _, met = F.requirementProgress(data, class.requirement)
+				if met then
+					data.classes[class.id] = true
+				end
+			end
+		end
+		data.classId = if data.transcendences >= 2 and data.classes.celestial
+			then "celestial"
+			elseif data.classes.demon then "demon"
+			else "wanderer"
+		if report.times.galaxy_max and data.zones.void_singularity then
 			break
 		end
 
 		stats = S.compute(data)
-		if data.zones.rift and stats.canTranscend then
+		if data.zones.rift and stats.canTranscend and data.transcendences < 2 then
 			log(
 				seconds,
-				"transcendence",
+				`transcendence_{data.transcendences + 1}`,
 				`Transcendence {data.transcendences + 1} (+{B.format(stats.aetherGain)} Aether)`
 			)
 			reset(data, stats, true)
@@ -409,7 +346,7 @@ local function simulate(seed: number): Report
 			log(seconds, "tier_reset", `Essence tier: {C.EssenceTiers[1].name}`)
 		else
 			local horizon, ascend = progressTargets(data, stats, rate)
-			if ascend then
+			if ascend and data.transcendences < 2 then
 				log(
 					seconds,
 					`ascension_{data.ascensions + 1}`,
@@ -429,7 +366,7 @@ local function simulate(seed: number): Report
 					essenceRate(stats, earningMultiplier, fieldTime),
 					earningMultiplier,
 					fieldTime,
-					horizon
+					if data.transcendences >= 2 then MAX_PAYBACK_SECONDS else horizon
 				)
 			end
 		end
@@ -446,7 +383,10 @@ assert(
 )
 local reports: { Report } = {}
 print(
-	"Engaged solo player | 70% base harvest + magnet | 60% combo uptime (30–150) | 20% altar and 15% energy when unlocked"
+	"Engaged solo player | 70% base Essence harvest + magnet | 60% combo uptime | 20% rune altar and 15% energy pad when unlocked"
+)
+print(
+	"Space visits take 25% of time for stars and 3–6% per additional unlocked island, with a visit to the Galaxy Core each minute."
 )
 for offset = 0, samples - 1 do
 	local report = simulate(seed + offset)
@@ -472,8 +412,22 @@ if samples > 1 then
 			"twilight_field",
 			"rare_title",
 			"rift",
-			"transcendence",
+			"transcendence_1",
+			"transcendence_2",
 			"astral_field",
+			"starfall_isle",
+			"lunar_crater",
+			"nebula_drift",
+			"comet_reach",
+			"solar_array",
+			"void_singularity",
+			"constellation_peak",
+			"galaxy_1",
+			"galaxy_2",
+			"galaxy_3",
+			"galaxy_4",
+			"galaxy_5",
+			"galaxy_max",
 		}
 	do
 		local times = {}
@@ -489,7 +443,7 @@ if samples > 1 then
 			local median = (times[math.floor(midpoint)] + times[math.ceil(midpoint)]) / 2
 			print(
 				string.format(
-					"%-17s %7.2f min  %7.2f–%7.2f min  %d/%d",
+					"%-17s %7.2f min  %7.2f to %7.2f min  %d/%d",
 					key,
 					median,
 					times[1],
@@ -506,4 +460,21 @@ end
 print("\nUpgrade levels bought in the timeline run")
 for _, def in C.Upgrades do
 	print(`{def.id}: {reports[1].purchases[def.id] or 0}`)
+end
+
+print("\nTree progress in the timeline run")
+for _, def in C.Trees do
+	local bought = reports[1].purchases[def.id]
+	if bought then
+		print(`{def.id}: {bought}/{def.maxLevel}`)
+	end
+end
+for _, report in reports do
+	for _, zone in C.Zones do
+		assert(not zone.island or report.times[zone.id], `Unreached island: {zone.id}`)
+	end
+	for stage in C.Space.GALAXY_STAGES do
+		assert(report.times[`galaxy_{stage}`], `Unreached galaxy stage: {stage}`)
+	end
+	assert(report.times.galaxy_max, "The final galaxy stage did not reach max level")
 end

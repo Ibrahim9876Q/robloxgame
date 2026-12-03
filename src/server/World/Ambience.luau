@@ -17,10 +17,10 @@ type Site = {
 
 local SITES: { Site } = {
 	{ zone = "pale_hollow", cliff = Vector3.new(-68, 7, -58), motes = Vector3.new(20, 3, -21) },
-	{ zone = "rune_sanctum", cliff = Vector3.new(-48, 8, -200), motes = Vector3.new(17, 3, -179) },
-	{ zone = "aura_shrine", cliff = Vector3.new(-225, 9, -32), motes = Vector3.new(-181, 7, 8) },
-	{ zone = "storm_spire", cliff = Vector3.new(235, 34, 27), motes = Vector3.new(197, 29, 8) },
-	{ zone = "twilight_field", cliff = Vector3.new(55, 8, 207), motes = Vector3.new(-22, 3, 207) },
+	{ zone = "rune_sanctum", cliff = Vector3.new(-48, 8, -222), motes = Vector3.new(17, 3, -201) },
+	{ zone = "aura_shrine", cliff = Vector3.new(-251, 9, -32), motes = Vector3.new(-207, 7, 8) },
+	{ zone = "storm_spire", cliff = Vector3.new(259, 34, 27), motes = Vector3.new(221, 29, 8) },
+	{ zone = "twilight_field", cliff = Vector3.new(55, 8, 233), motes = Vector3.new(-22, 3, 233) },
 	{ zone = "rift", cliff = Vector3.new(-57, 7, -382), motes = Vector3.new(-14, 4, -379) },
 	{
 		zone = "astral_field",
@@ -281,7 +281,7 @@ function Ambience.build(ctx: Build.Context, atmosphere: Model)
 
 	local icyBlue = Color3.fromRGB(153, 219, 255)
 	waterfall(effects, Vector3.new(-91, -2.9, -65), Vector3.new(-109, -66, -72), icyBlue, 7)
-	waterfall(effects, Vector3.new(243, 22.7, 16), Vector3.new(260, -64, 22), icyBlue, 7)
+	waterfall(effects, Vector3.new(267, 22.7, 16), Vector3.new(284, -64, 22), icyBlue, 7)
 	waterfall(
 		effects,
 		Vector3.new(-52, -0.7, -374),
@@ -302,8 +302,8 @@ function Ambience.build(ctx: Build.Context, atmosphere: Model)
 	junction(inlays, Vector3.new(-67, 0.08, 0), Build.zone("aura_shrine").accent)
 	junction(inlays, Vector3.new(64, 0.08, 0), Build.zone("storm_spire").accent)
 	junction(inlays, Vector3.new(0, 0.08, 86), Build.zone("twilight_field").accent)
-	junction(inlays, Vector3.new(0, 0.08, -229), Build.zone("rift").accent)
-	junction(inlays, Vector3.new(163, 24.08, 0), Build.zone("storm_spire").accent)
+	junction(inlays, Vector3.new(0, 0.08, -250), Build.zone("rift").accent)
+	junction(inlays, Vector3.new(187, 24.08, 0), Build.zone("storm_spire").accent)
 	junction(inlays, Vector3.new(40, 0.08, -360), Build.zone("astral_field").accent)
 end
 

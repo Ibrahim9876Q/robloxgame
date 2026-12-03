@@ -1,44 +1,5 @@
 --!strict
-local fs = require("@lune/fs")
-local luau = require("@lune/luau")
-local Color3 = require("@lune/roblox").Color3
-
--- Supply the Roblox module tree to the same source files used in Studio.
-local function loadModule(path: string, scriptTree: { [string]: unknown }): unknown
-	return luau.load(fs.readFile("src/shared/" .. path .. ".luau"), {
-		debugName = path,
-		environment = {
-			script = scriptTree,
-			Color3 = Color3,
-			require = function(module: unknown)
-				return module
-			end,
-		},
-	})()
-end
-
-local types = {}
-local configTree: { [string]: unknown } = { Parent = { Types = types } }
-for _, name in
-	{
-		"Currencies",
-		"EssenceTiers",
-		"Fields",
-		"RuneMilestones",
-		"Runes",
-		"Titles",
-		"Upgrades",
-		"Zones",
-	}
-do
-	configTree[name] = loadModule("Config/" .. name, { Parent = { Parent = { Types = types } } })
-end
-local config = loadModule("Config/init", configTree)
-local bigNum = loadModule("Util/BigNum", { Parent = { Parent = { Types = types } } })
-local sharedTree: { [string]: unknown } =
-	{ Types = types, Config = config, Util = { BigNum = bigNum } }
-local formulas = loadModule("Formulas", { Parent = sharedTree })
-
+local Modules = require("./SharedModules")
 -- A loaded chunk is a dynamic boundary. Describe the test surface explicitly.
 type Big = { m: number, e: number }
 type Upgrade = { id: string, baseCost: number, costGrowth: number, maxLevel: number }
@@ -52,7 +13,7 @@ type OfflineStats = {
 	fieldCapacity: number,
 }
 
-local B = bigNum :: {
+local B = (Modules.BigNum :: unknown) :: {
 	new: (number) -> Big,
 	fromParts: (number, number) -> Big,
 	toNumber: (Big) -> number,
@@ -63,7 +24,7 @@ local B = bigNum :: {
 	add: (Big, Big) -> Big,
 	mulNum: (Big, number) -> Big,
 }
-local F = formulas :: {
+local F = (Modules.Formulas :: unknown) :: {
 	upgradeCost: (Upgrade, number) -> Big,
 	maxAffordable: (Upgrade, number, Big) -> (number, Big),
 	shardGain: (Profile, number?) -> Big,
@@ -74,7 +35,7 @@ local F = formulas :: {
 	rollTitle: (number, TestRng) -> string,
 	offlineEarnings: (Profile, OfflineStats, number) -> Big,
 }
-local C = config :: {
+local C = (Modules.Config :: unknown) :: {
 	Upgrades: { Upgrade },
 	Runes: { Roll },
 	Titles: { Roll },

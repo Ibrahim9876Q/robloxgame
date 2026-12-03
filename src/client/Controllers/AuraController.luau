@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Aura = require(ReplicatedStorage.Shared.Effects.Aura)
+local ClassAura = require(ReplicatedStorage.Shared.Effects.ClassAura)
 local Motion = require(ReplicatedStorage.Shared.Effects.Motion)
 
 local AuraController = {}
@@ -14,6 +15,8 @@ local fullRemoteAuras = 0
 type Record = {
 	character: Model?,
 	title: string?,
+	class: string?,
+	getPower: () -> number,
 	distant: boolean?,
 	fullRemote: boolean?,
 	root: BasePart?,
@@ -29,6 +32,7 @@ local function clear(record: Record)
 		record.cleanup = nil
 	end
 	record.title = nil
+	record.class = nil
 	record.distant = nil
 	if record.fullRemote then
 		fullRemoteAuras -= 1
@@ -54,7 +58,12 @@ function AuraController.start()
 
 	local function refresh(player: Player, record: Record)
 		local character = record.character
-		local title = player:GetAttribute("Title")
+		local titleAttribute = player:GetAttribute("Title")
+		local title = if typeof(titleAttribute) == "string" and titleAttribute ~= ""
+			then titleAttribute
+			else nil
+		local classAttribute = player:GetAttribute("Class")
+		local class = if typeof(classAttribute) == "string" then classAttribute else "wanderer"
 		local root = record.root
 		local camera = Workspace.CurrentCamera
 		local visible = player == localPlayer
@@ -68,23 +77,27 @@ function AuraController.start()
 			distant = distance > fullDetail * fullDetail
 				or (not record.fullRemote and fullRemoteAuras >= MAX_FULL_REMOTE_AURAS)
 		end
-		if
-			not character
-			or not root
-			or character.Parent == nil
-			or typeof(title) ~= "string"
-			or title == ""
-			or not visible
-		then
+		if not character or not root or character.Parent == nil or not visible then
 			clear(record)
 			return
 		end
-		if record.title ~= title or record.distant ~= distant then
+		if record.title ~= title or record.class ~= class or record.distant ~= distant then
 			clear(record)
-			record.cleanup = if distant
-				then Aura.applyDistant(character, title)
+			local classCleanup: () -> () = if distant or title
+				then ClassAura.applyLayers(character, class, record.getPower, distant)
+				else ClassAura.apply(character, class, record.getPower)
+			local titleCleanup: (() -> ())? = if not title
+				then nil
+				elseif distant then Aura.applyDistant(character, title)
 				else Aura.apply(character, title)
+			record.cleanup = function()
+				classCleanup()
+				if titleCleanup then
+					titleCleanup()
+				end
+			end
 			record.title = title
+			record.class = class
 			record.distant = distant
 			if player ~= localPlayer and not distant and not reduced then
 				record.fullRemote = true
@@ -97,7 +110,14 @@ function AuraController.start()
 		if records[player] then
 			return
 		end
-		local record: Record = { playerConnections = {}, rigConnections = {} }
+		local record: Record = {
+			playerConnections = {},
+			rigConnections = {},
+			getPower = function()
+				local value = player:GetAttribute("AuraPower")
+				return if typeof(value) == "number" and value == value then value else 0
+			end,
+		}
 		records[player] = record
 		local function attach(character: Model?)
 			clear(record)
@@ -143,6 +163,12 @@ function AuraController.start()
 		table.insert(
 			record.playerConnections,
 			player:GetAttributeChangedSignal("Title"):Connect(function()
+				refresh(player, record)
+			end)
+		)
+		table.insert(
+			record.playerConnections,
+			player:GetAttributeChangedSignal("Class"):Connect(function()
 				refresh(player, record)
 			end)
 		)

@@ -1,5 +1,7 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
+
 local Build = require(script.Parent.Build)
 
 local Props = {}
@@ -193,6 +195,7 @@ function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boo
 		Enum.Material.Neon,
 		glow
 	)
+	CollectionService:AddTag(glass, "FxLantern")
 	for _, x in { -0.5, 0.5 } do
 		for _, z in { -0.5, 0.5 } do
 			if lit or x == z then

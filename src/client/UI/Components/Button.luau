@@ -16,7 +16,7 @@ export type Button = {
 local WHITE = Color3.new(1, 1, 1)
 local click: Sound? = nil
 
-local function playClick()
+function Button.playClick()
 	local sound = click
 	if sound then
 		SoundService:PlayLocalSound(sound)
@@ -63,12 +63,24 @@ function Button.new(
 	Gui.corner(face, 13)
 	local gradient = Gui.gradient(face, accent, Theme.surface)
 	local stroke = Gui.stroke(face, accent, 2)
+	local streak = Gui.frame(face, "Sheen", UDim2.fromScale(1, 1))
+	streak.BackgroundColor3 = WHITE
+	Gui.corner(streak, 13)
+	local sheen = Gui.gradient(streak, WHITE, WHITE, 23)
+	sheen.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.41, 1),
+		NumberSequenceKeypoint.new(0.49, 0.70),
+		NumberSequenceKeypoint.new(0.62, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	sheen.Offset = Vector2.new(-1.3, 0)
 	local label = Gui.text(
 		face,
 		text,
 		UDim2.fromScale(0.91, 0.86),
 		UDim2.fromScale(0.045, 0.07),
-		maxText or 19,
+		maxText or Theme.typeSize.body,
 		true
 	)
 	local scope = Scope.new(root)
@@ -76,13 +88,14 @@ function Button.new(
 	local hovered = false
 	local pressing = false
 	local motion: Tween? = nil
+	local sweep: Tween? = nil
 	local currentAccent = accent
 
 	local function paint()
 		local tint = if enabled then Theme.vivid(currentAccent) else Theme.line
 		gradient.Color = ColorSequence.new(
-			tint:Lerp(if enabled then Theme.text else Theme.raised, if enabled then 0.14 else 0.55),
-			tint:Lerp(Theme.ink, if enabled then 0.50 else 0.76)
+			tint:Lerp(Theme.raised, if enabled then 0.55 else 0.86),
+			tint:Lerp(Theme.ink, if enabled then 0.84 else 0.94)
 		)
 		stroke.Color = tint:Lerp(WHITE, 0.18)
 		stroke.Transparency = if enabled then (if hovered then 0.02 else 0.24) else 0.63
@@ -93,14 +106,35 @@ function Button.new(
 		if motion then
 			motion:Cancel()
 		end
+		if Theme.reduced() then
+			scale.Scale = 1
+			return
+		end
 		local goal = if not enabled then 1 elseif down then 0.93 elseif hovered then 1.045 else 1
 		motion = Theme.tween(scale, if down then Theme.quick else Theme.pop, { Scale = goal })
+	end
+
+	local function shine()
+		if sweep then
+			sweep:Cancel()
+		end
+		sheen.Offset = Vector2.new(-1.3, 0)
+		if enabled and not Theme.reduced() then
+			sweep = Theme.tween(
+				sheen,
+				TweenInfo.new(0.52, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Offset = Vector2.new(1.3, 0) }
+			)
+		end
 	end
 
 	local function hover(value: boolean)
 		hovered = value
 		paint()
 		animate(pressing)
+		if value then
+			shine()
+		end
 	end
 
 	scope.add(root.MouseEnter:Connect(function()
@@ -127,14 +161,21 @@ function Button.new(
 	scope.add(root.Activated:Connect(function()
 		if enabled then
 			pressing = false
+			if not Theme.reduced() then
+				scale.Scale = 0.93
+			end
 			animate(false)
-			playClick()
+			shine()
+			Button.playClick()
 			activate()
 		end
 	end))
 	scope.onDestroy(function()
 		if motion then
 			motion:Cancel()
+		end
+		if sweep then
+			sweep:Cancel()
 		end
 	end)
 

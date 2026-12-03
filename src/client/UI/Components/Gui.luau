@@ -99,11 +99,16 @@ function Gui.scale(parent: GuiObject): UIScale
 end
 
 function Gui.square(parent: GuiObject)
+	Gui.aspect(parent, 1)
+end
+
+function Gui.aspect(parent: GuiObject, ratio: number): UIAspectRatioConstraint
 	local aspect = Instance.new("UIAspectRatioConstraint")
-	aspect.AspectRatio = 1
+	aspect.AspectRatio = ratio
 	aspect.AspectType = Enum.AspectType.FitWithinMaxSize
 	aspect.DominantAxis = Enum.DominantAxis.Width
 	aspect.Parent = parent
+	return aspect
 end
 
 function Gui.padding(parent: GuiObject, x: number, y: number): UIPadding
@@ -163,16 +168,21 @@ function Gui.slab(
 	accent: Color3
 ): (Frame, Frame, UIGradient, UIStroke)
 	local outer = Gui.frame(parent, name, size, position)
-	local shadow = Gui.frame(outer, "Shadow", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 5))
+	local penumbra = Gui.frame(outer, "Penumbra", UDim2.new(1, 6, 1, 6), UDim2.fromOffset(-3, 2))
+	penumbra.BackgroundColor3 = Theme.ink
+	penumbra.BackgroundTransparency = 0.72
+	Gui.corner(penumbra, 19)
+	local shadow = Gui.frame(outer, "Shadow", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 4))
 	shadow.BackgroundColor3 = Theme.ink
-	shadow.BackgroundTransparency = 0.22
+	shadow.BackgroundTransparency = 0.41
 	Gui.corner(shadow, 17)
 	local plate = Gui.frame(outer, "Plate", UDim2.fromScale(1, 1))
 	plate.BackgroundColor3 = Color3.new(1, 1, 1)
-	plate.BackgroundTransparency = 0.07
+	plate.BackgroundTransparency = 0.12
 	Gui.corner(plate, 17)
-	local gradient = Gui.gradient(plate, Theme.raised:Lerp(accent, 0.11), Theme.ink)
-	local stroke = Gui.stroke(plate, accent, 2, 0.6)
+	local gradient = Gui.gradient(plate, Theme.raised:Lerp(accent, 0.19), Theme.ink, 31)
+	Gui.stroke(plate, accent, 5, 0.88)
+	local stroke = Gui.stroke(plate, accent, 1.5, 0.40)
 	return outer, plate, gradient, stroke
 end
 
@@ -186,16 +196,16 @@ function Gui.tintedSlab(
 ): (Frame, (Color3) -> ())
 	local outer, plate, gradient, stroke = Gui.slab(parent, name, size, position, accent)
 	local glow = Gui.stroke(plate, accent, if bold then 6 else 5, 0.74)
-	plate.BackgroundTransparency = if bold then 0 else 0.03
-	stroke.Thickness = if bold then 3 else 2.5
-	stroke.Transparency = 0.08
+	plate.BackgroundTransparency = if bold then 0.08 else 0.13
+	stroke.Thickness = if bold then 2 else 1.5
+	stroke.Transparency = 0.24
 	gradient.Rotation = 27
 	local function paint(color: Color3)
 		local tint = Theme.vivid(color)
 		gradient.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, tint:Lerp(Theme.text, if bold then 0.18 else 0.03)),
-			ColorSequenceKeypoint.new(0.27, tint:Lerp(Theme.ink, if bold then 0.27 else 0.38)),
-			ColorSequenceKeypoint.new(1, tint:Lerp(Theme.ink, if bold then 0.54 else 0.81)),
+			ColorSequenceKeypoint.new(0, tint:Lerp(Theme.raised, if bold then 0.62 else 0.73)),
+			ColorSequenceKeypoint.new(0.44, tint:Lerp(Theme.surface, 0.88)),
+			ColorSequenceKeypoint.new(1, Theme.ink),
 		})
 		stroke.Color = tint:Lerp(Theme.text, 0.35)
 		glow.Color = tint

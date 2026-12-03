@@ -6,7 +6,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Effects = require(Shared.Effects)
-local Net = require(Shared.Net)
 
 local FADE = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local REDUCED_FADE = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -106,16 +105,12 @@ function GateController.start()
 		receivedState = true
 	end
 	local changed = stateController.changed:Connect(applySnapshot)
-	local event = Net.event("ZoneUnlocked").OnClientEvent:Connect(function(zoneId: string)
-		unlock(zoneId, true)
-	end)
 	applySnapshot()
 
 	script.Destroying:Once(function()
 		added:Disconnect()
 		removing:Disconnect()
 		changed:Disconnect()
-		event:Disconnect()
 		for _, tween in tweens do
 			tween:Destroy()
 		end

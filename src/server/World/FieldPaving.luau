@@ -1,5 +1,7 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
+
 local Build = require(script.Parent.Build)
 
 local FieldPaving = {}
@@ -125,30 +127,38 @@ function FieldPaving.decorate(
 		Build.slate,
 		PHASE
 	)
-	Build.ring(
-		parent,
-		"Luminous Field Rim",
-		center + Vector3.yAxis * 0.48,
-		radius,
-		8,
-		1.45,
-		0.23,
-		Enum.Material.Neon,
-		accent,
-		PHASE
-	)
-	Build.ring(
-		parent,
-		"Inner Field Rim",
-		center + Vector3.yAxis * 0.12,
-		radius - 2.7,
-		8,
-		0.32,
-		0.13,
-		Enum.Material.Neon,
-		second,
-		PHASE
-	)
+	local rim = Build.folder(parent, "Field Rim")
+	for index = 0, 7 do
+		local angle = index * math.pi / 4 + PHASE
+		local nextAngle = angle + math.pi / 4
+		local from = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local to = Vector3.new(math.cos(nextAngle), 0, math.sin(nextAngle))
+		local outer = center + Vector3.yAxis * 0.48
+		local edge = Build.stroke(
+			rim,
+			"Luminous Field Rim",
+			outer + from * radius,
+			outer + to * radius,
+			1.45,
+			0.23,
+			Enum.Material.Neon,
+			accent
+		)
+		edge:SetAttribute("BorderIndex", index + 1)
+		CollectionService:AddTag(edge, "FxBorderLight")
+
+		local inner = center + Vector3.yAxis * 0.12
+		Build.stroke(
+			rim,
+			"Inner Field Rim",
+			inner + from * (radius - 2.7),
+			inner + to * (radius - 2.7),
+			0.32,
+			0.13,
+			Enum.Material.Neon,
+			second
+		)
+	end
 	Build.ring(
 		parent,
 		"Compass Rose",

@@ -8,12 +8,12 @@ local TwilightField = {}
 
 function TwilightField.build(ctx: Build.Context)
 	local parent = Build.folder(ctx.geometry, "Twilight Field")
-	local center = Vector3.new(0, 0, 190)
+	local center = Vector3.new(0, 0, 216)
 	local accent = Build.zone("twilight_field").accent
 	local purple = Color3.fromRGB(174, 98, 246)
 	local rng = Random.new(1146)
-	Build.region(ctx, "twilight_field", Vector3.new(0, 24, 191), Vector3.new(128, 74, 118))
-	Masonry.field(ctx, parent, "twilight_field", center, 70, accent)
+	Build.region(ctx, "twilight_field", Vector3.new(0, 24, 217), Vector3.new(128, 74, 118))
+	Masonry.field(ctx, parent, "twilight_field", center, 80, accent)
 	Build.ring(
 		parent,
 		"Dusk Inlay",
@@ -27,14 +27,14 @@ function TwilightField.build(ctx: Build.Context)
 	)
 
 	for _, side in { -1, 1 } do
-		Props.fence(parent, Vector3.new(side * 46, 0.04, 160), Vector3.new(side * 46, 0.04, 220))
-		for _, z in { 153, 176, 203, 226 } do
+		Props.fence(parent, Vector3.new(side * 46, 0.04, 186), Vector3.new(side * 46, 0.04, 246))
+		for _, z in { 179, 202, 229, 252 } do
 			local x = side * rng:NextNumber(42, 48)
 			Props.lantern(
 				parent,
 				Vector3.new(x, 0, z),
 				if z % 2 == 0 then accent else purple,
-				z == 153 or z == 226
+				z == 179 or z == 252
 			)
 			local patch = Vector3.new(x + side * 5, 0, z + 4)
 			Props.rock(parent, patch, rng:NextNumber(0.95, 2.4), rng)
@@ -42,19 +42,19 @@ function TwilightField.build(ctx: Build.Context)
 		end
 		Props.pier(
 			parent,
-			CFrame.new(side * 20, 0, 230) * CFrame.Angles(0, side * 0.18, 0),
+			CFrame.new(side * 20, 0, 256) * CFrame.Angles(0, side * 0.18, 0),
 			7.6,
 			2.05,
 			true
 		)
 	end
 
-	local arch = CFrame.lookAt(Vector3.new(0, 0, 234), Vector3.new(0, 0, 190))
+	local arch = CFrame.lookAt(Vector3.new(0, 0, 260), Vector3.new(0, 0, 216))
 	Props.arch(parent, arch, 10, 7, 2.4, purple)
 	Build.ring(
 		parent,
 		"Dusk Dais",
-		Vector3.new(0, 0.12, 235),
+		Vector3.new(0, 0.12, 261),
 		10,
 		8,
 		0.25,
@@ -65,7 +65,7 @@ function TwilightField.build(ctx: Build.Context)
 	Build.disc(
 		parent,
 		"Dusk Reliquary",
-		Vector3.new(0, 0.23, 238),
+		Vector3.new(0, 0.23, 264),
 		3,
 		0.46,
 		Enum.Material.Basalt,
@@ -73,7 +73,7 @@ function TwilightField.build(ctx: Build.Context)
 	)
 	for index = 1, 5 do
 		local spin = index * math.pi / 2.5
-		local shard = Vector3.new(math.cos(spin) * 2, 0.4, 238 + math.sin(spin) * 2)
+		local shard = Vector3.new(math.cos(spin) * 2, 0.4, 264 + math.sin(spin) * 2)
 		Props.shard(
 			parent,
 			shard,

@@ -10,15 +10,15 @@ function StormSpire.build(ctx: Build.Context)
 	local parent = Build.folder(ctx.geometry, "Storm Spire")
 	local accent = Build.zone("storm_spire").accent
 	local rng = Random.new(4826)
-	local center = Vector3.new(216, 24.18, 0)
-	Build.region(ctx, "storm_spire", Vector3.new(199, 49, 0), Vector3.new(94, 73, 124))
+	local center = Vector3.new(240, 24.18, 0)
+	Build.region(ctx, "storm_spire", Vector3.new(223, 49, 0), Vector3.new(94, 73, 124))
 
-	local pad = Vector3.new(181, 24.24, 0)
+	local pad = Vector3.new(205, 24.24, 0)
 	Masonry.circle(parent, pad, 10, accent, "EnergyPad")
 	Build.pad(ctx, "EnergyPad", pad + Vector3.new(0, 0.06, 0), 10)
-	Masonry.board(ctx, parent, "EnergyUpgrades", Vector3.new(184, 24.3, -20), pad, accent)
-	Props.fence(parent, Vector3.new(154, 24.1, 31), Vector3.new(194, 24.1, 42))
-	Props.fence(parent, Vector3.new(154, 24.1, -31), Vector3.new(167, 24.1, -38))
+	Masonry.board(ctx, parent, "EnergyUpgrades", Vector3.new(208, 24.3, -20), pad, accent)
+	Props.fence(parent, Vector3.new(178, 24.1, 31), Vector3.new(218, 24.1, 42))
+	Props.fence(parent, Vector3.new(178, 24.1, -31), Vector3.new(191, 24.1, -38))
 
 	Build.disc(
 		parent,
@@ -147,19 +147,19 @@ function StormSpire.build(ctx: Build.Context)
 
 	for _, spot in
 		{
-			Vector3.new(166, 24, -42),
-			Vector3.new(174, 24, 36),
-			Vector3.new(192, 24, 43),
-			Vector3.new(211, 24, -43),
-			Vector3.new(227, 24, -27),
-			Vector3.new(231, 24, 30),
+			Vector3.new(190, 24, -42),
+			Vector3.new(198, 24, 36),
+			Vector3.new(216, 24, 43),
+			Vector3.new(235, 24, -43),
+			Vector3.new(251, 24, -27),
+			Vector3.new(255, 24, 30),
 		}
 	do
 		Props.rock(parent, spot, 1.8, rng)
 		Props.crystalTree(parent, spot + Vector3.new(1.5, 0, 2), rng:NextNumber(9, 16), rng)
 	end
-	Props.lantern(parent, Vector3.new(170, 24.16, -13), accent, true)
-	Props.lantern(parent, Vector3.new(174, 24.16, 12), accent, true)
+	Props.lantern(parent, Vector3.new(194, 24.16, -13), accent, true)
+	Props.lantern(parent, Vector3.new(198, 24.16, 12), accent, true)
 end
 
 return StormSpire

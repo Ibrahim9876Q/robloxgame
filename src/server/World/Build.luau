@@ -1,5 +1,6 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -202,7 +203,7 @@ function Build.sign(
 	surface.Face = Enum.NormalId.Front
 	surface.CanvasSize = Vector2.new(750, 156)
 	surface.LightInfluence = 0
-	surface.MaxDistance = 130
+	surface.MaxDistance = 300
 	surface.Parent = panel
 
 	local label = Instance.new("TextLabel")
@@ -272,7 +273,7 @@ function Build.board(
 			Enum.Material.Neon,
 			accent
 		)
-		Build.pointLight(tracer, accent, 19, 1.55)
+		CollectionService:AddTag(tracer, "FxBoardTrim")
 	end
 	for _, y in { -BOARD_HEIGHT / 2 - 0.36, BOARD_HEIGHT / 2 + 0.49 } do
 		Build.part(
@@ -283,7 +284,7 @@ function Build.board(
 			Enum.Material.Slate,
 			Build.ash
 		)
-		Build.part(
+		local inlay = Build.part(
 			panel,
 			"Rail Inlay",
 			Vector3.new(25.72, 0.19, 0.12),
@@ -291,6 +292,7 @@ function Build.board(
 			Enum.Material.Neon,
 			accent
 		)
+		CollectionService:AddTag(inlay, "FxBoardTrim")
 	end
 	Build.part(
 		panel,

@@ -1,10 +1,10 @@
 --!strict
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BigNum = require(Shared.Util.BigNum)
-local Config = require(Shared.Config)
 local Types = require(Shared.Types)
 
 local UI = script.Parent.Parent.UI
@@ -15,74 +15,27 @@ local Navigation = require(UI.Navigation)
 local ComboMeter = require(UI.ComboMeter)
 local Gui = require(UI.Components.Gui)
 local Button = require(UI.Components.Button)
-local Pill = require(UI.Components.Pill)
+local StateController = require(script.Parent.StateController)
+local Announcement = require(UI.Announcement)
+local HudWallet = require(UI.HudWallet)
+local WorldContext = require(UI.WorldContext)
 local ProgressBar = require(UI.Components.ProgressBar)
 
 local Hud = {}
-local ZERO = BigNum.zero()
-
-local function relevant(id: Types.CurrencyId, data: Types.PlayerData): boolean
-	if id == "essence" then
-		return true
-	end
-	if id == "shards" then
-		return data.ascensions > 0
-			or data.transcendences > 0
-			or BigNum.gt(Theme.balance(data, "shards"), ZERO)
-	elseif id == "runeDust" then
-		return data.zones.rune_sanctum == true
-	elseif id == "energy" then
-		return data.zones.storm_spire == true
-	end
-	return data.transcendences > 0 or BigNum.gt(Theme.balance(data, "aether"), ZERO)
-end
-
-local function buildWallet(root: Frame): (Frame, (Types.ClientState) -> ())
-	local wallet = Gui.frame(root, "Currencies", UDim2.fromOffset(226, 326))
-	Gui.list(wallet, 8)
-	local pills: { [string]: Pill.Pill } = {}
-	for _, def in Config.Currencies do
-		local pill = Pill.new(wallet, def)
-		pill.root.Visible = def.id == "essence"
-		pills[def.id] = pill
-	end
-
-	return wallet,
-		function(state)
-			local stats, data = state.stats, state.data
-			for _, def in Config.Currencies do
-				local pill = pills[def.id]
-				pill.root.Visible = relevant(def.id, data)
-				if pill.root.Visible then
-					local rateText = ""
-					if def.id == "essence" and stats.spawnInterval > 0 then
-						local rate = BigNum.mulNum(
-							stats.essenceValue,
-							stats.spawnAmount / stats.spawnInterval
-						)
-						rateText = "+" .. BigNum.format(rate) .. "/s"
-					end
-					pill.set(
-						Theme.balance(data, def.id),
-						Theme.currencyColor(def.id, stats.essenceTier),
-						rateText,
-						data.settings.reducedEffects
-					)
-				end
-			end
-		end
-end
-
 local function buildProgress(root: Frame, scope: Scope.Scope): (Frame, (Types.ClientState) -> ())
 	local panel, tint = Gui.tintedSlab(
 		root,
 		"AscensionProgress",
-		UDim2.fromOffset(548, 100),
-		UDim2.fromScale(0.5, 0),
+		UDim2.fromScale(0.54, 0.17),
+		UDim2.fromScale(0.5, 0.024),
 		Theme.muted,
 		false
 	)
 	panel.AnchorPoint = Vector2.new(0.5, 0)
+	Gui.aspect(panel, 6.1)
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(520, 84)
+	cap.Parent = panel
 	Gui.left(
 		Gui.text(
 			panel,
@@ -153,16 +106,30 @@ local function buildProgress(root: Frame, scope: Scope.Scope): (Frame, (Types.Cl
 end
 
 local function buildDock(root: Frame): (Frame, (Types.ClientState) -> ())
-	local dock = Gui.frame(root, "MenuDock", UDim2.fromOffset(460, 82), UDim2.fromScale(0.5, 1))
+	local dock = Gui.slab(
+		root,
+		"MenuDock",
+		UDim2.fromScale(0.58, 0.19),
+		UDim2.fromScale(0.5, 0.985),
+		Theme.rare
+	)
 	dock.AnchorPoint = Vector2.new(0.5, 1)
-	local layout = Gui.list(dock, 12, true)
+	Gui.aspect(dock, 7.6)
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(590, 77)
+	cap.Parent = dock
+	local controls =
+		Gui.frame(dock, "Controls", UDim2.fromScale(0.97, 0.87), UDim2.fromScale(0.015, 0.055))
+	local layout = Gui.list(controls, 0, true)
+	layout.Padding = UDim.new(0.014, 0)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	local locks: { (Types.ClientState) -> () } = {}
 	for index, page in Navigation.pages do
 		local button = Button.new(
-			dock,
+			controls,
 			"",
-			UDim2.fromOffset(82, 82),
+			UDim2.fromScale(0.125, 0.99),
 			UDim2.fromScale(0, 0),
 			page.accent,
 			function()
@@ -175,16 +142,16 @@ local function buildDock(root: Frame): (Frame, (Types.ClientState) -> ())
 		button.label.Text = page.title
 		button.label.Size = UDim2.fromScale(0.95, 0.27)
 		button.label.Position = UDim2.fromScale(0.025, 0.68)
-		local cap = button.label:FindFirstChildOfClass("UITextSizeConstraint")
-		if cap then
-			cap.MaxTextSize = 13
+		local textCap = button.label:FindFirstChildOfClass("UITextSizeConstraint")
+		if textCap then
+			textCap.MaxTextSize = 13
 		end
 		local icon = Icons.new(
 			button.face,
 			page.id,
 			UDim2.fromScale(0.58, 0.58),
 			UDim2.fromScale(0.21, 0.06),
-			Theme.text
+			Theme.readable(page.accent)
 		)
 		local zone = page.zone
 		if zone then
@@ -221,58 +188,53 @@ function Hud.start()
 	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	local screen, root = Gui.screen(playerGui, "EssenceHUD", 10)
 	local scope = Scope.new(screen)
-	local wallet, drawWallet = buildWallet(root)
+	local drawWallet = HudWallet.mount(root)
 	local progress, drawProgress = buildProgress(root, scope)
 	local dock, drawDock = buildDock(root)
 	local combo = ComboMeter.new(root, player)
-	local walletScale, progressScale, dockScale =
-		Gui.scale(wallet), Gui.scale(progress), Gui.scale(dock)
 	local comboScale = Gui.scale(combo)
+	local showZone = Announcement.new(root, true)
+	local zone: Types.ZoneId? = nil
+	local elapsed = 0
 
 	local function resize()
 		local view = root.AbsoluteSize
 		if view.X < 1 or view.Y < 1 then
 			return
 		end
-		local unit = math.min(view.X / 610, view.Y / 580, 1.22)
-		local compact = view.X < 950 * unit
-		progressScale.Scale = math.min(unit, view.X / 575)
-		dockScale.Scale = math.min(math.max(unit, 0.70), view.X / 496)
-		local touchClearance = if UserInputService.TouchEnabled and view.X < view.Y
-			then math.clamp(view.Y * 0.14, 75, 112)
-			else 12
-		comboScale.Scale = ComboMeter.scale(progressScale.Scale)
-		local comboTop = 18 + 100 * progressScale.Scale
-		local comboLeft = (view.X - combo.Size.X.Offset * comboScale.Scale) / 2
-		local walletWidth = 226 * math.min(unit, view.X / 650)
-		local overlapsCombo = compact and combo.Visible and 9 + walletWidth > comboLeft - 8
-		local walletTop = if overlapsCombo
-			then comboTop + ComboMeter.HEIGHT * comboScale.Scale + 8
-			else 19 + 100 * progressScale.Scale
-		local availableHeight =
-			math.max(0, view.Y - touchClearance - walletTop - 82 * dockScale.Scale - 4)
-		local dockLeft = (view.X - 460 * dockScale.Scale) / 2
-		local centeredHeight = view.Y - 2 * (touchClearance + 82 * dockScale.Scale + 5)
-		local centeredScale = if 18 + 226 * unit > dockLeft
-			then math.max(0.24, math.min(unit, centeredHeight / 326))
-			else unit
-		walletScale.Scale = if compact
-			then math.max(0.24, math.min(unit, view.X / 650, availableHeight / 326))
-			else centeredScale
-		progress.Position = UDim2.new(0.5, 0, 0, 8)
-		combo.Position = UDim2.new(0.5, 0, 0, comboTop)
-		dock.Position = UDim2.new(0.5, 0, 1, -touchClearance)
-		wallet.AnchorPoint = if compact then Vector2.new(0, 0) else Vector2.new(0, 0.5)
-		wallet.Position = if compact
-			then UDim2.fromOffset(9, walletTop)
-			else UDim2.new(0, 18, 0.5, 0)
+		comboScale.Scale = ComboMeter.scale(math.min(view.X / 610, view.Y / 565, 1.12))
+		combo.Position = UDim2.new(0.5, 0, 0.024, progress.AbsoluteSize.Y + 8)
+		local portraitTouch = UserInputService.TouchEnabled and view.X < view.Y
+		dock.Position = UDim2.fromScale(0.5, if portraitTouch then 0.85 else 0.979)
+		dock.Size = UDim2.fromScale(if view.X < view.Y then 0.94 else 0.58, 0.19)
 	end
 	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
-	scope.add(combo:GetPropertyChangedSignal("Visible"):Connect(resize))
-	scope.add(combo:GetPropertyChangedSignal("Size"):Connect(resize))
+	scope.add(progress:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()
+
+	scope.add(RunService.Heartbeat:Connect(function(delta)
+		elapsed += delta
+		if elapsed < 0.18 then
+			return
+		end
+		elapsed = 0
+		local state = StateController.get()
+		if not state then
+			return
+		end
+		local position = WorldContext.position(player)
+		local def = if position then WorldContext.zoneAt(position) else nil
+		local nextZone: Types.ZoneId? = if def then def.id else nil
+		if zone ~= nextZone then
+			zone = nextZone
+			drawWallet(state, zone)
+			if def then
+				showZone(def.name, def.description, def.accent, state.data.settings.reducedEffects)
+			end
+		end
+	end))
 	scope.state(function(state)
-		drawWallet(state)
+		drawWallet(state, zone)
 		drawProgress(state)
 		drawDock(state)
 	end)

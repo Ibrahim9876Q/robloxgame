@@ -83,10 +83,10 @@ function AuraShrine.build(ctx: Build.Context)
 	local parent = Build.folder(ctx.geometry, "Aura Shrine")
 	local accent = Build.zone("aura_shrine").accent
 	local violet = Color3.fromRGB(165, 111, 255)
-	local center = Vector3.new(-181, 0, 0)
+	local center = Vector3.new(-207, 0, 0)
 	local pose = CFrame.lookAt(center, center + Vector3.xAxis)
 	local rng = Random.new(1641)
-	Build.region(ctx, "aura_shrine", Vector3.new(-185, 28, 0), Vector3.new(114, 85, 132))
+	Build.region(ctx, "aura_shrine", Vector3.new(-211, 28, 0), Vector3.new(114, 85, 132))
 
 	for step = 1, 4 do
 		local height = step * 0.8
@@ -94,8 +94,8 @@ function AuraShrine.build(ctx: Build.Context)
 			parent,
 			"Shrine Terrace",
 			center + Vector3.new(0, height, 0),
-			58 - step * 4,
-			47 - step * 3,
+			64 - step * 4,
+			52 - step * 3,
 			0.81,
 			Enum.Material.Slate,
 			if step % 2 == 0 then Build.slate else Build.charcoal
@@ -195,7 +195,7 @@ function AuraShrine.build(ctx: Build.Context)
 		end
 	end
 
-	Masonry.board(ctx, parent, "Titles", Vector3.new(-181, 0.25, -27), floor, accent)
+	Masonry.board(ctx, parent, "Titles", Vector3.new(-207, 0.25, -27), floor, accent)
 end
 
 return AuraShrine

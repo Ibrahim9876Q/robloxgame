@@ -1,57 +1,7 @@
 --!strict
-local fs = require("@lune/fs")
-local luau = require("@lune/luau")
-local Color3 = require("@lune/roblox").Color3
-
--- Supply the Roblox module tree to the same source files used in Studio.
-local function loadModule(path: string, scriptTree: { [string]: unknown }): unknown
-	return luau.load(fs.readFile("src/shared/" .. path .. ".luau"), {
-		debugName = path,
-		environment = {
-			script = scriptTree,
-			Color3 = Color3,
-			require = function(module: unknown)
-				return module
-			end,
-		},
-	})()
-end
-
-local types = {}
-local configTree: { [string]: unknown } = { Parent = { Types = types } }
-for _, name in
-	{
-		"Currencies",
-		"EssenceTiers",
-		"Fields",
-		"RuneMilestones",
-		"Runes",
-		"Titles",
-		"Upgrades",
-		"Zones",
-	}
-do
-	configTree[name] = loadModule("Config/" .. name, { Parent = { Parent = { Types = types } } })
-end
-local config = loadModule("Config/init", configTree)
-local bigNum = loadModule("Util/BigNum", { Parent = { Parent = { Types = types } } })
-local sharedTree: { [string]: unknown } =
-	{ Types = types, Config = config, Util = { BigNum = bigNum } }
-local formulas = loadModule("Formulas", { Parent = sharedTree })
-
-sharedTree.Formulas = formulas
-local statsModule = loadModule("Stats", { Parent = sharedTree })
-
+local Modules = require("./SharedModules")
 type Big = { m: number, e: number }
-type Profile = {
-	upgrades: { [string]: number },
-	runes: { [string]: number },
-	runesOpenedTotal: number,
-	titles: { [string]: number },
-	equippedTitle: string?,
-	ascensions: number,
-	essenceThisAscension: Big,
-}
+local Types = require("../src/shared/Types")
 type Derived = {
 	essenceTier: number,
 	essenceValue: Big,
@@ -78,9 +28,9 @@ type Derived = {
 	autoAscendUnlocked: boolean,
 	multipliers: { [string]: number },
 }
-local B = bigNum :: { new: (number) -> Big, toNumber: (Big) -> number }
-local S = statsModule :: { compute: (Profile) -> Derived }
-local C = config :: {
+local B = Modules.BigNum :: { new: (number) -> Big, toNumber: (Big) -> number }
+local S = (Modules.Stats :: unknown) :: { compute: (Types.PlayerData) -> Derived }
+local C = Modules.Config :: {
 	BASE_ESSENCE_VALUE: number,
 	BASE_SPAWN_INTERVAL: number,
 	BASE_SPAWN_AMOUNT: number,
@@ -120,14 +70,7 @@ local function close(actual: number, expected: number)
 	)
 end
 
-local data: Profile = {
-	upgrades = {},
-	runes = {},
-	runesOpenedTotal = 0,
-	titles = {},
-	ascensions = 0,
-	essenceThisAscension = B.new(0),
-}
+local data = Modules.ProfileSchema.new(0)
 local base = S.compute(data)
 assert(
 	base.essenceTier == 1 and not base.canAscend and not base.canTranscend,
@@ -146,7 +89,7 @@ assert(
 	base.fieldCapacity == C.BASE_FIELD_CAPACITY and base.collectRange == C.BASE_COLLECT_RANGE,
 	"Invalid base field settings"
 )
-assert(base.walkSpeed == C.BASE_WALK_SPEED, "Invalid base walk speed")
+assert(base.walkSpeed == C.BASE_WALK_SPEED + 2, "Invalid base walk speed")
 assert(
 	base.runeInterval == C.BASE_RUNE_INTERVAL and base.runeBulk == C.BASE_RUNE_BULK,
 	"Invalid base rune settings"
@@ -259,7 +202,7 @@ assert(
 	combined.collectRange == C.BASE_COLLECT_RANGE + 5,
 	"Collect range should include both upgrade boards"
 )
-assert(combined.walkSpeed == C.BASE_WALK_SPEED + 4, "Walk speed should include its upgrade")
+assert(combined.walkSpeed == C.BASE_WALK_SPEED + 6, "Walk speed should include its upgrade")
 close(
 	assert(combined.magnetInterval, "An upgraded magnet should have a pulse interval"),
 	C.MAGNET_BASE_INTERVAL - 3 * C.MAGNET_STEP

@@ -38,7 +38,7 @@ function Panel.new(
 			title,
 			UDim2.fromScale(if close then 0.76 else 0.93, if world then 0.87 else 0.80),
 			UDim2.fromScale(0.036, if world then 0.065 else 0.10),
-			if world then 84 else 46,
+			if world then 84 else Theme.typeSize.heading,
 			true
 		)
 	)
@@ -108,7 +108,7 @@ end
 
 export type Window = {
 	panel: Panel,
-	setOpen: (boolean, boolean) -> (),
+	setOpen: (boolean, boolean, (() -> ())?) -> (),
 }
 
 function Panel.window(parent: Frame, close: () -> ()): Window
@@ -128,25 +128,47 @@ function Panel.window(parent: Frame, close: () -> ()): Window
 	scaleRoot.AnchorPoint = Vector2.new(0.5, 0.5)
 	scaleRoot.ZIndex = 2
 	local viewportScale = Gui.scale(scaleRoot)
-	local panel =
-		Panel.new(scaleRoot, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), "", Theme.rare, close)
+	local group = Instance.new("CanvasGroup")
+	group.BackgroundTransparency = 1
+	group.Size = UDim2.fromScale(1, 1)
+	group.Parent = scaleRoot
+	local panel = Panel.new(
+		group,
+		UDim2.fromScale(0.975, 0.96),
+		UDim2.fromScale(0.0125, 0.017),
+		"",
+		Theme.rare,
+		close
+	)
 	panel.root.Active = true
 	local zoom = Gui.scale(panel.root)
 	local scope = Scope.new(parent)
 	local motion: Tween? = nil
 	local fade: Tween? = nil
 	local zoomTween: Tween? = nil
+	local blend: Tween? = nil
+	local completion: RBXScriptConnection? = nil
+	local aspect = Gui.aspect(scaleRoot, 820 / 570)
+	local restPosition = UDim2.fromScale(0.0125, 0.017)
+	local slidePosition = UDim2.fromScale(0.0125, 0.065)
 
 	local function resize()
 		local view = parent.AbsoluteSize
 		local portrait = view.X < view.Y
-		local w, h = if portrait then 532 else 820, if portrait then 650 else 570
+		local w, h =
+			if portrait then 532 else 820,
+			if portrait then 650 elseif view.Y < 460 then 470 else 570
+		aspect.AspectRatio = w / h
 		scaleRoot.Size = UDim2.fromOffset(w, h)
 		viewportScale.Scale = math.max(0.1, math.min((view.X - 20) / w, (view.Y - 20) / h, 1.18))
 	end
 	scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	scope.add(shade.Activated:Connect(close))
-	scope.onDestroy(function()
+	local function cancel()
+		if completion then
+			completion:Disconnect()
+			completion = nil
+		end
 		if motion then
 			motion:Cancel()
 		end
@@ -156,34 +178,45 @@ function Panel.window(parent: Frame, close: () -> ()): Window
 		if zoomTween then
 			zoomTween:Cancel()
 		end
-	end)
+		if blend then
+			blend:Cancel()
+		end
+	end
+	scope.onDestroy(cancel)
 	resize()
 	parent.Visible = false
 
-	local function setOpen(open: boolean, reduced: boolean)
-		if motion then
-			motion:Cancel()
-		end
-		if fade then
-			fade:Cancel()
-		end
-		if zoomTween then
-			zoomTween:Cancel()
-		end
+	local function setOpen(open: boolean, reduced: boolean, afterClose: (() -> ())?)
+		cancel()
 		if open then
 			parent.Visible = true
 			shade.BackgroundTransparency = if reduced then 0.37 else 1
-			zoom.Scale = if reduced then 1 else 0.91
-			panel.root.Position = if reduced
-				then UDim2.fromScale(0, 0)
-				else UDim2.fromScale(0, 0.065)
+			group.GroupTransparency = if reduced then 0 else 1
+			zoom.Scale = if reduced then 1 else 0.96
+			panel.root.Position = if reduced then restPosition else slidePosition
 			if not reduced then
-				motion = Theme.tween(panel.root, Theme.soft, { Position = UDim2.fromScale(0, 0) })
+				motion = Theme.tween(panel.root, Theme.soft, { Position = restPosition })
 				fade = Theme.tween(shade, Theme.soft, { BackgroundTransparency = 0.37 })
 				zoomTween = Theme.tween(zoom, Theme.pop, { Scale = 1 })
+				blend = Theme.tween(group, Theme.soft, { GroupTransparency = 0 })
 			end
-		else
+			return
+		end
+
+		local function hide()
 			parent.Visible = false
+			if afterClose then
+				afterClose()
+			end
+		end
+		if reduced then
+			hide()
+		else
+			motion = Theme.tween(panel.root, Theme.quick, { Position = slidePosition })
+			fade = Theme.tween(shade, Theme.quick, { BackgroundTransparency = 1 })
+			local exit = Theme.tween(group, Theme.quick, { GroupTransparency = 1 })
+			blend = exit
+			completion = exit.Completed:Once(hide)
 		end
 	end
 

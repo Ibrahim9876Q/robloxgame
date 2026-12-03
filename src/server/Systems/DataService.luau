@@ -6,8 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
-local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
+local ProfileSchema = require(Shared.ProfileSchema)
 local Types = require(Shared.Types)
 
 type Record = { [string]: unknown }
@@ -32,10 +32,8 @@ local STORE_NAME = "EssenceIncremental_v1"
 local LOCK_TIMEOUT = 30 * 60
 local SHUTDOWN_TIMEOUT = 25
 local ATTEMPTS = 5
-local MAX_SAFE_INTEGER = 2 ^ 53 - 1
 local JOB_ID = game.JobId
 local STUDIO = RunService:IsStudio()
-local MIGRATIONS: { [number]: (Record) -> Record } = {}
 
 local DataService = {}
 local sessions: { [number]: Session } = {}
@@ -45,126 +43,6 @@ local lifecycle: Lifecycle? = nil
 local store: GlobalDataStore? = nil
 local studioMemoryOnly = false
 local shuttingDown = false
-
-local function defaultProfile(): Types.PlayerData
-	return {
-		schemaVersion = Config.SCHEMA_VERSION,
-		currencies = {
-			essence = BigNum.zero(),
-			shards = BigNum.zero(),
-			energy = BigNum.zero(),
-			runeDust = BigNum.zero(),
-			aether = BigNum.zero(),
-		},
-		essenceThisAscension = BigNum.zero(),
-		essenceLifetime = BigNum.zero(),
-		upgrades = {},
-		ascensions = 0,
-		transcendences = 0,
-		zones = { pale_hollow = true },
-		runes = {},
-		runesOpenedTotal = 0,
-		titles = {},
-		titleRolls = 0,
-		settings = {
-			autoRoll = false,
-			reducedEffects = false,
-			hideOtherAuras = false,
-			autoAscend = false,
-		},
-		lastOnline = os.time(),
-		playTime = 0,
-	}
-end
-
-local function isWhole(value: unknown): boolean
-	return type(value) == "number"
-		and value >= 0
-		and value <= MAX_SAFE_INTEGER
-		and value == math.floor(value)
-end
-
-local function isCurrency(value: unknown): boolean
-	if type(value) ~= "table" then
-		return false
-	end
-	local m, e = (value :: Record).m, (value :: Record).e
-	return type(m) == "number"
-		and type(e) == "number"
-		and math.abs(e) < math.huge
-		and e == math.floor(e)
-		and ((m == 0 and e == 0) or (m >= 1 and m < 10))
-end
-
-local function isMap(value: unknown, validValue: (unknown) -> boolean): boolean
-	if type(value) ~= "table" then
-		return false
-	end
-	for key, item in value :: { [unknown]: unknown } do
-		if type(key) ~= "string" or not validValue(item) then
-			return false
-		end
-	end
-	return true
-end
-
-local function isBoolean(value: unknown): boolean
-	return type(value) == "boolean"
-end
-
-local function migrate(raw: unknown): Types.PlayerData?
-	if type(raw) ~= "table" then
-		return nil
-	end
-	local data = raw :: Record
-	local version = data.schemaVersion
-	if type(version) ~= "number" or not isWhole(version) or version > Config.SCHEMA_VERSION then
-		return nil
-	end
-	while version < Config.SCHEMA_VERSION do
-		local step = MIGRATIONS[version]
-		if not step then
-			return nil
-		end
-		data = step(table.clone(data))
-		version += 1
-		data.schemaVersion = version
-	end
-
-	local currencies, settings = data.currencies, data.settings
-	if type(currencies) ~= "table" or type(settings) ~= "table" then
-		return nil
-	end
-	for _, def in Config.Currencies do
-		if not isCurrency((currencies :: Record)[def.id]) then
-			return nil
-		end
-	end
-	local options = settings :: Record
-	local equipped = data.equippedTitle
-	if
-		not isBoolean(options.autoRoll)
-		or not isBoolean(options.autoAscend)
-		or not isBoolean(options.reducedEffects)
-		or not isBoolean(options.hideOtherAuras)
-		or (equipped ~= nil and type(equipped) ~= "string")
-		or not isWhole(data.ascensions)
-		or not isWhole(data.transcendences)
-		or not isWhole(data.runesOpenedTotal)
-		or not isWhole(data.titleRolls)
-		or not isWhole(data.lastOnline)
-		or not isWhole(data.playTime)
-		or not isCurrency(data.essenceThisAscension)
-		or not isCurrency(data.essenceLifetime)
-		or not isMap(data.upgrades, isWhole)
-		or not isMap(data.runes, isWhole)
-		or not isMap(data.titles, isWhole)
-		or not isMap(data.zones, isBoolean)
-	then
-		return nil
-	end
-	return (data :: unknown) :: Types.PlayerData
-end
 
 local function readLock(raw: unknown): Lock?
 	if type(raw) ~= "table" then
@@ -176,7 +54,7 @@ local function readLock(raw: unknown): Lock?
 		type(jobId) == "string"
 		and type(token) == "string"
 		and type(timestamp) == "number"
-		and isWhole(timestamp)
+		and ProfileSchema.isWhole(timestamp)
 	then
 		return { jobId = jobId, token = token, timestamp = timestamp }
 	end
@@ -240,28 +118,13 @@ local function update(
 	return nil, reason
 end
 
-local function snapshot(data: Types.PlayerData, timestamp: number): Types.PlayerData
-	local copy = table.clone(data)
-	copy.currencies = table.clone(data.currencies)
-	for _, def in Config.Currencies do
-		copy.currencies[def.id] = table.clone(data.currencies[def.id])
-	end
-	copy.essenceThisAscension = table.clone(data.essenceThisAscension)
-	copy.essenceLifetime = table.clone(data.essenceLifetime)
-	copy.upgrades = table.clone(data.upgrades)
-	copy.zones = table.clone(data.zones)
-	copy.runes = table.clone(data.runes)
-	copy.titles = table.clone(data.titles)
-	copy.settings = table.clone(data.settings)
-	copy.lastOnline = timestamp
-	return copy
-end
-
 local function save(session: Session, release: boolean): (Stored?, string?)
 	local data = session.data
 	assert(data, "Cannot save an unclaimed profile")
 	local finishedAt = session.endedAt
-	local copy = if finishedAt or not release then snapshot(data, finishedAt or os.time()) else nil
+	local copy = if finishedAt or not release
+		then ProfileSchema.snapshot(data, finishedAt or os.time())
+		else nil
 	return update(session, function(raw: unknown): (Stored?, string?)
 		local current = if type(raw) == "table" then raw :: Record else nil
 		local lock = if current then readLock(current.lock) else nil
@@ -281,7 +144,7 @@ local function finish(session: Session)
 	if data then
 		if session.memoryOnly then
 			if session.endedAt then
-				memoryProfiles[userId] = snapshot(data, session.endedAt)
+				memoryProfiles[userId] = ProfileSchema.snapshot(data, session.endedAt)
 			end
 		else
 			local saved, reason = save(session, true)
@@ -345,7 +208,7 @@ local function join(player: Player, callbacks: Lifecycle)
 			local lock: Lock? = nil
 			local data: Types.PlayerData?
 			if raw == nil then
-				data = defaultProfile()
+				data = ProfileSchema.new(now)
 			elseif type(raw) == "table" then
 				local current = raw :: Record
 				lock = readLock(current.lock)
@@ -359,7 +222,7 @@ local function join(player: Player, callbacks: Lifecycle)
 				then
 					return nil, "locked"
 				end
-				data = migrate(current.data)
+				data = ProfileSchema.migrate(current.data)
 			end
 			if not data then
 				return nil, "invalid profile"
@@ -376,7 +239,7 @@ local function join(player: Player, callbacks: Lifecycle)
 		end
 	end
 	if session.memoryOnly then
-		session.data = memoryProfiles[userId] or defaultProfile()
+		session.data = memoryProfiles[userId] or ProfileSchema.new(os.time())
 	end
 	local data = session.data
 	if data and not session.closing and not shuttingDown and player.Parent == Players then

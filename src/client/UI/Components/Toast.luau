@@ -44,13 +44,18 @@ function Toast.stack(parent: Frame): (string, Kind, Color3?, boolean?) -> ()
 		layer.Parent = row
 		local style = styles[kind] or styles.info
 		local tint = color or style.accent
-		local plaque = Gui.slab(
+		local plaque = Gui.tintedSlab(
 			layer,
 			"Message",
 			UDim2.fromScale(0.985, 0.91),
 			UDim2.fromScale(0.005, 0.015),
-			tint
+			tint,
+			kind == "rare"
 		)
+		local stripe =
+			Gui.frame(plaque, "Accent", UDim2.fromScale(0.015, 0.59), UDim2.fromScale(0.016, 0.205))
+		stripe.BackgroundColor3 = tint
+		Gui.corner(stripe, 5)
 		Icons.new(
 			plaque,
 			kind,

@@ -15,6 +15,9 @@ local UpgradeView = require(UI.UpgradeView)
 local RunesView = require(UI.RunesView)
 local TitlesView = require(UI.TitlesView)
 local StatsView = require(UI.StatsView)
+local ClassesView = require(UI.ClassesView)
+local GalaxyView = require(UI.GalaxyView)
+local Theme = require(UI.Theme)
 local Gui = require(UI.Components.Gui)
 local Panel = require(UI.Components.Panel)
 local Tabs = require(UI.Components.Tabs)
@@ -111,7 +114,59 @@ local builders: { [Navigation.PageId]: (Frame) -> Render } = {
 	end,
 	stats = StatsView.new,
 	settings = settings,
+	classes = ClassesView.new,
+	galaxy = GalaxyView.new,
 }
+
+local function stagger(content: Frame)
+	local function rows(container: GuiObject): { GuiObject }
+		local children: { GuiObject } = {}
+		for _, child in container:GetChildren() do
+			if child:IsA("GuiObject") and child.Visible then
+				table.insert(children, child)
+			end
+		end
+		for _, child in children do
+			if child:IsA("ScrollingFrame") or child.Name == "Boards" or #children == 1 then
+				local nested = rows(child)
+				if #nested > 1 then
+					return nested
+				end
+			end
+		end
+		return children
+	end
+
+	local scope = Scope.new(content)
+	local entries = rows(content)
+	table.sort(entries, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for index, entry in entries do
+		if index > 8 then
+			break
+		end
+		local existing = entry:FindFirstChildOfClass("UIScale")
+		local scale = existing or Gui.scale(entry)
+		local normal = scale.Scale
+		scale.Scale = normal * 0.93
+		local tween = Theme.tween(
+			scale,
+			TweenInfo.new(
+				0.25,
+				Enum.EasingStyle.Back,
+				Enum.EasingDirection.Out,
+				0,
+				false,
+				(index - 1) * 0.032
+			),
+			{ Scale = normal }
+		)
+		scope.onDestroy(function()
+			tween:Cancel()
+		end)
+	end
+end
 
 function Menu.init() end
 
@@ -133,10 +188,11 @@ function Menu.start()
 	end
 	local window: Panel.Window? = nil
 	local function close()
-		if window then
-			window.setOpen(false, false)
+		if window and selected then
+			selected = nil
+			draw = nil
+			window.setOpen(false, Theme.reduced(), clear)
 		end
-		clear()
 	end
 	local builtWindow = Panel.window(root, close)
 	window = builtWindow
@@ -162,6 +218,9 @@ function Menu.start()
 		render(state)
 		if opening then
 			builtWindow.setOpen(true, state.data.settings.reducedEffects)
+		end
+		if not state.data.settings.reducedEffects then
+			stagger(frame)
 		end
 	end))
 

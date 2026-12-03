@@ -66,23 +66,23 @@ function Terrain.build()
 	voxels.WaterWaveSize = 0.16
 	voxels.WaterWaveSpeed = 5
 
-	shelf(0, 4, 160, 168, 0, 28, Enum.Material.Basalt)
-	shelf(0, 4, 132, 143, 0, 8, Enum.Material.Slate)
-	shelf(0, -104, 36, 56, 0, 24, Enum.Material.Asphalt)
-	shelf(-104, 0, 56, 36, 0, 24, Enum.Material.Asphalt)
-	shelf(0, 112, 42, 56, 0, 24, Enum.Material.Asphalt)
-	shelf(0, -182, 132, 116, 0, 34, Enum.Material.Basalt)
-	shelf(0, -183, 94, 96, 0, 8, Enum.Material.Slate)
-	shelf(-182, 0, 116, 132, 0, 34, Enum.Material.Basalt)
-	shelf(-179, 0, 82, 96, 0, 8, Enum.Material.Slate)
-	shelf(0, 191, 132, 120, 0, 34, Enum.Material.Basalt)
-	shelf(0, 188, 104, 80, 0, 8, Enum.Material.Slate)
-	shelf(198, 0, 96, 128, 24, 65, Enum.Material.Basalt)
-	shelf(196, 0, 84, 98, 24, 10, Enum.Material.Slate)
-	voxels:FillBlock(CFrame.new(115, -19, 0), Vector3.new(76, 35, 36), Enum.Material.Basalt)
+	shelf(0, 4, 212, 204, 0, 30, Enum.Material.Basalt)
+	shelf(0, 4, 174, 170, 0, 8, Enum.Material.Slate)
+	shelf(0, -125, 46, 66, 0, 24, Enum.Material.Asphalt)
+	shelf(-126, 0, 68, 46, 0, 24, Enum.Material.Asphalt)
+	shelf(0, 134, 48, 66, 0, 24, Enum.Material.Asphalt)
+	shelf(0, -204, 132, 116, 0, 34, Enum.Material.Basalt)
+	shelf(0, -205, 110, 96, 0, 8, Enum.Material.Slate)
+	shelf(-208, 0, 116, 132, 0, 34, Enum.Material.Basalt)
+	shelf(-205, 0, 94, 108, 0, 8, Enum.Material.Slate)
+	shelf(0, 217, 132, 120, 0, 34, Enum.Material.Basalt)
+	shelf(0, 214, 112, 86, 0, 8, Enum.Material.Slate)
+	shelf(222, 0, 96, 128, 24, 65, Enum.Material.Basalt)
+	shelf(220, 0, 92, 108, 24, 10, Enum.Material.Slate)
+	voxels:FillBlock(CFrame.new(137, -19, 0), Vector3.new(80, 35, 46), Enum.Material.Basalt)
 	voxels:FillWedge(
-		CFrame.new(117, 10, 0) * CFrame.Angles(0, math.pi / 2, 0),
-		Vector3.new(30, 24, 72),
+		CFrame.new(137, 10, 0) * CFrame.Angles(0, math.pi / 2, 0),
+		Vector3.new(40, 24, 78),
 		Enum.Material.Slate
 	)
 
@@ -106,27 +106,18 @@ function Terrain.build()
 	local rng = Random.new(814)
 	for _, position in
 		{
-			Vector3.new(-126, 6, -117),
-			Vector3.new(-185, 10, -95),
-			Vector3.new(-231, 10, 43),
-			Vector3.new(-242, 14, -53),
-			Vector3.new(-174, 6, 91),
-			Vector3.new(-99, 6, 49),
-			Vector3.new(93, 10, -52),
-			Vector3.new(123, 12, -73),
-			Vector3.new(76, 10, -141),
-			Vector3.new(61, 11, -203),
-			Vector3.new(-66, 6, -211),
-			Vector3.new(-87, 8, -163),
-			Vector3.new(253, 27, -49),
-			Vector3.new(250, 23, 37),
-			Vector3.new(204, 25, 69),
-			Vector3.new(55, 6, 118),
-			Vector3.new(-65, 4, 126),
-			Vector3.new(-58, 5, 228),
-			Vector3.new(40, 6, 249),
-			Vector3.new(84, 10, 208),
-			Vector3.new(-76, 4, 81),
+			Vector3.new(-212, 10, -89),
+			Vector3.new(-257, 10, 43),
+			Vector3.new(-268, 14, -53),
+			Vector3.new(58, 11, -228),
+			Vector3.new(-66, 6, -233),
+			Vector3.new(-68, 7, -196),
+			Vector3.new(272, 25, -43),
+			Vector3.new(274, 24, 31),
+			Vector3.new(228, 25, 64),
+			Vector3.new(-58, 5, 255),
+			Vector3.new(40, 6, 273),
+			Vector3.new(66, 8, 238),
 		}
 	do
 		cliff(
@@ -138,17 +129,25 @@ function Terrain.build()
 		)
 	end
 
-	-- Distant ridge teeth provide a silhouette beyond the walks and remain below the sky ribbons.
-	for index = 0, 17 do
-		local angle = index * math.pi / 9
-		local radius = rng:NextNumber(322, 438)
-		local position = Vector3.new(math.cos(angle) * radius, -42, math.sin(angle) * radius - 36)
+	-- Deep facets hold the mainland's silhouette in the open space between bridges.
+	for _, base in
+		{
+			Vector3.new(-68, -31, 59),
+			Vector3.new(66, -35, 68),
+			Vector3.new(-77, -33, -61),
+			Vector3.new(79, -39, -67),
+			Vector3.new(-191, -39, 8),
+			Vector3.new(222, -43, 11),
+			Vector3.new(11, -39, 212),
+			Vector3.new(5, -41, -211),
+		}
+	do
 		cliff(
-			position,
-			rng:NextNumber(45, 82),
-			rng:NextNumber(88, 150),
-			rng:NextNumber(37, 71),
-			angle
+			base,
+			rng:NextNumber(39, 69),
+			rng:NextNumber(30, 46),
+			rng:NextNumber(40, 63),
+			rng:NextNumber(0, math.pi)
 		)
 	end
 

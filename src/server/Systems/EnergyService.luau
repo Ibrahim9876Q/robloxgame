@@ -11,10 +11,26 @@ local MAX_PAD_HEIGHT = 10
 
 local EnergyService = {}
 
-function EnergyService.isStandingOnPad(character: Model, pad: BasePart): boolean
+function EnergyService.getRoot(character: Model): BasePart?
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+		return nil
+	end
+	return root
+end
+
+function EnergyService.isInsideRegion(position: Vector3, region: BasePart): boolean
+	local point = region.CFrame:PointToObjectSpace(position)
+	local half = region.Size * 0.5
+	return math.abs(point.X) <= half.X
+		and math.abs(point.Y) <= half.Y
+		and math.abs(point.Z) <= half.Z
+end
+
+function EnergyService.isStandingOnPad(character: Model, pad: BasePart): boolean
+	local root = EnergyService.getRoot(character)
+	if not root then
 		return false
 	end
 	local frame = pad.CFrame

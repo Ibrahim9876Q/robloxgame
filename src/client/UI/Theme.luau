@@ -6,17 +6,20 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Types = require(Shared.Types)
 local BigNum = require(Shared.Util.BigNum)
+local StateController = require(script.Parent.Parent.Controllers.StateController)
 
 local Theme = {
-	ink = Color3.fromRGB(11, 13, 20),
-	surface = Color3.fromRGB(22, 25, 37),
-	raised = Color3.fromRGB(37, 42, 58),
-	line = Color3.fromRGB(75, 83, 106),
+	ink = Color3.fromRGB(7, 9, 19),
+	surface = Color3.fromRGB(16, 20, 36),
+	raised = Color3.fromRGB(28, 36, 57),
+	line = Color3.fromRGB(69, 82, 112),
 	text = Color3.fromRGB(247, 249, 255),
 	muted = Color3.fromRGB(181, 190, 213),
 	success = Color3.fromRGB(101, 245, 172),
 	error = Color3.fromRGB(255, 122, 144),
 	rare = Color3.fromRGB(226, 146, 255),
+	gold = Color3.fromRGB(255, 217, 128),
+	typeSize = table.freeze({ caption = 13, body = 18, value = 28, heading = 40 }),
 	display = Font.new(
 		"rbxasset://fonts/families/Montserrat.json",
 		Enum.FontWeight.Heavy,
@@ -63,6 +66,11 @@ end
 
 function Theme.balance(data: Types.PlayerData, id: Types.CurrencyId): Types.BigNum
 	return data.currencies[id]
+end
+
+function Theme.reduced(): boolean
+	local state = StateController.get()
+	return state ~= nil and state.data.settings.reducedEffects
 end
 
 function Theme.fraction(value: Types.BigNum, goal: Types.BigNum): number

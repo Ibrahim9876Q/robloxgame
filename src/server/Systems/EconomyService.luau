@@ -10,7 +10,7 @@ local Net = require(Shared.Net)
 local Signal = require(Shared.Util.Signal)
 local Types = require(Shared.Types)
 
-type Action = "BuyUpgrade" | "Ascend" | "Transcend" | "UnlockZone" | "SetSetting"
+type Action = "BuyUpgrade" | "Ascend" | "Transcend" | "SetSetting"
 type Bucket = { tokens: number, at: number }
 type NoticeKind = "info" | "success" | "error" | "rare"
 
@@ -28,7 +28,6 @@ local LIMITS: { [Action]: { rate: number, burst: number } } = {
 	BuyUpgrade = { rate = 8, burst = 5 },
 	Ascend = { rate = 2, burst = 2 },
 	Transcend = { rate = 2, burst = 2 },
-	UnlockZone = { rate = 3, burst = 2 },
 	SetSetting = { rate = 6, burst = 4 },
 }
 
@@ -223,32 +222,6 @@ local function bind()
 		)
 	end
 
-	local function unlockZone(player: Player, id: unknown, ...: unknown)
-		if not allow(player, "UnlockZone") or type(id) ~= "string" or select("#", ...) ~= 0 then
-			return
-		end
-		local def = zones[id]
-		local data = StateService.get(player)
-		if not def or not data or data.zones[id] then
-			return
-		end
-		if data.ascensions < def.ascensionsRequired then
-			notify(player, `{def.name} requires {def.ascensionsRequired} Ascensions.`, "error")
-			return
-		end
-		local cost = BigNum.new(def.cost)
-		if not StateService.canAfford(player, def.currency, cost) then
-			notify(player, `You cannot afford to unlock {def.name} yet.`, "error")
-			return
-		end
-		StateService.mutate(player, function(profile)
-			profile.currencies[def.currency] = BigNum.sub(profile.currencies[def.currency], cost)
-			profile.zones[id] = true
-		end)
-		Net.event("ZoneUnlocked"):FireClient(player, id)
-		notify(player, `{def.name} unlocked.`, "success", def.accent)
-	end
-
 	local function setSetting(player: Player, key: unknown, value: unknown, ...: unknown)
 		if not allow(player, "SetSetting") or type(value) ~= "boolean" or select("#", ...) ~= 0 then
 			return
@@ -287,7 +260,6 @@ local function bind()
 		end)
 	)
 	table.insert(connections, Net.event("Transcend").OnServerEvent:Connect(transcend))
-	table.insert(connections, Net.event("UnlockZone").OnServerEvent:Connect(unlockZone))
 	table.insert(connections, Net.event("SetSetting").OnServerEvent:Connect(setSetting))
 	offlineConnection = StateService.offlineEarned:Connect(function(player, amount)
 		notify(player, `While you were away · +{BigNum.format(amount)} Essence`, "info")

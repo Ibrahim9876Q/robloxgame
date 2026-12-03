@@ -4,7 +4,8 @@ local RunService = game:GetService("RunService")
 local Motion = {}
 
 type Update = (now: number) -> ()
-type Entry = { callback: Update, interval: number, nextUpdate: number }
+type Entry =
+	{ callback: Update, interval: number, nextUpdate: number, cleanup: RBXScriptConnection }
 
 local entries: { [Instance]: Entry } = {}
 local heartbeat: RBXScriptConnection?
@@ -18,17 +19,26 @@ function Motion.isReduced(): boolean
 	return reduced
 end
 
-function Motion.watch(owner: Instance, hz: number, callback: Update)
-	local now = os.clock()
-	callback(now)
-	entries[owner] = { callback = callback, interval = 1 / hz, nextUpdate = now + 1 / hz }
-	owner.Destroying:Once(function()
+function Motion.unwatch(owner: Instance)
+	local entry = entries[owner]
+	if entry then
 		entries[owner] = nil
-		if next(entries) == nil and heartbeat then
-			heartbeat:Disconnect()
-			heartbeat = nil
-		end
+		entry.cleanup:Disconnect()
+	end
+	if next(entries) == nil and heartbeat then
+		heartbeat:Disconnect()
+		heartbeat = nil
+	end
+end
+
+function Motion.watch(owner: Instance, hz: number, callback: Update)
+	Motion.unwatch(owner)
+	local now = os.clock()
+	local cleanup = owner.Destroying:Once(function()
+		Motion.unwatch(owner)
 	end)
+	entries[owner] =
+		{ callback = callback, interval = 1 / hz, nextUpdate = now + 1 / hz, cleanup = cleanup }
 	if not heartbeat then
 		heartbeat = RunService.Heartbeat:Connect(function()
 			local time = os.clock()
@@ -40,6 +50,7 @@ function Motion.watch(owner: Instance, hz: number, callback: Update)
 			end
 		end)
 	end
+	callback(now)
 end
 
 return Motion

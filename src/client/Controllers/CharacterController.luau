@@ -8,6 +8,31 @@ local Effects = require(Shared.Effects)
 
 local CharacterController = {}
 
+function CharacterController.getRoot(character: Model?): BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+		return root
+	end
+	return nil
+end
+
+-- Mirror the server's pad geometry for automatic requests.
+function CharacterController.isStandingOnPad(root: BasePart, pad: BasePart): boolean
+	local frame = pad.CFrame
+	local point = frame:PointToObjectSpace(root.Position)
+	local half = pad.Size * 0.5
+	if pad:IsA("Part") and pad.Shape == Enum.PartType.Cylinder then
+		local height = point.X * math.sign(frame.RightVector.Y) - half.X
+		return height >= 0 and height <= 10 and (point.Y / half.Y) ^ 2 + (point.Z / half.Z) ^ 2 <= 1
+	end
+	local height = point.Y * math.sign(frame.UpVector.Y) - half.Y
+	return height >= 0
+		and height <= 10
+		and math.abs(point.X) <= half.X
+		and math.abs(point.Z) <= half.Z
+end
+
 function CharacterController.init() end
 
 function CharacterController.start()

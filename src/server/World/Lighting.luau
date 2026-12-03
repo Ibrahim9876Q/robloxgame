@@ -96,14 +96,17 @@ end
 function WorldLighting.apply(world: Folder): Model
 	Lighting.ClockTime = 0.5
 	Lighting.GeographicLatitude = 57
-	-- tuned in Studio playtest: readable characters, still a dark night so neon pops
-	Lighting.Brightness = 1.8
-	Lighting.Ambient = Color3.fromRGB(62, 64, 88)
-	Lighting.OutdoorAmbient = Color3.fromRGB(78, 80, 108)
+	-- Lift the ambient floor and use about a third of a stop more exposure.
+	Lighting.Brightness = 1.9
+	Lighting.Ambient = Color3.fromRGB(78, 80, 110)
+	Lighting.OutdoorAmbient = Color3.fromRGB(98, 100, 135)
 	Lighting.ColorShift_Top = Color3.fromRGB(20, 25, 43)
 	Lighting.EnvironmentDiffuseScale = 0.62
 	Lighting.EnvironmentSpecularScale = 0.76
-	Lighting.ExposureCompensation = -0.15
+	Lighting.ExposureCompensation = 0.17
+	Lighting.FogColor = Color3.fromRGB(40, 48, 77)
+	Lighting.FogStart = 180
+	Lighting.FogEnd = 1400
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.48
 
@@ -125,11 +128,11 @@ function WorldLighting.apply(world: Folder): Model
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 	atmosphere.Name = "Indigo Night"
-	atmosphere.Color = Color3.fromRGB(24, 30, 53)
-	atmosphere.Decay = Color3.fromRGB(12, 10, 32)
-	atmosphere.Density = 0.18
+	atmosphere.Color = Color3.fromRGB(33, 40, 68)
+	atmosphere.Decay = Color3.fromRGB(17, 16, 42)
+	atmosphere.Density = 0.135
 	atmosphere.Offset = 0.16
-	atmosphere.Haze = 0.32
+	atmosphere.Haze = 0.24
 	atmosphere.Glare = 0
 	atmosphere.Parent = Lighting
 
@@ -144,7 +147,7 @@ function WorldLighting.apply(world: Folder): Model
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "Midnight Grade"
 	grade.Brightness = 0.018
-	grade.Contrast = 0.06
+	grade.Contrast = 0.035
 	grade.Saturation = -0.06
 	grade.TintColor = Color3.fromRGB(239, 246, 255)
 	grade.Parent = Lighting
@@ -161,8 +164,8 @@ function WorldLighting.apply(world: Folder): Model
 		ribbon(
 			model,
 			index,
-			Vector3.new(-342 + row * 17, 47 + row * 16, -212 - row * 29),
-			Vector3.new(332 - row * 11, 61 + row * 17, -151 - row * 33),
+			Vector3.new(-425 + row * 17, 171 + row * 16, -262 - row * 29),
+			Vector3.new(433 - row * 11, 184 + row * 17, -201 - row * 33),
 			53 + row * 6
 		)
 	end

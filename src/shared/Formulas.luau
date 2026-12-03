@@ -7,6 +7,7 @@ local Formulas = {}
 local ZERO = BigNum.zero()
 local ONE = BigNum.one()
 local TRANSCEND_REQUIREMENT = BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT)
+local MAX_FINITE_NUMBER = 1.7976931348623157e308
 
 local function growthPower(growth: number, levels: number): Types.BigNum
 	local power = growth ^ levels
@@ -16,6 +17,83 @@ end
 function Formulas.upgradeCost(def: Types.UpgradeDef, level: number): Types.BigNum
 	local base = BigNum.new(def.baseCost)
 	return BigNum.mul(base, growthPower(def.costGrowth, level))
+end
+
+function Formulas.galaxyTotalLevel(galaxy: Types.GalaxyState): number
+	local total = galaxy.level
+	for stage = 1, galaxy.stage - 1 do
+		total += Config.Space.GALAXY_STAGES[stage].maxLevel
+	end
+	return total
+end
+
+function Formulas.galaxyLevelXp(stage: number, level: number): Types.BigNum
+	local def = Config.Space.GALAXY_STAGES[stage]
+	return BigNum.mul(BigNum.new(def.xpBase), growthPower(def.xpGrowth, level))
+end
+
+function Formulas.treeNodeCost(
+	def: Types.TreeNodeDef,
+	level: number
+): { { currency: Types.CurrencyId, amount: Types.BigNum } }
+	local costs = {}
+	for i, cost in def.costs do
+		costs[i] = {
+			currency = cost.currency,
+			amount = BigNum.mul(BigNum.new(cost.base), growthPower(cost.growth, level)),
+		}
+	end
+	return costs
+end
+
+function Formulas.requirementProgress(
+	data: Types.PlayerData,
+	req: Types.UnlockRequirement
+): (number, number, boolean)
+	local target = req.amount
+	local current = 0
+	if req.kind == "free" then
+		return target, target, true
+	elseif req.kind == "lifetimeEssence" then
+		local essence = data.essenceLifetime
+		return math.min(BigNum.toNumber(essence), MAX_FINITE_NUMBER),
+			target,
+			BigNum.gte(essence, BigNum.new(target))
+	elseif req.kind == "ascensions" then
+		current = data.ascensions
+	elseif req.kind == "transcendences" then
+		current = data.transcendences
+	elseif req.kind == "galaxyLevel" then
+		current = Formulas.galaxyTotalLevel(data.galaxy)
+	elseif req.kind == "treeNodes" then
+		for _, level in data.trees do
+			if level >= 1 then
+				current += 1
+			end
+		end
+	end
+	return current, target, current >= target
+end
+
+-- log(1 + x) loses small positive balances to rounding when computed via BigNum.add.
+local function logOnePlus(amount: Types.BigNum): number
+	if amount.m <= 0 then
+		return 0
+	elseif amount.e < -8 then
+		return BigNum.toNumber(amount) / math.log(10)
+	end
+	return BigNum.log10(BigNum.add(ONE, amount))
+end
+
+function Formulas.voidGain(amount: Types.BigNum, voidMult: number): Types.BigNum
+	return BigNum.mulNum(
+		BigNum.pow(BigNum.new(logOnePlus(amount)), Config.Space.VOID_EXPONENT),
+		voidMult
+	)
+end
+
+function Formulas.auraPower(essence: Types.BigNum, bonus: number): number
+	return math.clamp(logOnePlus(essence) / Config.Space.AURA_POWER_LOG_CAP + bonus, 0, 1)
 end
 
 local function totalCost(first: Types.BigNum, growth: number, levels: number): Types.BigNum
@@ -136,6 +214,9 @@ local ADDITIVE_RUNE_STATS: { [Types.StatId]: boolean } = {
 	walkSpeed = true,
 	magnetLevel = true,
 	runeBulk = true,
+	starCapacity = true,
+	siphonRange = true,
+	auraPower = true,
 }
 
 function Formulas.isAdditiveRuneStat(stat: Types.StatId): boolean

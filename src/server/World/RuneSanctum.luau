@@ -50,30 +50,30 @@ end
 function RuneSanctum.build(ctx: Build.Context)
 	local parent = Build.folder(ctx.geometry, "Rune Sanctum")
 	local accent = Build.zone("rune_sanctum").accent
-	local center = Vector3.new(0, 0.13, -180)
+	local center = Vector3.new(0, 0.13, -202)
 	local rng = Random.new(3210)
-	Build.region(ctx, "rune_sanctum", Vector3.new(0, 28, -183), Vector3.new(132, 82, 110))
+	Build.region(ctx, "rune_sanctum", Vector3.new(0, 28, -205), Vector3.new(132, 82, 110))
 
-	Masonry.circle(parent, center, 14, accent, "RuneAltar")
-	Build.pad(ctx, "RuneAltar", center + Vector3.new(0, 0.06, 0), 14)
+	Masonry.circle(parent, center, 16, accent, "RuneAltar")
+	Build.pad(ctx, "RuneAltar", center + Vector3.new(0, 0.06, 0), 16)
 	Build.ring(
 		parent,
 		"Sanctum Concentric Inlay",
 		center,
-		18.8,
+		20.8,
 		24,
 		0.21,
 		0.08,
 		Enum.Material.Metal,
 		Build.ash
 	)
-	Masonry.path(parent, Vector3.new(0, 0.08, -146), Vector3.new(0, 0.08, -164), 14)
-	Masonry.path(parent, Vector3.new(0, 0.08, -196), Vector3.new(0, 0.08, -219), 14)
+	Masonry.path(parent, Vector3.new(0, 0.08, -168), Vector3.new(0, 0.08, -184), 14)
+	Masonry.path(parent, Vector3.new(0, 0.08, -220), Vector3.new(0, 0.08, -241), 14)
 
 	for index = 0, 11 do
 		local angle = (index + 0.5) * math.pi / 6
 		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local base = center + radial * 24
+		local base = center + radial * 26
 		local height = rng:NextNumber(6.2, 12.5)
 		local width = rng:NextNumber(2.75, 3.45)
 		local frame = CFrame.lookAt(base, center) * CFrame.Angles(0, 0, rng:NextNumber(-0.17, 0.17))
@@ -93,17 +93,17 @@ function RuneSanctum.build(ctx: Build.Context)
 		end
 	end
 
-	Masonry.board(ctx, parent, "RuneUpgrades", Vector3.new(-23, 0.28, -208), center, accent)
-	Masonry.board(ctx, parent, "RuneIndex", Vector3.new(23, 0.28, -208), center, accent)
+	Masonry.board(ctx, parent, "RuneUpgrades", Vector3.new(-23, 0.28, -231), center, accent)
+	Masonry.board(ctx, parent, "RuneIndex", Vector3.new(23, 0.28, -231), center, accent)
 	for _, side in { -1, 1 } do
 		Props.arch(
 			parent,
-			CFrame.new(side * 42, 0, -180) * CFrame.Angles(0, side * math.pi / 2, 0),
+			CFrame.new(side * 42, 0, -202) * CFrame.Angles(0, side * math.pi / 2, 0),
 			5.1,
 			5.9,
 			1.3
 		)
-		for _, z in { -148, -165, -196, -220 } do
+		for _, z in { -170, -187, -220, -242 } do
 			local spot = Vector3.new(side * rng:NextNumber(39, 52), 0, z)
 			Props.crystalTree(parent, spot, rng:NextNumber(11, 19), rng)
 			Props.rock(parent, spot + Vector3.new(3, 0, -2), 1.35, rng)

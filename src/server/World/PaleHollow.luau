@@ -11,14 +11,14 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	local accent = Build.zone("pale_hollow").accent
 	local rng = Random.new(207)
 	local origin = Vector3.zero
-	Masonry.field(ctx, parent, "pale_field", origin, 80, accent)
-	Build.region(ctx, "pale_hollow", Vector3.new(0, 28, 3), Vector3.new(198, 90, 198))
+	Masonry.field(ctx, parent, "pale_field", origin, 92, accent)
+	Build.region(ctx, "pale_hollow", Vector3.new(0, 28, 3), Vector3.new(214, 90, 208))
 	Masonry.deck(
 		parent,
 		"Spawn Plaza",
-		Vector3.new(0, 0.14, 54),
-		22.5,
-		19,
+		Vector3.new(0, 0.14, 63),
+		63,
+		29,
 		1.1,
 		Enum.Material.Slate,
 		Build.slate,
@@ -28,7 +28,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Size = Vector3.new(8, 0.5, 8)
-	spawn.CFrame = CFrame.lookAt(Vector3.new(0, 0.35, 54), Vector3.new(17.5, 0.35, 18))
+	spawn.CFrame = CFrame.lookAt(Vector3.new(0, 0.35, 63), Vector3.new(12, 0.35, 18))
 	spawn.Anchored = true
 	spawn.CanCollide = false
 	spawn.CanTouch = false
@@ -42,7 +42,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	Build.ring(
 		parent,
 		"Arrival Seal",
-		Vector3.new(0, 0.20, 54),
+		Vector3.new(0, 0.20, 63),
 		5.25,
 		12,
 		0.2,
@@ -53,7 +53,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	Build.ring(
 		parent,
 		"Arrival Seal Outer",
-		Vector3.new(0, 0.2, 54),
+		Vector3.new(0, 0.2, 63),
 		6.08,
 		8,
 		0.24,
@@ -63,38 +63,49 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 		math.pi / 8
 	)
 	for _, side in { -1, 1 } do
-		Props.lantern(parent, Vector3.new(7.8 * side, 0, 53), accent, true)
+		Props.lantern(parent, Vector3.new(9.8 * side, 0.14, 62), accent, true)
+		Build.stroke(
+			parent,
+			"Spawn Plaza Inlay",
+			Vector3.new(side * 30.6, 0.185, 50),
+			Vector3.new(side * 30.6, 0.185, 76),
+			0.27,
+			0.06,
+			Enum.Material.Neon,
+			accent
+		)
 	end
 
 	local boards = {
-		{ id = "EssenceUpgrades", position = Vector3.new(-26, 0.28, -46) },
-		{ id = "Ascend", position = Vector3.new(26, 0.28, -46) },
-		{ id = "AscensionUpgrades", position = Vector3.new(46, 0.28, -27) },
+		{ id = "EssenceUpgrades", position = Vector3.new(-32, 0.28, -55) },
+		{ id = "Ascend", position = Vector3.new(32, 0.28, -55) },
+		{ id = "AscensionUpgrades", position = Vector3.new(58, 0.28, -26) },
 	}
 	for _, board in boards do
 		Masonry.board(ctx, parent, board.id, board.position, origin, accent)
 	end
+	Masonry.board(ctx, parent, "Classes", Vector3.new(-28, 0.14, 62), Vector3.new(0, 0, 62), accent)
 
 	for _, spot in
 		{
 			Vector3.new(-54, 0, 20),
-			Vector3.new(-62, 0, 38),
-			Vector3.new(-45, 0, 59),
-			Vector3.new(-25, 0, 72),
-			Vector3.new(29, 0, 69),
-			Vector3.new(59, 0, 47),
-			Vector3.new(63, 0, 24),
-			Vector3.new(66, 0, -26),
-			Vector3.new(53, 0, -47),
-			Vector3.new(40, 0, -68),
+			Vector3.new(-72, 0, 24),
+			Vector3.new(-45, 0, 53),
+			Vector3.new(-36, 0, 80),
+			Vector3.new(33, 0, 66),
+			Vector3.new(54, 0, 61),
+			Vector3.new(65, 0, 17),
+			Vector3.new(59, 0, -45),
+			Vector3.new(80, 0, -16),
+			Vector3.new(31, 0, -77),
 			Vector3.new(21, 0, -67),
 			Vector3.new(-29, 0, -67),
 			Vector3.new(-48, 0, -35),
-			Vector3.new(-70, 0, -31),
-			Vector3.new(-60, 0, 66),
-			Vector3.new(60, 0, 68),
-			Vector3.new(72, 0, 55),
-			Vector3.new(-20, 0, 50),
+			Vector3.new(-67, 0, -17),
+			Vector3.new(-67, 0, 70),
+			Vector3.new(55, 0, 83),
+			Vector3.new(79, 0, 67),
+			Vector3.new(-27, 0, 48),
 		}
 	do
 		Props.crystalTree(parent, spot, rng:NextNumber(12, 27), rng)

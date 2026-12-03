@@ -13,12 +13,27 @@ export type ProgressBar = {
 function ProgressBar.new(parent: Instance, size: UDim2, position: UDim2): ProgressBar
 	local root = Gui.frame(parent, "Progress", size, position)
 	root.BackgroundColor3 = Theme.ink
+	root.BackgroundTransparency = 0.16
 	Gui.corner(root, 10)
 	Gui.stroke(root, Theme.line, 2, 0.3)
 	local fill = Gui.frame(root, "Fill", UDim2.fromScale(0, 1))
 	fill.BackgroundColor3 = Color3.new(1, 1, 1)
 	Gui.corner(fill, 10)
 	local gradient = Gui.gradient(fill, Theme.success, Theme.surface, 12)
+	local glow = Gui.stroke(fill, Theme.success, 3, 0.75)
+	local shine = Gui.frame(fill, "Shimmer", UDim2.fromScale(1, 1))
+	shine.BackgroundColor3 = Theme.text
+	Gui.corner(shine, 10)
+	local sweep = Gui.gradient(shine, Theme.text, Theme.text, 14)
+	sweep.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.38, 1),
+		NumberSequenceKeypoint.new(0.5, 0.73),
+		NumberSequenceKeypoint.new(0.65, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	sweep.Offset = Vector2.new(-1.2, 0)
+	fill.Visible = false
 	local label =
 		Gui.text(root, "", UDim2.fromScale(0.95, 0.96), UDim2.fromScale(0.025, 0.02), 17, true)
 	label.TextStrokeTransparency = 0.32
@@ -26,9 +41,14 @@ function ProgressBar.new(parent: Instance, size: UDim2, position: UDim2): Progre
 	local lastAccent: Color3? = nil
 	local lastEdge: Color3? = nil
 	local tween: Tween? = nil
+	local shimmer: Tween? = nil
+	local nextShimmer = 0
 	Scope.new(root).onDestroy(function()
 		if tween then
 			tween:Cancel()
+		end
+		if shimmer then
+			shimmer:Cancel()
 		end
 	end)
 
@@ -40,12 +60,25 @@ function ProgressBar.new(parent: Instance, size: UDim2, position: UDim2): Progre
 			if lastAccent ~= accent or lastEdge ~= edge then
 				lastAccent, lastEdge = accent, edge
 				gradient.Color =
-					ColorSequence.new(accent:Lerp(Theme.ink, 0.4), edge:Lerp(Theme.ink, 0.48))
+					ColorSequence.new(accent:Lerp(Theme.ink, 0.53), edge:Lerp(Theme.ink, 0.22))
+				glow.Color = edge
+			end
+			if instant then
+				if shimmer then
+					shimmer:Cancel()
+					shimmer = nil
+				end
+				sweep.Offset = Vector2.new(-1.2, 0)
+			elseif fraction > 0 and os.clock() >= nextShimmer then
+				nextShimmer = os.clock() + 3.1
+				sweep.Offset = Vector2.new(-1.2, 0)
+				shimmer = Theme.tween(sweep, TweenInfo.new(1.2), { Offset = Vector2.new(1.2, 0) })
 			end
 			if fraction == lastFraction and not instant then
 				return
 			end
 			lastFraction = fraction
+			fill.Visible = fraction > 0
 			if tween then
 				tween:Cancel()
 			end

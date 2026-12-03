@@ -176,17 +176,94 @@ local magnet = {
 	glow(0.72, 0.22, 0.17, 0.15),
 }
 
+local moon = {
+	piece(0.46, 0.51, 0.66, 0.66, 0, 0.5, "ring"),
+	piece(0.34, 0.54, 0.21, 0.45, 21, 0.5),
+	glow(0.44, 0.38, 0.13, 0.13),
+	gem(0.79, 0.24, 0.14, true),
+}
+
+local nebula = {
+	piece(0.50, 0.50, 0.80, 0.37, -30, 0.50, "ring"),
+	piece(0.49, 0.51, 0.78, 0.32, 29, 0.50, "ring"),
+	gem(0.50, 0.50, 0.23, true),
+	gem(0.25, 0.64, 0.16),
+	gem(0.76, 0.41, 0.14),
+}
+
+local comet = {
+	piece(0.45, 0.45, 0.74, 0.09, 43, 0.5),
+	piece(0.32, 0.49, 0.52, 0.055, 43, 0.5, "shine"),
+	gem(0.68, 0.65, 0.29, true),
+}
+
+local sun: { Shape } = { glow(0.5, 0.5, 0.38, 0.38) }
+for index = 0, 7 do
+	local angle = index * math.pi / 4
+	table.insert(
+		sun,
+		piece(
+			0.5 + 0.38 * math.cos(angle),
+			0.5 + 0.38 * math.sin(angle),
+			0.16,
+			0.065,
+			math.deg(angle),
+			0.5
+		)
+	)
+end
+
+local singularity = {
+	piece(0.50, 0.50, 0.83, 0.29, -28, 0.50, "ring"),
+	piece(0.50, 0.50, 0.53, 0.53, 0, 0.50, "ring"),
+	glow(0.50, 0.50, 0.16, 0.16),
+}
+
+local constellation = {
+	piece(0.36, 0.52, 0.38, 0.07, -55, 0.5),
+	piece(0.64, 0.45, 0.36, 0.07, 44, 0.5),
+	gem(0.25, 0.68, 0.18),
+	gem(0.48, 0.33, 0.25, true),
+	gem(0.77, 0.57, 0.16),
+	gem(0.78, 0.23, 0.11, true),
+}
+
+local quasar = {
+	piece(0.50, 0.50, 0.38, 0.38, 0, 0.50, "ring"),
+	piece(0.50, 0.50, 0.73, 0.11, -35, 0.50, "shine"),
+	gem(0.50, 0.50, 0.21, true),
+	gem(0.80, 0.29, 0.14),
+	gem(0.20, 0.71, 0.14),
+}
+
 local shapes: { [string]: { Shape } } = {
 	essence = essence,
 	shards = diamond,
 	energy = bolt,
 	runeDust = cluster,
 	aether = star,
+	stardust = sparkle,
+	moonstone = moon,
+	nebulaGas = nebula,
+	cometShards = comet,
+	solarFlux = sun,
+	voidMatter = singularity,
+	starlight = constellation,
+	quasarCores = quasar,
 	upgrades = arrow,
 	runes = cluster,
 	titles = crown,
 	stats = bars,
 	settings = gear,
+	classes = shield,
+	galaxy = {
+		piece(0.5, 0.5, 0.86, 0.39, -34, 0.5, "ring"),
+		gem(0.5, 0.5, 0.29, true),
+		glow(0.78, 0.32, 0.17, 0.17),
+		gem(0.24, 0.72, 0.12),
+	},
+	plus = { glow(0.5, 0.5, 0.66, 0.13), glow(0.5, 0.5, 0.13, 0.66) },
+	minus = { glow(0.5, 0.5, 0.66, 0.13) },
 	locked = lock,
 	close = cross,
 	success = check,

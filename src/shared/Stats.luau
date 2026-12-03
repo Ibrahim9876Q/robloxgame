@@ -5,13 +5,19 @@ local Formulas = require(script.Parent.Formulas)
 local Types = require(script.Parent.Types)
 
 local Stats = {}
+local Space = Config.Space
 local ASCEND_REQUIREMENT = table.freeze(BigNum.new(Config.ASCEND_REQUIREMENT))
 local TRANSCEND_REQUIREMENT = table.freeze(BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT))
 local titleMultipliers: { [string]: number } = {}
 for _, title in Config.Titles do
 	titleMultipliers[title.id] = title.essenceMult
 end
+local classBonuses: { [Types.ClassId]: Types.UpgradeEffect } = {}
+for _, class in Config.Classes do
+	classBonuses[class.id] = class.bonus
+end
 
+local ESSENCE: Types.CurrencyId = "essence"
 local BASE_STATS: { [string]: number } = table.freeze({
 	essenceMult = 1,
 	spawnSpeed = 1,
@@ -33,7 +39,61 @@ local BASE_STATS: { [string]: number } = table.freeze({
 	aetherMult = 1,
 	keepEssenceUpgrades = 0,
 	autoAscend = 0,
+	stardustMult = 1,
+	starSpawnSpeed = 1,
+	starCapacity = Space.BASE_STAR_CAPACITY,
+	galaxyFeedMult = 1,
+	moonstoneMult = 1,
+	mineSpeed = 1,
+	nebulaMult = 1,
+	siphonRange = Space.BASE_SIPHON_RANGE,
+	cometMult = 1,
+	cometFrequency = 1,
+	solarMult = 1,
+	voidMult = 1,
+	starlightMult = 1,
+	quasarMult = 1,
+	auraPower = 0,
 })
+
+local function applyEffect(values: { [string]: number }, effect: Types.UpgradeEffect, level: number)
+	local stat = effect.stat
+	if effect.kind == "mult" then
+		values[stat] *= effect.perLevel ^ level
+	elseif effect.kind == "add" then
+		values[stat] += effect.perLevel * level
+	else
+		values[stat] = 1
+	end
+end
+
+local function spaceStats(values: { [string]: number }, galaxyStage: number): Types.SpaceStats
+	return {
+		stardustValue = BigNum.new(Space.BASE_STARDUST_VALUE * values.stardustMult),
+		starSpawnInterval = math.max(
+			Space.MIN_STAR_INTERVAL,
+			Space.BASE_STAR_INTERVAL / values.starSpawnSpeed
+		),
+		starCapacity = values.starCapacity,
+		galaxyFeedMult = values.galaxyFeedMult,
+		moonstonePerHit = BigNum.new(Space.BASE_MOONSTONE_PER_HIT * values.moonstoneMult),
+		mineInterval = math.max(
+			Space.MIN_MINE_INTERVAL,
+			Space.BASE_MINE_INTERVAL / values.mineSpeed
+		),
+		nebulaPerSecond = BigNum.new(Space.BASE_NEBULA_PER_SECOND * values.nebulaMult),
+		siphonRange = values.siphonRange,
+		cometValue = BigNum.new(Space.BASE_COMET_VALUE * values.cometMult),
+		cometInterval = math.max(
+			Space.MIN_COMET_INTERVAL,
+			Space.BASE_COMET_INTERVAL / values.cometFrequency
+		),
+		solarPerSecond = BigNum.new(Space.BASE_SOLAR_PER_SECOND * values.solarMult),
+		voidMult = values.voidMult,
+		starlightPerConstellation = BigNum.new(Space.BASE_STARLIGHT * values.starlightMult),
+		quasarPerEvolve = BigNum.new(Space.GALAXY_STAGES[galaxyStage].quasar * values.quasarMult),
+	}
+end
 
 local function collectionMultiplier(counts: { [string]: number }, bonus: number): number
 	local uniqueCount = 0
@@ -50,17 +110,21 @@ function Stats.compute(data: Types.PlayerData): Types.DerivedStats
 	for _, def in Config.Upgrades do
 		local level = math.clamp(data.upgrades[def.id] or 0, 0, def.maxLevel)
 		if level > 0 then
-			local effect = def.effect
-			local stat: Types.StatId = effect.stat
-			if effect.kind == "mult" then
-				values[stat] *= effect.perLevel ^ level
-			elseif effect.kind == "add" then
-				values[stat] += effect.perLevel * level
-			else
-				values[stat] = 1
+			applyEffect(values, def.effect, level)
+		end
+	end
+	if next(data.trees) then
+		for _, def in Config.Trees do
+			local owned = data.trees[def.id] or 0
+			if owned > 0 then
+				applyEffect(values, def.effect, math.min(owned, def.maxLevel))
 			end
 		end
 	end
+	applyEffect(values, classBonuses[data.classId], 1)
+	values.essenceMult *= 1 + Space.GALAXY_ESSENCE_BONUS_PER_LEVEL * Formulas.galaxyTotalLevel(
+		data.galaxy
+	)
 
 	for _, def in Config.Runes do
 		local count = data.runes[def.id] or 0
@@ -103,6 +167,11 @@ function Stats.compute(data: Types.PlayerData): Types.DerivedStats
 	values.collectRange = math.max(Config.BASE_COLLECT_RANGE, values.collectRange)
 	values.walkSpeed = math.max(Config.BASE_WALK_SPEED, values.walkSpeed)
 	values.runeBulk = math.max(Config.BASE_RUNE_BULK, math.floor(values.runeBulk))
+	values.starCapacity = math.clamp(
+		math.floor(values.starCapacity),
+		Space.BASE_STAR_CAPACITY,
+		Space.MAX_STAR_CAPACITY
+	)
 
 	local magnetInterval: number? = nil
 	if values.magnetLevel > 0 then
@@ -146,8 +215,9 @@ function Stats.compute(data: Types.PlayerData): Types.DerivedStats
 		keepSpawnUpgrades = values.keepSpawnUpgrades > 0,
 		keepEssenceUpgrades = values.keepEssenceUpgrades > 0,
 		autoAscendUnlocked = values.autoAscend > 0,
-		-- All keys come from the base stats and stat IDs in Config.
 		multipliers = (values :: unknown) :: { [Types.StatId]: number },
+		space = spaceStats(values, data.galaxy.stage),
+		auraPower = Formulas.auraPower(data.currencies[ESSENCE], values.auraPower),
 	}
 end
 

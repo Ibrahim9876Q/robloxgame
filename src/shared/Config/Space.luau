@@ -15,13 +15,13 @@ local Space = {
 	-- needs xpBase * xpGrowth^level. At maxLevel the stage can Evolve: level -> 0, stage + 1,
 	-- grants quasarCores and opens the next ring of the galaxy tree.
 	GALAXY_STAGES = table.freeze({
-		{ name = "Dust Cloud", maxLevel = 10, xpBase = 40, xpGrowth = 1.45, quasar = 1 },
-		{ name = "Protostar Nebula", maxLevel = 15, xpBase = 2.5e3, xpGrowth = 1.4, quasar = 3 },
-		{ name = "Spiral Galaxy", maxLevel = 20, xpBase = 4e5, xpGrowth = 1.38, quasar = 8 },
-		{ name = "Quasar Heart", maxLevel = 25, xpBase = 9e7, xpGrowth = 1.36, quasar = 20 },
-		{ name = "Cosmic Web", maxLevel = 30, xpBase = 3e10, xpGrowth = 1.35, quasar = 50 },
+		{ name = "Dust Cloud", maxLevel = 10, xpBase = 16, xpGrowth = 1.28, quasar = 1 },
+		{ name = "Protostar Nebula", maxLevel = 15, xpBase = 300, xpGrowth = 1.22, quasar = 3 },
+		{ name = "Spiral Galaxy", maxLevel = 20, xpBase = 9e4, xpGrowth = 1.22, quasar = 8 },
+		{ name = "Quasar Heart", maxLevel = 25, xpBase = 1.5e6, xpGrowth = 1.20, quasar = 20 },
+		{ name = "Cosmic Web", maxLevel = 30, xpBase = 3.5e6, xpGrowth = 1.22, quasar = 50 },
 	}),
-	GALAXY_ESSENCE_BONUS_PER_LEVEL = 0.05, -- x(1 + this) essence per total galaxy level
+	GALAXY_ESSENCE_BONUS_PER_LEVEL = 0.05, -- multiplier = 1 + this * total galaxy level
 
 	-- Lunar Crater: moon rock nodes respawn per player
 	MOON_NODE_COUNT = 10,
@@ -29,6 +29,7 @@ local Space = {
 	MOON_NODE_RESPAWN = 12, -- seconds
 	BASE_MOONSTONE_PER_HIT = 1,
 	BASE_MINE_INTERVAL = 0.35,
+	MIN_MINE_INTERVAL = 0.12,
 	MINE_RANGE = 10, -- studs from node centre
 
 	-- Nebula Drift: wisps drift through the drift field; stand within siphonRange to drain them
@@ -49,6 +50,7 @@ local Space = {
 
 	-- Void Singularity: feed a fraction of one currency; void = (log10(1 + amount) ^ VOID_EXPONENT) * voidMult
 	VOID_EXPONENT = 2.2,
+	VOID_FEED_RANGE = 16, -- studs from the feed pad centre
 	VOID_FEEDABLE = table.freeze({
 		"essence",
 		"shards",

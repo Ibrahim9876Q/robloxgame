@@ -18,6 +18,7 @@ type Profile = {
 	closing: boolean,
 	sentAt: number,
 	playTimeAt: number,
+	auraSentAt: number,
 	essenceDisplay: StringValue,
 	ascensionsDisplay: IntValue,
 	leaderstats: Folder,
@@ -26,6 +27,7 @@ type Profile = {
 
 local SNAPSHOT_INTERVAL = 0.2
 local REQUEST_INTERVAL = 0.5
+local AURA_INTERVAL = 1
 local ZERO = table.freeze(BigNum.zero())
 local ESSENCE: Types.CurrencyId = "essence"
 local profiles: { [Player]: Profile } = {}
@@ -35,6 +37,7 @@ local stopped = false
 
 local StateService = {
 	loaded = Signal.new() :: Signal.Signal<Player>,
+	changed = Signal.new() :: Signal.Signal<Player>,
 	removing = Signal.new() :: Signal.Signal<Player>,
 	statsChanged = Signal.new() :: Signal.Signal<Player, Types.DerivedStats>,
 	progressReset = Signal.new() :: Signal.Signal<Player, ResetKind>,
@@ -56,8 +59,22 @@ end
 local function mirror(player: Player, profile: Profile)
 	player:SetAttribute("Title", profile.data.equippedTitle)
 	player:SetAttribute("EssenceTier", profile.stats.essenceTier)
+	if player:GetAttribute("Class") ~= profile.data.classId then
+		player:SetAttribute("Class", profile.data.classId)
+	end
 	profile.essenceDisplay.Value = BigNum.format(profile.data.currencies[ESSENCE])
 	profile.ascensionsDisplay.Value = profile.data.ascensions
+end
+
+local function mirrorAuraPower(player: Player, profile: Profile, now: number)
+	if now - profile.auraSentAt < AURA_INTERVAL then
+		return
+	end
+	local power = math.round(profile.stats.auraPower * 100) / 100
+	if player:GetAttribute("AuraPower") ~= power then
+		player:SetAttribute("AuraPower", power)
+		profile.auraSentAt = now
+	end
 end
 
 local function snapshot(player: Player, profile: Profile, now: number)
@@ -111,6 +128,7 @@ local function attach(player: Player, data: Types.PlayerData)
 		closing = false,
 		sentAt = -math.huge,
 		playTimeAt = now,
+		auraSentAt = -math.huge,
 		essenceDisplay = essence,
 		ascensionsDisplay = ascensions,
 		leaderstats = folder,
@@ -118,6 +136,7 @@ local function attach(player: Player, data: Types.PlayerData)
 	}
 	profiles[player] = profile
 	mirror(player, profile)
+	mirrorAuraPower(player, profile, now)
 	folder.Parent = player
 	if requestedAt[player] then
 		snapshot(player, profile, now)
@@ -159,6 +178,7 @@ function StateService.mutate(player: Player, fn: (Types.PlayerData) -> ())
 	profile.dirty = true
 	mirror(player, profile)
 	StateService.statsChanged:Fire(player, profile.stats)
+	StateService.changed:Fire(player)
 end
 
 function StateService.addCurrency(player: Player, currency: Types.CurrencyId, amount: Types.BigNum)
@@ -224,6 +244,7 @@ function StateService.start()
 		for player, profile in profiles do
 			if not profile.closing and player.Parent == Players then
 				accruePlayTime(profile, now)
+				mirrorAuraPower(player, profile, now)
 				if profile.dirty and now - profile.sentAt >= SNAPSHOT_INTERVAL then
 					snapshot(player, profile, now)
 				end

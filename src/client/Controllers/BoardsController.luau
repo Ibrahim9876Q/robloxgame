@@ -4,8 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
-local Net = require(Shared.Net)
-local BigNum = require(Shared.Util.BigNum)
+local RunService = game:GetService("RunService")
 local Config = require(Shared.Config)
 
 local UI = script.Parent.Parent.UI
@@ -21,6 +20,13 @@ local RollSession = require(UI.RollSession)
 local Gui = require(UI.Components.Gui)
 local Button = require(UI.Components.Button)
 local Panel = require(UI.Components.Panel)
+local ProgressBar = require(UI.Components.ProgressBar)
+local GalaxyView = require(UI.GalaxyView)
+local VoidFeedView = require(UI.VoidFeedView)
+local Navigation = require(UI.Navigation)
+local Milestone = require(UI.Milestone)
+local WorldContext = require(UI.WorldContext)
+local WorldTrim = require(UI.WorldTrim)
 
 type Render = (Types.ClientState) -> ()
 type BoardSpec = { name: string, accent: Color3, build: (Frame) -> Render, zone: Types.ZoneId? }
@@ -29,10 +35,55 @@ type Mounted = {
 	anchor: BasePart,
 	originalQuery: boolean,
 	originalTransparency: number,
+	setMotion: ((boolean) -> ())?,
 }
 
 local Boards = {}
 local specs: { [string]: BoardSpec } = {
+	Galaxy = {
+		name = "GALAXY CORE",
+		accent = Theme.zones.starfall_isle.accent,
+		zone = "starfall_isle",
+		build = GalaxyView.new,
+	},
+	VoidFeed = {
+		name = "VOID FEED",
+		accent = Theme.zones.void_singularity.accent,
+		zone = "void_singularity",
+		build = VoidFeedView.new,
+	},
+	Classes = {
+		name = "AURA CLASSES",
+		accent = Theme.rare,
+		build = function(body)
+			Icons.new(
+				body,
+				"classes",
+				UDim2.fromScale(0.21, 0.48),
+				UDim2.fromScale(0.395, 0.005),
+				Theme.rare
+			)
+			Gui.text(
+				body,
+				"Change your aura style and gain a passive bonus.",
+				UDim2.fromScale(0.90, 0.16),
+				UDim2.fromScale(0.05, 0.46),
+				26
+			)
+			Button.new(
+				body,
+				"VIEW CLASSES",
+				UDim2.fromScale(0.54, 0.26),
+				UDim2.fromScale(0.23, 0.68),
+				Theme.rare,
+				function()
+					Navigation.open:Fire("classes")
+				end,
+				28
+			)
+			return function() end
+		end,
+	},
 	Ascend = {
 		name = "ASCENSION",
 		accent = Theme.currencies.shards.color,
@@ -145,6 +196,7 @@ local function createBoard(mounted: Mounted, spec: BoardSpec)
 		nil,
 		true
 	)
+	mounted.setMotion = WorldTrim.mount(panel.root, spec.accent)
 	local display = Gui.frame(panel.body, "Display", UDim2.fromScale(1, 1))
 	local draw = spec.build(display)
 	local zone = spec.zone
@@ -176,83 +228,74 @@ end
 
 local function createGate(mounted: Mounted, zone: Types.ZoneDef)
 	local surface = mounted.surface
-	local plaque = Gui.slab(
+	local plaque = Gui.tintedSlab(
 		surface,
-		"Gate",
-		UDim2.fromScale(0.976, 0.94),
-		UDim2.fromScale(0.012, 0.018),
-		zone.accent
+		"Milestone",
+		UDim2.fromScale(0.968, 0.94),
+		UDim2.fromScale(0.016, 0.025),
+		zone.accent,
+		false
 	)
+	surface.Active = false
+	mounted.anchor.CanQuery = mounted.originalQuery
+	mounted.setMotion = WorldTrim.mount(plaque, zone.accent)
 	local heading = Gui.left(
 		Gui.text(
 			plaque,
-			string.upper(zone.name),
-			UDim2.fromScale(0.63, 0.34),
-			UDim2.fromScale(0.035, 0.10),
-			42,
+			zone.name,
+			UDim2.fromScale(0.76, 0.24),
+			UDim2.fromScale(0.055, 0.065),
+			52,
 			true
 		)
 	)
 	heading.TextColor3 = Theme.readable(zone.accent)
-	local cost = BigNum.new(zone.cost)
-	local currency = Theme.currencies[zone.currency]
-	local costIcon = Icons.new(
+	Icons.new(
 		plaque,
-		zone.currency,
-		UDim2.fromScale(0.070, 0.28),
-		UDim2.fromScale(0.035, 0.43),
-		currency.color
+		"locked",
+		UDim2.fromScale(0.12, 0.24),
+		UDim2.fromScale(0.825, 0.065),
+		zone.accent
 	)
-	local price = Gui.left(
+	Gui.left(
 		Gui.text(
 			plaque,
-			BigNum.format(cost) .. " " .. currency.name,
-			UDim2.fromScale(0.52, 0.24),
-			UDim2.fromScale(0.10, 0.46),
-			39,
+			zone.description,
+			UDim2.fromScale(0.89, 0.22),
+			UDim2.fromScale(0.055, 0.30),
+			24
+		)
+	)
+	local requirement = Gui.left(
+		Gui.text(
+			plaque,
+			zone.requirement.label,
+			UDim2.fromScale(0.89, 0.18),
+			UDim2.fromScale(0.055, 0.54),
+			25,
 			true
 		)
 	)
-	price.TextColor3 = Theme.readable(currency.color)
-	local requirements = Gui.left(
-		Gui.text(plaque, "", UDim2.fromScale(0.61, 0.20), UDim2.fromScale(0.035, 0.73), 23, true)
-	)
-	local unlock = Button.new(
-		plaque,
-		"UNLOCK",
-		UDim2.fromScale(0.28, 0.61),
-		UDim2.fromScale(0.68, 0.17),
-		zone.accent,
-		function()
-			Net.event("UnlockZone"):FireServer(zone.id)
-		end,
-		37
-	)
-	unlock.setEnabled(false)
+	requirement.TextColor3 = Theme.readable(zone.accent)
+	local progress =
+		ProgressBar.new(plaque, UDim2.fromScale(0.89, 0.17), UDim2.fromScale(0.055, 0.75))
 	surface.Enabled = false
-
 	Scope.new(surface).state(function(state)
 		local unlocked = state.data.zones[zone.id] == true
-		local meetsRequirement = state.data.ascensions >= zone.ascensionsRequired
 		surface.Enabled = not unlocked
-		mounted.anchor.CanQuery = not unlocked
 		mounted.anchor.LocalTransparencyModifier = if unlocked
 			then 1
 			else mounted.originalTransparency
-		local tint = Theme.readable(Theme.currencyColor(zone.currency, state.stats.essenceTier))
-		price.TextColor3 = tint
-		costIcon.setColor(tint)
-		requirements.Text = if zone.ascensionsRequired > 0
-			then BigNum.format(state.data.ascensions) .. " / " .. BigNum.format(
-				zone.ascensionsRequired
-			) .. " ASCENSIONS"
-			else ""
-		requirements.TextColor3 = if meetsRequirement then Theme.muted else Theme.error
-		unlock.setEnabled(
-			not unlocked
-				and meetsRequirement
-				and BigNum.gte(state.data.currencies[zone.currency], cost)
-		)
+		if not unlocked then
+			local fraction, text = Milestone.read(state.data, zone.requirement)
+			progress.label.Text = text
+			progress.set(
+				fraction,
+				zone.accent,
+				Theme.readable(zone.accent),
+				state.data.settings.reducedEffects
+			)
+		end
 	end)
 end
 
@@ -304,7 +347,7 @@ function Boards.start()
 			end)
 		end
 		for _, zone in Config.Zones do
-			if zone.cost > 0 then
+			if zone.requirement.kind ~= "free" then
 				local model = if gates then gates:FindFirstChild(zone.id) else nil
 				update(zone.id, if model then model:FindFirstChild("Sign") else nil, function(view)
 					createGate(view, zone)
@@ -373,6 +416,26 @@ function Boards.start()
 		end
 		table.clear(surfaces)
 	end)
+	local elapsed = 0
+	scope.add(RunService.Heartbeat:Connect(function(delta)
+		elapsed += delta
+		if elapsed < 0.27 then
+			return
+		end
+		elapsed = 0
+		local position = WorldContext.position(Players.LocalPlayer)
+		local animate = not Theme.reduced()
+		for _, view in surfaces do
+			if view.setMotion then
+				view.setMotion(
+					animate
+						and view.surface.Enabled
+						and position ~= nil
+						and (position - view.anchor.Position).Magnitude < 120
+				)
+			end
+		end
+	end))
 	bind()
 	RollSession.start(playerGui)
 end

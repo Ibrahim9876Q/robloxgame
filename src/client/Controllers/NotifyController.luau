@@ -14,7 +14,6 @@ local Scope = require(UI.Scope)
 local Session = require(UI.RollSession)
 local RollOverlay = require(UI.RollOverlay)
 local PickupNumbers = require(UI.PickupNumbers)
-local ComboMeter = require(UI.ComboMeter)
 local UpgradeFeedback = require(UI.UpgradeFeedback)
 local Announcement = require(UI.Announcement)
 local Gui = require(UI.Components.Gui)
@@ -41,17 +40,8 @@ function Notify.start()
 	local scale = Gui.scale(stack)
 	local function resize()
 		local view = root.AbsoluteSize
-		scale.Scale = math.clamp(math.min(view.X / 690, view.Y / 565), 0.50, 1.08)
-		local progressScale = math.min(view.X / 610, view.Y / 580, view.X / 575, 1.22)
-		local progressRight = view.X / 2 + 274 * progressScale
-		local comboScale = ComboMeter.scale(progressScale)
-		local comboRight = view.X / 2 + ComboMeter.MAX_WIDTH * comboScale / 2
-		local stackLeft = view.X - 12 - 308 * scale.Scale
-		local top = if stackLeft < comboRight + 10
-			then 28 + 100 * progressScale + ComboMeter.HEIGHT * comboScale
-			elseif stackLeft < progressRight + 10 then 18 + 100 * progressScale
-			else 18
-		stack.Position = UDim2.new(1, -12, 0, top)
+		scale.Scale = math.clamp(math.min(view.X * 0.22 / 308, view.Y * 0.53 / 286), 0.27, 1.08)
+		stack.Position = UDim2.fromScale(0.985, if view.X < 490 then 0.18 else 0.036)
 	end
 	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()
@@ -75,7 +65,9 @@ function Notify.start()
 	)
 	scope.add(Net.event("Ascended").OnClientEvent:Connect(function(payload: Ascension)
 		local tier = Theme.tier(payload.tier)
-		Screen.flash(tier.color, 0.68)
+		if not isReduced() then
+			Screen.flash(tier.color, 0.68)
+		end
 		announce(
 			"ASCENDED",
 			tier.name .. " Essence   •   +" .. BigNum.format(payload.shards) .. " Shards",
@@ -85,7 +77,9 @@ function Notify.start()
 	end))
 	scope.add(Net.event("Transcended").OnClientEvent:Connect(function(payload: Transcendence)
 		local color = Theme.currencies.aether.color
-		Screen.flash(color, 0.84)
+		if not isReduced() then
+			Screen.flash(color, 0.84)
+		end
 		announce(
 			"TRANSCENDED",
 			"+" .. BigNum.format(payload.aether) .. " Aether",
@@ -96,7 +90,9 @@ function Notify.start()
 	scope.add(Net.event("ZoneUnlocked").OnClientEvent:Connect(function(id: string)
 		local zone = Theme.zones[id]
 		if zone then
-			Screen.flash(zone.accent, 0.46)
+			if not isReduced() then
+				Screen.flash(zone.accent, 0.46)
+			end
 			announce(string.upper(zone.name), "ZONE UNLOCKED", zone.accent, isReduced())
 		end
 	end))
