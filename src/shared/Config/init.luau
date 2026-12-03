@@ -6,7 +6,7 @@
 local Types = require(script.Parent.Types)
 
 local Config = {
-	SCHEMA_VERSION = 4, -- per-altar rune progress and best title rank
+	SCHEMA_VERSION = 5, -- timestamped receipts and paused paid Luck Surge
 	AUTOSAVE_INTERVAL = 60,
 
 	-- Studio-only chat cheats (Systems/DevChat) work for these user ids. Never active live.

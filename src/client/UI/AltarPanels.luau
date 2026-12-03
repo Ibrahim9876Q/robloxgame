@@ -1,27 +1,95 @@
 --!strict
+-- Ref 14 + capture-10 at 1920x1080: stats stack projects to ~360x386 px near
+-- the altar. Two ~360x180 px plates with a ~24 px gap. Fill RGB (12,10,14)
+-- at 25% transparency; square corners (~1 px), a ~1 px black→pale gray rim.
+-- Rates use 20–24 px lines, RPS and opened headings ~27 px, rule insets 7%.
+-- Ref 15: matching ~360x386 px plate, ~39 px gold header/rule, inset ~19 px.
+-- Four ~323x74 px milestone rows, ~9 px gaps, ~2 px corners. Their border
+-- gradients run dark gray→olive green; text strokes project at ~1.5–2.5 px.
+-- Number and reward gradients use light tint at 0%, saturated tint at 100%.
+
+local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BigNum = require(Shared.Util.BigNum)
 local Formulas = require(Shared.Formulas)
+local RuneFormulas = require(Shared.RuneFormulas)
 local Types = require(Shared.Types)
-local Gui = require(script.Parent.Components.Gui)
 local Catalog = require(script.Parent.RuneCatalog)
-local RequirementView = require(script.Parent.RequirementView)
-local Theme = require(script.Parent.Theme)
+local Gui = require(script.Parent.Components.Gui)
+local Kit = require(script.Parent.Kit)
+local Milestone = require(script.Parent.Milestone)
 
 type Draw = (Types.ClientState) -> ()
 local AltarPanels = {}
+local WHITE = Color3.fromRGB(248, 250, 246)
+local DARK = Color3.fromRGB(12, 10, 14)
+local GRAY = Color3.fromRGB(164, 170, 161)
+local TEAL = Color3.fromRGB(15, 167, 181)
+local LUCK = Color3.fromRGB(137, 224, 7)
+local BULK = Color3.fromRGB(202, 64, 216)
+local SPEED = Color3.fromRGB(214, 38, 68)
+local BLUE = Color3.fromRGB(27, 163, 215)
+local GOLD = Color3.fromRGB(214, 135, 21)
+local YELLOW = Color3.fromRGB(235, 186, 74)
+local GREEN = Color3.fromRGB(69, 203, 120)
+local UNLOCK = Color3.fromRGB(5, 238, 108)
+local ORANGE = Color3.fromRGB(248, 94, 11)
+local RUNE_BULK: Types.StatId = "runeBulk"
 
-local function row(parent: Frame, name: string, y: number, accent: Color3): TextLabel
-	local label = Gui.left(
-		Gui.text(parent, name, UDim2.fromScale(0.9, 0.095), UDim2.fromScale(0.05, y), 49, true)
-	)
-	label.TextColor3 = Theme.readable(accent)
-	return label
+local function plate(
+	parent: Instance,
+	name: string,
+	size: UDim2,
+	position: UDim2,
+	trim: Color3?,
+	fill: Color3?,
+	fade: number?
+): Frame
+	local box =
+		Kit.panel(parent, { size = size, position = position, border = WHITE, fill = fill or DARK })
+	box.Name = name
+	box.BackgroundTransparency = fade or 0.25
+	local border = box:FindFirstChildOfClass("UIStroke")
+	if border then
+		border.Thickness = if trim then 2 else 1.5
+		border.Transparency = 0.12
+		Gui.gradient(border, Color3.fromRGB(30, 34, 29), trim or GRAY)
+	end
+	local corner = box:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner.CornerRadius = UDim.new(0, 1)
+	end
+	return box
 end
 
-local function write(label: TextLabel, text: string)
-	if label.Text ~= text then
-		label.Text = text
+local function line(
+	parent: Instance,
+	name: string,
+	y: number,
+	height: number,
+	color: Color3,
+	stroke: number?
+): TextLabel
+	return Kit.text(parent, name, {
+		size = UDim2.fromScale(0.96, height),
+		position = UDim2.fromScale(0.02, y),
+		colors = { color:Lerp(WHITE, 0.46), color },
+		stroke = stroke or 1.8,
+		textSize = 82,
+	})
+end
+
+local function rule(parent: Frame, y: number, color: Color3)
+	Kit.divider(parent, {
+		width = UDim.new(0.87, 0),
+		position = UDim2.fromScale(0.5, y),
+		color = color,
+	})
+end
+
+local function write(label: TextLabel, value: string)
+	if label.Text ~= value then
+		label.Text = value
 	end
 end
 
@@ -29,121 +97,193 @@ local function duration(seconds: number): string
 	local whole = math.floor(seconds)
 	local hours, minutes = math.floor(whole / 3600), math.floor(whole / 60) % 60
 	return if hours > 0
-		then string.format("%dh %02dm %02ds", hours, minutes, whole % 60)
-		else string.format("%dm %02ds", minutes, whole % 60)
+		then string.format("%dH %02dM %02dS", hours, minutes, whole % 60)
+		else string.format("%dM %02dS", minutes, whole % 60)
 end
 
-local function statsView(panel: Frame, altar: Types.RuneAltarDef): Draw
-	local rate = row(panel, "", 0.17, altar.color)
-	local luck = row(panel, "", 0.29, Theme.success)
-	local bulk = row(panel, "", 0.39, Theme.rare)
-	local speed = row(panel, "", 0.49, altar.color)
-	local openedLabel = row(panel, "", 0.64, Theme.gold)
-	local time = row(panel, "", 0.74, Theme.text)
-	local discovered = row(panel, "", 0.85, altar.color)
+local function statsView(root: Frame, altar: Types.RuneAltarDef): Draw
+	local rates = plate(root, "Rates", UDim2.fromScale(1, 0.466), UDim2.fromScale(0, 0))
+	local activity = plate(root, "Activity", UDim2.fromScale(1, 0.466), UDim2.fromScale(0, 0.534))
+	local rate = line(rates, "", 0.048, 0.202, TEAL, 2.3)
+	rule(rates, 0.264, Color3.fromRGB(47, 52, 49))
+	local luck = line(rates, "", 0.29, 0.13, LUCK)
+	local bulk = line(rates, "", 0.417, 0.13, BULK)
+	local speed = line(rates, "", 0.544, 0.13, SPEED)
+	local clone = line(rates, "", 0.671, 0.13, BLUE)
+	local tick = line(rates, "", 0.798, 0.14, YELLOW)
+	local openedLabel = line(activity, "", 0.054, 0.19, YELLOW, 2.3)
+	rule(activity, 0.262, Color3.fromRGB(50, 47, 38))
+	line(activity, "OPENED FOR:", 0.31, 0.115, WHITE, 1.5).FontFace = Kit.font("Bold")
+	local time = line(activity, "", 0.435, 0.17, GREEN, 2.0)
+	rule(activity, 0.64, Color3.fromRGB(48, 53, 48))
+	local discovered = line(activity, "", 0.72, 0.20, BLUE, 2.3)
 	local pool = Catalog.pools[altar.id]
 	return function(state)
 		local data = state.data
-		local stats = Formulas.altarStats(data, altar.id, state.stats)
-		local progress = data.runeAltars[altar.id]
-		local opened, seconds = 0, 0
-		if progress then
-			opened, seconds = progress.opened, progress.seconds
+		local cloneBonus = Players.LocalPlayer:GetAttribute("RuneCloneBonus")
+		local clones = if typeof(cloneBonus) == "number" then cloneBonus else 0
+		local copies = 1 + clones
+		local base = state.stats.multipliers
+		if copies > 1 then
+			base = table.clone(base)
+			base[RUNE_BULK] /= copies
 		end
+		local stats = RuneFormulas.altarStats(data, altar.id, base)
+		local progress = data.runeAltars[altar.id]
+		local opened = if progress then progress.opened else 0
+		local seconds = if progress then progress.seconds else 0
 		local found = 0
 		for _, def in pool do
 			if (data.runes[def.id] or 0) > 0 then
 				found += 1
 			end
 		end
-		write(rate, BigNum.format(stats.rps) .. " RPS")
-		write(luck, "x" .. BigNum.format(stats.luck) .. " Rune Luck")
-		write(bulk, BigNum.format(stats.bulk) .. " Rune Bulk")
-		write(speed, "x" .. BigNum.format(stats.speed) .. " Rune Speed")
-		write(openedLabel, BigNum.format(opened) .. " opened")
-		write(time, duration(seconds) .. " opening here")
-		write(discovered, string.format("%d/%d discovered", found, #pool))
+		write(rate, BigNum.format(stats.rps * copies) .. " RPS")
+		write(luck, "x" .. BigNum.format(stats.luck) .. " RUNE LUCK")
+		write(bulk, "+" .. BigNum.format(stats.bulk) .. " RUNE BULK")
+		write(speed, "x" .. BigNum.format(stats.speed) .. " RUNE SPEED")
+		write(clone, "+" .. BigNum.format(clones) .. " RUNE CLONE")
+		write(tick, BigNum.format(1 / stats.interval) .. "/s TICK SPEED")
+		write(openedLabel, BigNum.format(opened) .. " OPENED")
+		write(time, duration(seconds))
+		write(discovered, string.format("%d/%d DISCOVERED", found, #pool))
 	end
 end
 
-local function milestonesView(panel: Frame, altar: Types.RuneAltarDef): Draw
-	local rows: { Frame } = {}
-	local rewards: { TextLabel } = {}
-	local counts: { TextLabel } = {}
+type MilestoneRow = {
+	box: Frame,
+	opens: TextLabel,
+	reward: TextLabel,
+	gradient: UIGradient,
+	scope: TextLabel,
+}
+
+local function rewardText(def: Types.RuneMilestoneDef): (string, Color3, string)
+	if def.kind == "unlockRune" then
+		local rune = def.runeId and Catalog.byId[def.runeId]
+		return if rune then "UNLOCKS " .. string.upper(rune.name) else string.upper(def.label),
+			UNLOCK,
+			"TO THIS RUNE ONLY"
+	end
+	local stat: Types.StatId? = def.stat
+	local localOnly = stat ~= nil and RuneFormulas.isAltarStat(stat)
+	local color = if stat == "runeLuck"
+		then LUCK
+		elseif stat == "runeSpeed" then BLUE
+		elseif stat == "runeBulk" then BULK
+		else YELLOW
+	return string.upper(def.label),
+		if def.kind == "add" then ORANGE else color,
+		if localOnly then "TO THIS RUNE ONLY" else "PERMANENT BONUS"
+end
+
+local function milestonesView(root: Frame, altar: Types.RuneAltarDef): Draw
+	local panel = plate(root, "Milestones", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
+	line(panel, "MILESTONES", 0.018, 0.077, GOLD, 2.3)
+	local track = Gui.frame(
+		panel,
+		"MilestoneTrack",
+		UDim2.fromScale(0.892, 0.015),
+		UDim2.fromScale(0.054, 0.099)
+	)
+	track.BackgroundColor3 = Color3.fromRGB(13, 30, 10)
+	Gui.stroke(track, Color3.fromRGB(56, 95, 34), 1.25, 0.18)
+	local fill = Gui.frame(track, "Fill", UDim2.fromScale(0, 1))
+	fill.BackgroundColor3 = Color3.fromRGB(102, 177, 32)
+	Gui.gradient(fill, Color3.fromRGB(146, 212, 71), Color3.fromRGB(45, 104, 18))
+	local rows: { MilestoneRow } = {}
 	for index = 1, 4 do
-		local cell = Gui.frame(
+		local cell = plate(
 			panel,
 			"Milestone",
-			UDim2.fromScale(0.92, 0.175),
-			UDim2.fromScale(0.04, 0.18 + (index - 1) * 0.195)
+			UDim2.fromScale(0.892, 0.197),
+			UDim2.fromScale(0.054, 0.139 + (index - 1) * 0.216),
+			Color3.fromRGB(52, 118, 24),
+			Color3.fromRGB(19, 20, 18),
+			0.18
 		)
-		cell.BackgroundColor3 = Theme.raised:Lerp(altar.secondary, 0.22)
-		Gui.corner(cell, 12)
-		Gui.stroke(cell, altar.color, 1.8, 0.52)
-		rows[index] = cell
-		rewards[index] = row(cell, "", 0.1, altar.color)
-		rewards[index].Size = UDim2.fromScale(0.9, 0.49)
-		counts[index] = row(cell, "", 0.60, Theme.text)
-		counts[index].Size = UDim2.fromScale(0.9, 0.30)
+		local opens = line(cell, "", 0.099, 0.168, WHITE, 1.2)
+		opens.FontFace = Kit.font("Bold")
+		local reward = line(cell, "", 0.294, 0.405, WHITE, 2.1)
+		local gradient = reward:FindFirstChildOfClass("UIGradient")
+			or Gui.gradient(reward, WHITE, WHITE)
+		local note = line(cell, "", 0.736, 0.15, WHITE, 1.15)
+		note.FontFace = Kit.font("Bold")
+		rows[index] =
+			{ box = cell, opens = opens, reward = reward, gradient = gradient, scope = note }
 	end
-	local complete = row(panel, "All milestones reached", 0.43, Theme.success)
+	local complete = line(panel, "ALL MILESTONES REACHED", 0.39, 0.18, GREEN)
 	local milestones = Catalog.milestones[altar.id]
-	local last: number? = nil
+	local lastOpened: number? = nil
 	return function(state)
 		local progress = state.data.runeAltars[altar.id]
 		local opened = if progress then progress.opened else 0
-		if opened == last then
+		if opened == lastOpened then
 			return
 		end
-		last = opened
+		lastOpened = opened
 		local index = 1
+		local previous = 0
 		for _, milestone in milestones do
 			if milestone.opened <= opened then
+				previous = milestone.opened
 				continue
 			end
-			if index > 4 then
+			local row = rows[index]
+			if index == 1 then
+				fill.Size = UDim2.fromScale((opened - previous) / (milestone.opened - previous), 1)
+			end
+			local reward, color, note = rewardText(milestone)
+			row.box.Visible = true
+			write(row.opens, BigNum.format(milestone.opened) .. " OPENS")
+			if row.reward.Text ~= reward then
+				row.gradient.Color = ColorSequence.new(color:Lerp(WHITE, 0.31), color)
+				row.reward.Text = reward
+			end
+			write(row.scope, note)
+			index += 1
+			if index > #rows then
 				break
 			end
-			rows[index].Visible = true
-			write(rewards[index], milestone.label)
-			write(counts[index], BigNum.format(milestone.opened) .. " opens")
-			index += 1
 		end
-		for hidden = index, 4 do
-			rows[hidden].Visible = false
+		for hidden = index, #rows do
+			rows[hidden].box.Visible = false
 		end
 		complete.Visible = index == 1
+		if index == 1 then
+			fill.Size = UDim2.fromScale(1, 1)
+		end
 	end
 end
 
-function AltarPanels.new(parent: SurfaceGui, altar: Types.RuneAltarDef, right: boolean): Draw
-	local plate = Gui.tintedSlab(
-		parent,
-		"AltarPanel",
-		UDim2.fromScale(0.98, 0.97),
-		UDim2.fromScale(0.01, 0.01),
-		altar.color,
-		true
-	)
-	local header =
-		row(plate, if right then "MILESTONES" else string.upper(altar.name), 0.05, altar.color)
-	local content = Gui.frame(plate, "Unlocked", UDim2.fromScale(1, 1))
-	local locked =
-		Gui.frame(plate, "Locked", UDim2.fromScale(0.92, 0.58), UDim2.fromScale(0.04, 0.21))
-	local requirement = if not right
-		then RequirementView.new(locked, altar.requirement, altar.color, true)
-		else nil
+function AltarPanels.new(parent: Frame, altar: Types.RuneAltarDef, right: boolean): Draw
+	local content =
+		Gui.frame(parent, "AltarPanel", UDim2.fromScale(0.98, 0.98), UDim2.fromScale(0.01, 0.01))
+	Gui.aspect(content, 12 / 9)
 	local draw = if right then milestonesView(content, altar) else statsView(content, altar)
+	if right then
+		return function(state)
+			local open = Formulas.altarUnlocked(state.data, altar.id)
+			content.Visible = open
+			if open then
+				draw(state)
+			end
+		end
+	end
+	local locked =
+		plate(parent, "LockedAltar", UDim2.fromScale(0.98, 0.466), UDim2.fromScale(0.01, 0.27))
+	line(locked, string.upper(altar.name), 0.075, 0.24, altar.color)
+	rule(locked, 0.36, Color3.fromRGB(60, 62, 59))
+	line(locked, string.upper(Milestone.label(altar.requirement)), 0.43, 0.20, WHITE)
+	local progress = line(locked, "", 0.68, 0.18, altar.color)
 	return function(state)
-		local open = if requirement
-			then requirement(state)
-			else Formulas.altarUnlocked(state.data, altar.id)
-		plate.Visible = open or not right
-		header.Visible = open
-		content.Visible = open
-		locked.Visible = not open
-		if open then
+		local _, text, unlocked = Milestone.read(state.data, altar.requirement)
+		content.Visible = unlocked
+		locked.Visible = not unlocked
+		if unlocked then
 			draw(state)
+		else
+			write(progress, text)
 		end
 	end
 end

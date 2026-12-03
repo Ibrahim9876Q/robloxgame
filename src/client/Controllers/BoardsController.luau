@@ -8,8 +8,10 @@ local Types = require(Shared.Types)
 local UI = script.Parent.Parent.UI
 local Scope = require(UI.Scope)
 local BoardViews = require(UI.BoardViews)
+local BoardPlates = require(UI.BoardPlates)
 local InfoText = require(UI.InfoText)
 local InfoBoard = require(UI.InfoBoard)
+local AchievementsBoard = require(UI.AchievementsBoard)
 local WorldContext = require(UI.WorldContext)
 local WorldPanels = require(UI.WorldPanels)
 local Budget = require(UI.WorldGuiBudget)
@@ -20,13 +22,10 @@ type Entry = {
 	name: string,
 	child: string?,
 	build: (BasePart) -> WorldPanels.View,
-	board: BoardViews.BoardSpec?,
 	hidden: ((Types.ClientState) -> boolean)?,
 	anchor: BasePart?,
 	view: WorldPanels.View?,
-	plate: WorldPanels.View?,
 	lastState: Types.ClientState?,
-	lastPlateState: Types.ClientState?,
 	distance: number,
 	retryAt: number,
 }
@@ -40,21 +39,17 @@ local function buildEntries(): { Entry }
 		name: string,
 		child: string?,
 		build: (BasePart) -> WorldPanels.View,
-		hidden: ((Types.ClientState) -> boolean)?,
-		board: BoardViews.BoardSpec?
+		hidden: ((Types.ClientState) -> boolean)?
 	)
 		table.insert(entries, {
 			folder = folder,
 			name = name,
 			child = child,
 			build = build,
-			board = board,
 			hidden = hidden,
 			anchor = nil,
 			view = nil,
-			plate = nil,
 			lastState = nil,
-			lastPlateState = nil,
 			distance = math.huge,
 			retryAt = 0,
 		})
@@ -62,8 +57,9 @@ local function buildEntries(): { Entry }
 	for id, spec in BoardViews do
 		add("Boards", id, nil, function(anchor)
 			return WorldPanels.board(anchor, id, spec)
-		end, nil, spec)
+		end)
 	end
+	add("Boards", "Achievements", nil, AchievementsBoard.new)
 	for id, info in InfoText do
 		add("InfoBoards", id, nil, function(anchor)
 			local surface = WorldPanels.surface("Info_" .. id, anchor)
@@ -140,65 +136,6 @@ local function removeDetail(entry: Entry)
 	entry.lastState = nil
 end
 
-local function removePlate(entry: Entry)
-	local plate = entry.plate
-	if plate then
-		entry.plate = nil
-		Budget.detach(plate.gui)
-	end
-	entry.lastPlateState = nil
-end
-
-local function reconcilePlate(
-	entry: Entry,
-	playerGui: PlayerGui,
-	position: Vector3?,
-	state: Types.ClientState?
-)
-	local spec, anchor = entry.board, entry.anchor
-	if not spec or not anchor or not position or entry.distance > Budget.BOARD_RANGE then
-		removePlate(entry)
-		return
-	end
-	if entry.plate and entry.plate.gui.Parent ~= playerGui then
-		removePlate(entry)
-	end
-	local existing = entry.plate
-	local plate = existing or WorldPanels.boardPlate(anchor, entry.name, spec)
-	if not existing then
-		if not Budget.attach(plate.gui, playerGui, anchor, position, true) then
-			plate.gui:Destroy()
-			return
-		end
-		entry.plate = plate
-	end
-	local view = entry.view
-	plate.gui.Enabled = not view or view.gui.Parent ~= playerGui
-	local draw = plate.draw
-	if plate.gui.Enabled and draw and state and entry.lastPlateState ~= state then
-		draw(state)
-		entry.lastPlateState = state
-	end
-end
-
-local function showDetail(entry: Entry, view: WorldPanels.View, playerGui: PlayerGui)
-	entry.view = view
-	local plate = entry.plate
-	if not plate then
-		return
-	end
-	plate.gui.Enabled = false
-	view.gui.Destroying:Once(function()
-		if
-			entry.plate == plate
-			and plate.gui.Parent == playerGui
-			and (not entry.view or entry.view == view)
-		then
-			plate.gui.Enabled = true
-		end
-	end)
-end
-
 local function nearer(a: Entry, b: Entry): boolean
 	return a.distance < b.distance
 end
@@ -210,13 +147,15 @@ function BoardsController.start()
 	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	local entries = buildEntries()
 	local scope = Scope.new(playerGui)
+	local plates = BoardPlates.new(playerGui)
 	local folders: { [string]: Instance? } = {}
 	local candidates: { Entry } = {}
 	scope.onDestroy(function()
+		plates.clear()
 		for _, entry in entries do
-			removePlate(entry)
 			removeDetail(entry)
 		end
+		AchievementsBoard.clearFallback()
 	end)
 	Budget.observe(playerGui, player)
 	local elapsed = 0
@@ -231,6 +170,8 @@ function BoardsController.start()
 		local now = os.clock()
 		table.clear(folders)
 		table.clear(candidates)
+		folders.Boards = WorldContext.folder("Boards")
+		folders.InfoBoards = WorldContext.folder("InfoBoards")
 		for _, entry in entries do
 			local folder = folders[entry.folder]
 			if not folder then
@@ -243,26 +184,27 @@ function BoardsController.start()
 				target = target:FindFirstChild(child)
 			end
 			local anchor = if target and target:IsA("BasePart") then target else nil
+			if entry.folder == "Boards" and entry.name == "Achievements" then
+				anchor = AchievementsBoard.anchor(folder, anchor)
+			end
 			local distance = if position and anchor
 				then (position - anchor.Position).Magnitude
 				else math.huge
 			local hidden = state and entry.hidden and entry.hidden(state)
 			if anchor ~= entry.anchor then
-				removePlate(entry)
 				removeDetail(entry)
 				entry.anchor = anchor
 				entry.retryAt = 0
 			end
 			entry.distance = distance
-			local destroyRange = if entry.board then Budget.ENABLE_RANGE else Budget.DESTROY_RANGE
+			local destroyRange = if entry.folder == "Boards"
+				then Budget.ENABLE_RANGE
+				else Budget.DESTROY_RANGE
 			if
 				entry.view
 				and (distance > destroyRange or hidden or entry.view.gui.Parent ~= playerGui)
 			then
 				removeDetail(entry)
-			end
-			if entry.board then
-				reconcilePlate(entry, playerGui, position, state)
 			end
 			local near = anchor ~= nil and distance <= Budget.ENABLE_RANGE
 			local view = entry.view
@@ -279,6 +221,13 @@ function BoardsController.start()
 				table.insert(candidates, entry)
 			end
 		end
+		local camera = workspace.CurrentCamera
+		plates.update(
+			folders.Boards,
+			folders.InfoBoards,
+			position,
+			if camera then camera.CFrame.Position else nil
+		)
 		if not state or not position then
 			return
 		end
@@ -288,7 +237,10 @@ function BoardsController.start()
 			if anchor then
 				local view = entry.build(anchor)
 				if Budget.attach(view.gui, playerGui, anchor, position) then
-					showDetail(entry, view, playerGui)
+					entry.view = view
+					if entry.folder == "Boards" or entry.folder == "InfoBoards" then
+						plates.coverFront(anchor, view.gui)
+					end
 					entry.lastState = state
 					if view.draw then
 						view.draw(state)

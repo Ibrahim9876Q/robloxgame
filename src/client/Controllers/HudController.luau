@@ -1,172 +1,108 @@
 --!strict
+-- Ref 03 + phase 9 HUD at 1920×1080: ~88 px square, ~10 px between
+-- buttons, centered at bottom with a 22 px margin. Dark 2–3 px rim,
+-- 3 px corners, glossy diagonal mid-stop and 2.5 px text outline.
+-- Selection gets a 1.5 px white frame and a ~5 px lift.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Shared = ReplicatedStorage.Shared
-local BigNum = require(Shared.Util.BigNum)
+local Shared = game:GetService("ReplicatedStorage").Shared
 local Types = require(Shared.Types)
 
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
-local Icons = require(UI.Icons)
+local Kit = require(UI.Kit)
+local Glyphs = require(UI.Kit.Glyphs)
 local Scope = require(UI.Scope)
 local Navigation = require(UI.Navigation)
-local ComboMeter = require(UI.ComboMeter)
 local Gui = require(UI.Components.Gui)
-local Button = require(UI.Components.Button)
 local StateController = require(script.Parent.StateController)
 local Announcement = require(UI.Announcement)
 local HudWallet = require(UI.HudWallet)
+local HudStatus = require(UI.HudStatus)
 local WorldContext = require(UI.WorldContext)
 local RuneGainFeed = require(UI.RuneGainFeed)
-local ProgressBar = require(UI.Components.ProgressBar)
+local Budget = require(UI.WorldGuiBudget)
 
 local Hud = {}
-local function buildProgress(root: Frame, scope: Scope.Scope): (Frame, (Types.ClientState) -> ())
-	local panel, tint = Gui.tintedSlab(
+local buttonSize = 88
+local gap = 10
+local dockWidth = (buttonSize + gap) * #Navigation.pages - gap
+
+local function mountDock(root: Frame, scope: Scope.Scope, screen: ScreenGui)
+	local dock = Gui.frame(
 		root,
-		"AscensionProgress",
-		UDim2.fromScale(0.54, 0.17),
-		UDim2.fromScale(0.5, 0.024),
-		Theme.muted,
-		false
+		"MenuDock",
+		UDim2.fromScale(dockWidth / 1920, buttonSize / 1080),
+		UDim2.fromScale(0.5, 0.98)
 	)
-	panel.AnchorPoint = Vector2.new(0.5, 0)
-	Gui.aspect(panel, 6.1)
-	local cap = Instance.new("UISizeConstraint")
-	cap.MaxSize = Vector2.new(520, 84)
-	cap.Parent = panel
-	local heading =
-		Gui.text(panel, "", UDim2.fromScale(0.94, 0.36), UDim2.fromScale(0.03, 0.07), 24, true)
-	local bar = ProgressBar.new(panel, UDim2.fromScale(0.92, 0.40), UDim2.fromScale(0.04, 0.47))
-	local pulse: Tween? = nil
-	local pulsing = false
-	local lastTier: number?
-	scope.onDestroy(function()
-		if pulse then
-			pulse:Cancel()
-		end
-	end)
-
-	return panel,
-		function(state)
-			local stats, data = state.stats, state.data
-			local essenceTier = Theme.tier(stats.essenceTier)
-			if lastTier ~= stats.essenceTier then
-				lastTier = stats.essenceTier
-				tint(essenceTier.accent)
-			end
-			local fraction = Theme.fraction(data.essenceThisAscension, stats.ascendRequirement)
-			heading.Text = string.format(
-				"Progress to Ascension %d: %.0f%%",
-				data.ascensions + 1,
-				math.floor(fraction * 100)
-			)
-			heading.TextColor3 = Theme.readable(essenceTier.color)
-			local amount = BigNum.format(data.essenceThisAscension)
-				.. " / "
-				.. BigNum.format(stats.ascendRequirement)
-				.. " Essence"
-			bar.label.Text = if stats.canAscend then "ASCEND READY   •   " .. amount else amount
-			bar.set(fraction, essenceTier.color, essenceTier.accent, data.settings.reducedEffects)
-			local animate = stats.canAscend and not data.settings.reducedEffects
-			if animate ~= pulsing then
-				pulsing = animate
-				if pulse then
-					pulse:Cancel()
-				end
-				bar.label.TextTransparency = 0
-				if pulsing then
-					pulse = Theme.tween(
-						bar.label,
-						TweenInfo.new(
-							0.56,
-							Enum.EasingStyle.Sine,
-							Enum.EasingDirection.InOut,
-							-1,
-							true
-						),
-						{
-							TextTransparency = 0.32,
-						}
-					)
-				end
-			end
-		end
-end
-
-local function buildDock(root: Frame): (Frame, (Types.ClientState) -> ())
-	local dock =
-		Gui.frame(root, "MenuDock", UDim2.fromScale(0.63, 0.19), UDim2.fromScale(0.5, 0.985))
 	dock.AnchorPoint = Vector2.new(0.5, 1)
-	Gui.aspect(dock, 8.35)
-	local cap = Instance.new("UISizeConstraint")
-	cap.MaxSize = Vector2.new(730, 88)
-	cap.Parent = dock
-	local controls =
-		Gui.frame(dock, "Controls", UDim2.fromScale(0.97, 0.87), UDim2.fromScale(0.015, 0.055))
-	local layout = Gui.list(controls, 0, true)
-	layout.Padding = UDim.new(0.014, 0)
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	local locks: { (Types.ClientState) -> () } = {}
+	Gui.aspect(dock, dockWidth / buttonSize)
+	-- Keep controls near 44 px on landscape phones and above the touch controls on portrait.
+	local function layout()
+		local size = root.AbsoluteSize
+		if size.Y <= 0 then
+			return
+		end
+		local touch = UserInputService.TouchEnabled
+		local portrait = size.X < size.Y
+		local compact = size.Y < 600
+		dock.Size = if portrait
+			then UDim2.fromScale(0.96, 0.14)
+			elseif compact then UDim2.fromScale(0.68, 0.13)
+			else UDim2.fromScale(dockWidth / 1920, buttonSize / 1080)
+		dock.Position = UDim2.fromScale(0.5, if touch and portrait then 0.86 else 0.98)
+	end
+	layout()
+	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+
+	local selection: { [Navigation.PageId]: (boolean) -> () } = {}
 	for index, page in Navigation.pages do
-		local button = Button.new(
-			controls,
-			"",
-			UDim2.fromScale(0.111, 0.99),
-			UDim2.fromScale(0, 0),
-			page.accent,
-			function()
+		local x = (index - 1) * (buttonSize + gap) / dockWidth
+		local button = Kit.bigButton(dock, {
+			label = page.caption or string.upper(page.title),
+			icon = page.id,
+			color = page.accent,
+			size = UDim2.fromScale(buttonSize / dockWidth, 1),
+			position = UDim2.fromScale(x, 0),
+			onClick = function()
 				Navigation.open:Fire(page.id)
 			end,
-			15,
-			true
-		)
-		Gui.square(button.root)
-		button.root.Name = page.title
-		button.root.LayoutOrder = index
-		button.label.Text = page.title
-		button.label.Size = UDim2.fromScale(0.95, 0.26)
-		button.label.Position = UDim2.fromScale(0.025, 0.68)
-		local textCap = button.label:FindFirstChildOfClass("UITextSizeConstraint")
-		if textCap then
-			textCap.MaxTextSize = 15
-		end
-		local icon = Icons.new(
-			button.face,
-			page.id,
-			UDim2.fromScale(0.58, 0.58),
-			UDim2.fromScale(0.21, 0.06),
-			Theme.readable(page.accent)
-		)
-		local zone = page.zone
-		if zone then
-			local badge = Icons.new(
-				button.face,
-				"locked",
-				UDim2.fromScale(0.53, 0.53),
-				UDim2.fromScale(0.235, 0.08),
-				Theme.muted
-			)
-			local function lock(unlocked: boolean)
-				button.setEnabled(unlocked)
-				icon.root.Visible = unlocked
-				badge.root.Visible = not unlocked
+		})
+		local ring = Gui.stroke(button, Color3.fromRGB(255, 255, 255), 1.5, 0.14)
+		ring.Enabled = false
+		local motion: Tween? = nil
+		selection[page.id] = function(on)
+			if motion then
+				motion:Cancel()
 			end
-			lock(false)
-			table.insert(locks, function(state)
-				lock(state.data.zones[zone] == true)
-			end)
+			ring.Enabled = on
+			local position = UDim2.fromScale(x, if on then -0.06 else 0)
+			if Theme.reduced() then
+				button.Position = position
+			else
+				motion = Theme.tween(button, Theme.quick, { Position = position })
+			end
 		end
+		scope.onDestroy(function()
+			if motion then
+				motion:Cancel()
+			end
+		end)
 	end
-
-	return dock, function(state)
-		for _, lock in locks do
-			lock(state)
+	local selected: Navigation.PageId? = nil
+	scope.add(Navigation.changed:Connect(function(page)
+		local previous = if selected then selection[selected] else nil
+		if previous then
+			previous(false)
 		end
-	end
+		selected = page
+		local apply = if page then selection[page] else nil
+		if apply then
+			apply(true)
+		end
+		screen.DisplayOrder = if page then 22 else 10
+	end))
 end
 
 function Hud.init() end
@@ -175,32 +111,23 @@ function Hud.start()
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	local screen, root = Gui.screen(playerGui, "EssenceHUD", 10)
+	screen.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	local scope = Scope.new(screen)
+	local dockScreen, dockRoot = Gui.screen(playerGui, "EssenceMenuDock", 10)
+	dockScreen.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	scope.onDestroy(function()
+		dockScreen:Destroy()
+	end)
 	local RuneController = require(script.Parent.RuneController)
 	RuneGainFeed.mount(root, RuneController.feed)
-	local drawWallet = HudWallet.mount(root)
-	local progress, drawProgress = buildProgress(root, scope)
-	local dock, drawDock = buildDock(root)
-	local combo = ComboMeter.new(root, player)
-	local comboScale = Gui.scale(combo)
+	local drawWallet = HudWallet.mount(root, scope)
+	local drawProgress = HudStatus.progress(root, HudStatus.strip(playerGui, scope), player)
+	HudStatus.eventPill(playerGui, player, scope)
+	HudStatus.boosts(root, player, scope)
+	mountDock(dockRoot, Scope.new(dockScreen), dockScreen)
 	local showZone = Announcement.new(root, true)
 	local zone: Types.ZoneId? = nil
 	local elapsed = 0
-
-	local function resize()
-		local view = root.AbsoluteSize
-		if view.X < 1 or view.Y < 1 then
-			return
-		end
-		comboScale.Scale = ComboMeter.scale(math.min(view.X / 610, view.Y / 565, 1.12))
-		combo.Position = UDim2.new(0.5, 0, 0.024, progress.AbsoluteSize.Y + 8)
-		local portraitTouch = UserInputService.TouchEnabled and view.X < view.Y
-		dock.Position = UDim2.fromScale(0.5, if portraitTouch then 0.85 else 0.979)
-		dock.Size = UDim2.fromScale(if view.X < view.Y then 0.96 else 0.66, 0.19)
-	end
-	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
-	scope.add(progress:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
-	resize()
 
 	scope.add(RunService.Heartbeat:Connect(function(delta)
 		elapsed += delta
@@ -217,17 +144,26 @@ function Hud.start()
 		local nextZone: Types.ZoneId? = if def then def.id else nil
 		if zone ~= nextZone then
 			zone = nextZone
-			drawWallet(state, zone)
 			if def then
 				showZone(def.name, def.description, def.accent, state.data.settings.reducedEffects)
 			end
 		end
 	end))
 	scope.state(function(state)
-		drawWallet(state, zone)
+		if drawWallet(state) then
+			Budget.fit(playerGui, player)
+		end
 		drawProgress(state)
-		drawDock(state)
 	end)
+	if RunService:IsStudio() then
+		for _, page in Navigation.pages do
+			assert(
+				Glyphs.hasVisiblePieces(dockRoot, page.id),
+				"HUD button glyph is missing: " .. page.id
+			)
+		end
+		assert(Glyphs.hasVisiblePieces(root, "runeDust"), "Rune Dust glyph is missing")
+	end
 end
 
 return Hud

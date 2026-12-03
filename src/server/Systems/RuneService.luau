@@ -9,6 +9,8 @@ local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
+local RuneFormulas = require(Shared.RuneFormulas)
+local Stats = require(Shared.Stats)
 local Types = require(Shared.Types)
 local RuneSampling = require(script.Parent.RuneSampling)
 
@@ -37,6 +39,7 @@ local RADIUS_TOLERANCE = 3
 local EXACT_ROLL_LIMIT = 32
 local RARE_CHANCE = 1000
 local DUST: Types.CurrencyId = "runeDust"
+local BULK: Types.StatId = "runeBulk"
 local rng = Random.new()
 
 local RuneService = {}
@@ -79,7 +82,9 @@ local function record(
 	session: Session,
 	altar: Altar,
 	state: StateApi,
-	total: number,
+	cycles: number,
+	originalBulk: number,
+	copies: number,
 	luck: number,
 	dustMult: number
 )
@@ -93,26 +98,30 @@ local function record(
 			data.runeAltars[id] = progress
 		end
 		progress.seconds += seconds
-		if total == 0 then
+		if cycles == 0 then
 			return
 		end
 
 		local counts = session.counts
 		local opened = progress.opened
-		local remaining = total
-		-- Split only at hidden-rune milestones. Once the threshold is reached,
-		-- the newly eligible rune joins the pool for the rest of the batch.
+		local remaining = cycles * originalBulk
+		local total = remaining * copies
+		-- A roll and its copies share a result even when that group crosses a milestone.
 		for _, threshold in altar.unlockAt do
-			if threshold > opened and threshold - opened < remaining then
-				local beforeUnlock = threshold - opened
+			if threshold > opened then
+				local beforeUnlock = math.ceil((threshold - opened) / copies)
+				if beforeUnlock >= remaining then
+					break
+				end
 				rollCounts(altar, counts, beforeUnlock, luck, opened)
 				remaining -= beforeUnlock
-				opened = threshold
+				opened += beforeUnlock * copies
 			end
 		end
 		rollCounts(altar, counts, remaining, luck, opened)
 		progress.opened += total
 		data.runesOpenedTotal += total
+		data.counters.runesOpenedNoBulk = (data.counters.runesOpenedNoBulk or 0) + cycles
 		data.currencies[DUST] =
 			BigNum.add(data.currencies[DUST], BigNum.mulNum(BigNum.new(total), dustMult))
 
@@ -122,8 +131,9 @@ local function record(
 			session.pending[id] = pending
 		end
 		for _, rune in altar.runes do
-			local amount = counts[rune.id]
-			if amount then
+			local originals = counts[rune.id]
+			if originals then
+				local amount = originals * copies
 				local owned = data.runes[rune.id] or 0
 				local rare = session.rareDiscovery
 				if
@@ -237,7 +247,7 @@ function RuneService.start()
 		local previous = session.altar
 		if previous ~= altar or session.character ~= character then
 			if previous and session.seconds > 0 then
-				record(player, session, previous, state, 0, 0, 0)
+				record(player, session, previous, state, 0, 0, 1, 0, 0)
 			end
 			session.character = character
 			session.altar = altar
@@ -248,7 +258,16 @@ function RuneService.start()
 		if not altar or not data or not stats then
 			return
 		end
-		local opening = Formulas.altarStats(data, altar.def.id, stats)
+		local cloneBonus = Stats.shopPerks(data)
+		local copies = 1 + cloneBonus
+		local base = stats.multipliers
+		if copies > 1 then
+			-- Derived bulk already credits the pass. Remove that factor before local
+			-- milestones, then copy each sampled result when crediting rewards.
+			base = table.clone(base)
+			base[BULK] /= copies
+		end
+		local opening = RuneFormulas.altarStats(data, altar.def.id, base)
 		session.elapsed += duration
 		session.seconds += duration
 		local cycles = math.floor(session.elapsed / opening.interval)
@@ -259,12 +278,14 @@ function RuneService.start()
 				session,
 				altar,
 				state,
-				cycles * opening.bulk,
+				cycles,
+				opening.bulk,
+				copies,
 				opening.luck,
 				stats.runeDustMult
 			)
 		elseif session.seconds >= REPORT_INTERVAL then
-			record(player, session, altar, state, 0, 0, 0)
+			record(player, session, altar, state, 0, 0, 1, 0, 0)
 		end
 	end
 

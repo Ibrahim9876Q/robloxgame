@@ -11,7 +11,12 @@ local landmarks = { RuneAltar = true, RollPad = true, LiftFrame = true, RingPort
 
 -- Kit pivots are at the base of a prop, with the approach facing its Front.
 -- The caller owns parenting and can tint the cloned geometry before publishing it.
-function ModelKit.place(name: string, frame: CFrame, scale: number?): Model?
+function ModelKit.place(
+	name: string,
+	frame: CFrame,
+	scale: number?,
+	keepPart: ((BasePart) -> boolean)?
+): Model?
 	local kit = ServerStorage:FindFirstChild("Models")
 	local source = kit and kit:FindFirstChild(name)
 	if not source or not source:IsA("Model") or not source.Archivable then
@@ -20,6 +25,7 @@ function ModelKit.place(name: string, frame: CFrame, scale: number?): Model?
 
 	local model = source:Clone()
 	local count = 0
+	local omitted: { BasePart } = {}
 	for _, child in model:GetDescendants() do
 		if
 			child:IsA("LuaSourceContainer")
@@ -30,6 +36,10 @@ function ModelKit.place(name: string, frame: CFrame, scale: number?): Model?
 		then
 			child:Destroy()
 		elseif child:IsA("BasePart") then
+			if keepPart and not keepPart(child) then
+				table.insert(omitted, child)
+				continue
+			end
 			count += 1
 			child.Anchored = true
 			child.CanCollide = false
@@ -55,6 +65,10 @@ function ModelKit.place(name: string, frame: CFrame, scale: number?): Model?
 		model:ScaleTo(scale)
 	end
 	model:PivotTo(frame)
+	-- Keep the authored pivot through ScaleTo and PivotTo, even when the caller omits it.
+	for _, part in omitted do
+		part:Destroy()
+	end
 	return model
 end
 

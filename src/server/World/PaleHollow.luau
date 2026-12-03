@@ -92,6 +92,15 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	for _, board in boards do
 		Masonry.board(ctx, parent, board.id, board.position, board.target, accent)
 	end
+	Build.panel(
+		ctx.boards,
+		"Achievements",
+		Vector3.new(62, 0, 74),
+		Vector3.new(22, 0, 79),
+		Color3.fromRGB(246, 129, 229),
+		35,
+		13
+	):SetAttribute("Floor", 1)
 	Masonry.board(
 		ctx,
 		parent,

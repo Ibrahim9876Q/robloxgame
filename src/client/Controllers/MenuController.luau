@@ -1,9 +1,10 @@
 --!strict
+-- Refs 04–11 and capture-03–07: middle window takes ~49% of 1920 px
+-- width and ~55% of 1080 px height, with HUD controls below and game
+-- view dimmed by a translucent black veil. Header/body treatment in Kit.
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Shared = ReplicatedStorage.Shared
+local Shared = game:GetService("ReplicatedStorage").Shared
 local Types = require(Shared.Types)
-local Net = require(Shared.Net)
 local StateController = require(script.Parent.StateController)
 
 local UI = script.Parent.Parent.UI
@@ -12,21 +13,28 @@ local Navigation = require(UI.Navigation)
 local RollSession = require(UI.RollSession)
 local UpgradeBoards = require(UI.UpgradeBoards)
 local UpgradeView = require(UI.UpgradeView)
-local RunesView = require(UI.RunesView)
 local TitlesView = require(UI.TitlesView)
-local StatsView = require(UI.StatsView)
 local ClassesView = require(UI.ClassesView)
 local GalaxyView = require(UI.GalaxyView)
 local TeleportView = require(UI.TeleportView)
+local SettingsView = require(UI.SettingsView)
+local RunesView = require(UI.RunesView)
+local StatsView = require(UI.StatsView)
+local ShopView = require(UI.ShopView)
+local SkillTreeView = require(UI.SkillTreeView)
 local Budget = require(UI.WorldGuiBudget)
-local Theme = require(UI.Theme)
+local Kit = require(UI.Kit)
+local MenuView = require(UI.MenuView)
 local Gui = require(UI.Components.Gui)
-local Panel = require(UI.Components.Panel)
 local Tabs = require(UI.Components.Tabs)
-local Toggle = require(UI.Components.Toggle)
 
 type Render = (Types.ClientState) -> ()
-type Setting = "autoRoll" | "reducedEffects" | "hideOtherAuras" | "autoAscend"
+type View = { open: (Instance) -> (), close: () -> () }
+type Active = {
+	id: Navigation.PageId,
+	container: Frame,
+	close: () -> (),
+}
 
 local Menu = {}
 
@@ -79,177 +87,130 @@ local function upgrades(parent: Frame): Render
 	return render
 end
 
-local function settings(parent: Frame): Render
-	local scroll = Gui.scroll(parent, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
-	Gui.padding(scroll, 8, 7)
-	Gui.list(scroll, 12)
-
-	local function add(key: Setting, label: string, order: number): Toggle.Toggle
-		local switch = Toggle.new(
-			scroll,
-			label,
-			UDim2.new(1, -11, 0, 64),
-			UDim2.fromScale(0, 0),
-			function(value)
-				Net.event("SetSetting"):FireServer(key, value)
-			end
-		)
-		switch.root.LayoutOrder = order
-		return switch
-	end
-
-	local autoRoll = add("autoRoll", "Auto Roll", 1)
-	local reduced = add("reducedEffects", "Reduced Effects", 2)
-	local hide = add("hideOtherAuras", "Hide Other Auras", 3)
-	local autoAscend = add("autoAscend", "Auto Ascend", 4)
-	return function(state)
-		local flags = state.data.settings
-		autoRoll.set(flags.autoRoll, state.data.zones.aura_shrine == true)
-		reduced.set(flags.reducedEffects)
-		hide.set(flags.hideOtherAuras)
-		autoAscend.root.Visible = state.stats.autoAscendUnlocked
-		autoAscend.set(flags.autoAscend, state.stats.autoAscendUnlocked)
-	end
-end
-
-local builders: { [Navigation.PageId]: (Frame) -> Render } = {
-	upgrades = upgrades,
-	runes = RunesView.new,
-	titles = function(parent)
-		return TitlesView.new(parent, false)
-	end,
-	stats = StatsView.new,
-	settings = settings,
-	classes = ClassesView.new,
-	galaxy = GalaxyView.new,
+local views: { [Navigation.PageId]: View } = {
+	shop = ShopView,
+	runes = RunesView,
+	titles = TitlesView,
+	stats = StatsView,
+	tree = SkillTreeView,
+	classes = ClassesView,
+	teleport = TeleportView,
+	settings = SettingsView,
+	upgrades = MenuView.new("Upgrades", "upgrades", Kit.colors.upgrades, upgrades),
+	galaxy = MenuView.new("Galaxy", "galaxy", Kit.colors.galaxy, function(parent)
+		return GalaxyView.new(parent)
+	end),
 }
 
-local function stagger(content: Frame)
-	local function rows(container: GuiObject): { GuiObject }
-		local children: { GuiObject } = {}
+local function watchView(container: Frame, onClosed: () -> ())
+	local scope = Scope.new(container)
+	local function check()
+		if not container.Parent then
+			return
+		end
 		for _, child in container:GetChildren() do
 			if child:IsA("GuiObject") and child.Visible then
-				table.insert(children, child)
+				return
 			end
 		end
-		for _, child in children do
-			if child:IsA("ScrollingFrame") or child.Name == "Boards" or #children == 1 then
-				local nested = rows(child)
-				if #nested > 1 then
-					return nested
-				end
-			end
-		end
-		return children
+		onClosed()
 	end
-
-	local scope = Scope.new(content)
-	local entries = rows(content)
-	table.sort(entries, function(a, b)
-		return a.LayoutOrder < b.LayoutOrder
-	end)
-	for index, entry in entries do
-		if index > 8 then
-			break
+	local function watch(child: Instance)
+		if child:IsA("GuiObject") then
+			scope.add(child:GetPropertyChangedSignal("Visible"):Connect(check))
 		end
-		local existing = entry:FindFirstChildOfClass("UIScale")
-		local scale = existing or Gui.scale(entry)
-		local normal = scale.Scale
-		scale.Scale = normal * 0.93
-		local tween = Theme.tween(
-			scale,
-			TweenInfo.new(
-				0.25,
-				Enum.EasingStyle.Back,
-				Enum.EasingDirection.Out,
-				0,
-				false,
-				(index - 1) * 0.032
-			),
-			{ Scale = normal }
-		)
-		scope.onDestroy(function()
-			tween:Cancel()
-		end)
 	end
+	for _, child in container:GetChildren() do
+		watch(child)
+	end
+	scope.add(container.ChildAdded:Connect(watch))
+	scope.add(container.ChildRemoved:Connect(check))
+	check()
 end
 
 function Menu.init() end
 
 function Menu.start()
-	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	local screen, root = Gui.screen(playerGui, "EssenceMenus", 20)
+	screen.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	local scope = Scope.new(screen)
-	local selected: Navigation.PageId? = nil
-	local content: Frame? = nil
-	local draw: Render? = nil
+	local scrim = Gui.frame(root, "MenuShade", UDim2.fromScale(1, 1))
+	scrim.BackgroundColor3 = Color3.new(0, 0, 0)
+	scrim.BackgroundTransparency = 0.48
+	scrim.Active = true
+	scrim.Visible = false
 
-	local function clear()
-		selected = nil
-		draw = nil
-		if content then
-			content:Destroy()
-			content = nil
+	local active: Active? = nil
+	local function clear(expected: Active)
+		if active ~= expected then
+			return
 		end
-		Budget.fit(playerGui, Players.LocalPlayer)
+		active = nil
+		expected.container:Destroy()
+		scrim.Visible = false
+		Navigation.changed:Fire(nil)
+		Budget.fit(playerGui, player)
 	end
-	local window: Panel.Window? = nil
-	local function close()
-		if window and selected then
-			selected = nil
-			draw = nil
-			window.setOpen(false, Theme.reduced(), clear)
-		end
-	end
-	local builtWindow = Panel.window(root, close)
-	window = builtWindow
 
-	scope.add(Navigation.open:Connect(function(id)
+	local function startPage(id: Navigation.PageId)
+		local previous = active
+		if previous and previous.id == id then
+			previous.close()
+			return
+		end
 		local state = StateController.get()
-		local def = Navigation.byId[id]
-		local zone = def.zone
-		if not state or (zone and not state.data.zones[zone]) then
+		local page = Navigation.byId[id]
+		if not state or (page.zone and not state.data.zones[page.zone]) then
 			return
 		end
-		if selected == id then
-			return
+		if previous then
+			-- Drop the old selection before calling close so the old X callback cannot
+			-- release the newly mounted page.
+			active = nil
+			previous.close()
+			previous.container:Destroy()
 		end
-		local opening = selected == nil
-		clear()
-		selected = id
-		local frame = Gui.frame(builtWindow.panel.body, def.title, UDim2.fromScale(1, 1))
-		content = frame
-		local render: Render
-		if id == "teleport" then
-			render = TeleportView.new(frame, function()
-				if selected == "teleport" then
-					close()
-				end
-			end)
-		else
-			render = builders[id](frame)
-		end
-		draw = render
-		builtWindow.panel.setHeading(def.title, def.accent, def.id)
-		render(state)
-		if opening then
-			builtWindow.setOpen(true, state.data.settings.reducedEffects)
-		end
-		if not state.data.settings.reducedEffects then
-			stagger(frame)
-		end
-		Budget.fit(playerGui, Players.LocalPlayer)
-	end))
 
+		local container = Gui.frame(root, page.title .. "View", UDim2.fromScale(1, 1))
+		local pageView = views[id]
+		local view: Active = { id = id, container = container, close = pageView.close }
+		scrim.Visible = true
+		active = view
+		pageView.open(container)
+		watchView(container, function()
+			clear(view)
+		end)
+		if active == view then
+			Navigation.changed:Fire(id)
+			Budget.fit(playerGui, player)
+		end
+	end
+
+	scope.add(Navigation.open:Connect(startPage))
+	SkillTreeView.start(playerGui, function()
+		local view = active
+		if view then
+			view.close()
+			clear(view)
+		end
+	end)
 	scope.state(function(state)
-		if selected and draw then
-			local zone = Navigation.byId[selected].zone
+		local view = active
+		if view then
+			local zone = Navigation.byId[view.id].zone
 			if zone and not state.data.zones[zone] then
-				close()
-			else
-				draw(state)
+				view.close()
 			end
 		end
+	end)
+	scope.onDestroy(function()
+		local view = active
+		if view then
+			view.close()
+		end
+		SkillTreeView.close()
 	end)
 	RollSession.start(playerGui)
 end

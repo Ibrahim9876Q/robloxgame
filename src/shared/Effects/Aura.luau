@@ -112,6 +112,17 @@ local function overhead(
 	gui.Parent = anchor
 end
 
+local function layerPalette(title: Types.TitleDef, layer: Presets.Layer): ColorSequence
+	if layer.tint == "rainbow" then
+		return Fx.rainbow
+	elseif layer.tint == "primary" then
+		return ColorSequence.new(title.primary)
+	elseif layer.tint == "secondary" then
+		return ColorSequence.new(title.secondary)
+	end
+	return ColorSequence.new(title.primary, title.secondary)
+end
+
 local function mountLayer(
 	pivot: BasePart,
 	title: Types.TitleDef,
@@ -124,18 +135,10 @@ local function mountLayer(
 	local rate = if reduced then math.max(2, math.floor(layer.rate * 0.38)) else layer.rate
 	local y = layer.height * height / 5.2
 	local attachment = Fx.attach(pivot, Vector3.new(0, y, 0))
-	local palette = ColorSequence.new(title.primary, title.secondary)
-	if layer.tint == "rainbow" then
-		palette = Fx.rainbow
-	elseif layer.tint == "primary" then
-		palette = ColorSequence.new(title.primary)
-	elseif layer.tint == "secondary" then
-		palette = ColorSequence.new(title.secondary)
-	end
 	local emitter = Fx.particles(
 		pivot,
 		layer.texture,
-		palette,
+		layerPalette(title, layer),
 		rate,
 		NumberRange.new(layer.lifetime * 0.62, layer.lifetime),
 		NumberRange.new(layer.speed * 0.5, layer.speed),
@@ -186,6 +189,13 @@ end
 
 local function noop() end
 
+local function footOffset(root: BasePart, humanoid: Humanoid?): number
+	local hips = if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15
+		then humanoid.HipHeight
+		else 2
+	return root.Size.Y * 0.5 + hips
+end
+
 local function render(character: Model, titleId: string, distant: boolean): () -> ()
 	local title = Fx.title(titleId)
 	local layers = Presets[titleId]
@@ -197,13 +207,7 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 		return noop
 	end
 
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local foot = root.Size.Y * 0.5
-		+ (
-			if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15
-				then humanoid.HipHeight
-				else 2
-		)
+	local foot = footOffset(root, character:FindFirstChildOfClass("Humanoid"))
 	local head = character:FindFirstChild("Head")
 	local top = if head and head:IsA("BasePart")
 		then root.CFrame:PointToObjectSpace(head.Position).Y + head.Size.Y * 0.5
@@ -305,6 +309,52 @@ end
 
 function Aura.applyDistant(character: Model, titleId: string): () -> ()
 	return render(character, titleId, true)
+end
+
+-- Use the title's signature particle layer around the ankles. The primary slot
+-- owns the overhead title, lights and large-scale effects.
+function Aura.applySecondary(character: Model, root: BasePart, titleId: string): Attachment?
+	local title = Fx.title(titleId)
+	local layers = Presets[titleId]
+	local layer = if layers then layers[1] else nil
+	if not RunService:IsClient() or Motion.isReduced() or not title or not layer then
+		return nil
+	end
+
+	local foot = footOffset(root, character:FindFirstChildOfClass("Humanoid"))
+	local height = math.clamp(layer.height * 0.25, 0.16, 0.85)
+	local mount = Fx.attach(root, Vector3.new(0, -foot + height, 0))
+	mount.Name = "SecondaryTitleAura"
+	mount:SetAttribute("TitleId", titleId)
+	local emitter = Fx.particles(
+		mount,
+		layer.texture,
+		layerPalette(title, layer),
+		math.clamp(math.round(layer.rate * 0.3), 2, 8),
+		NumberRange.new(layer.lifetime * 0.35, layer.lifetime * 0.58),
+		NumberRange.new(layer.speed * 0.22, layer.speed * 0.44),
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, layer.size * 0.32),
+			NumberSequenceKeypoint.new(0.27, layer.size * 0.62),
+			NumberSequenceKeypoint.new(1, layer.size * 0.20),
+		})
+	)
+	emitter.Brightness = 0.8
+	emitter.LightEmission = 0.4
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.LockedToPart = true
+	local spread = math.min(layer.spread, 75)
+	emitter.SpreadAngle = Vector2.new(spread, spread)
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.24, if layer.dim then 0.67 else 0.42),
+		NumberSequenceKeypoint.new(0.7, 0.74),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	if title.order >= 6 and layer.texture == Fx.spark then
+		Textures.bind(emitter, "star")
+	end
+	return mount
 end
 
 return Aura

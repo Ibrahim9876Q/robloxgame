@@ -224,6 +224,7 @@ function RuneSanctum.altar(
 	anchor:SetAttribute("Floor", Build.zone(definition.zone).floor)
 
 	local parent = Build.model(island.geometry, definition.name, Enum.ModelStreamingMode.Atomic)
+	parent:SetAttribute("MapAltar", id)
 	local stone = island.stone:Lerp(definition.secondary, 0.26)
 	Build.disc(
 		parent,
@@ -283,16 +284,16 @@ function RuneSanctum.build(ctx: Build.Context, _world: Folder, island: Ground.Is
 		ctx,
 		island.geometry,
 		"RuneUpgrades",
-		Ground.at(island, -31, 0, -46),
-		Ground.at(island, -26, 0, -8),
+		Ground.at(island, -40, 0, 49),
+		Ground.at(island, -6, 0, 61),
 		island.accent
 	)
 	Masonry.board(
 		ctx,
 		island.geometry,
 		"RuneIndex",
-		Ground.at(island, 31, 0, -46),
-		Ground.at(island, 26, 0, -8),
+		Ground.at(island, 40, 0, 49),
+		Ground.at(island, 6, 0, 61),
 		island.accent
 	)
 end

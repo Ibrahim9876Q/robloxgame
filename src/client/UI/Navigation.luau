@@ -1,45 +1,44 @@
 --!strict
+-- Ref 03 and phase 9 HUD: the left-to-right color sequence uses glossy
+-- pink, blue, orange, yellow and purple, ending in silver teal.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
-local Theme = require(script.Parent.Theme)
+local Kit = require(script.Parent.Kit)
 
 export type PageId =
-	"upgrades"
+	"shop"
 	| "runes"
 	| "titles"
-	| "classes"
-	| "galaxy"
-	| "teleport"
 	| "stats"
+	| "tree"
+	| "classes"
+	| "teleport"
 	| "settings"
-export type Page = { id: PageId, title: string, accent: Color3, zone: Types.ZoneId? }
+	| "upgrades"
+	| "galaxy"
+export type Page = {
+	id: PageId,
+	title: string,
+	accent: Color3,
+	caption: string?,
+	zone: Types.ZoneId?,
+}
 
 local pages: { Page } = {
-	{ id = "upgrades", title = "UPGRADES", accent = Theme.currencies.shards.color },
-	{
-		id = "runes",
-		title = "RUNES",
-		accent = Theme.zones.rune_sanctum.accent,
-	},
-	{
-		id = "titles",
-		title = "TITLES",
-		accent = Theme.zones.aura_shrine.accent,
-		zone = "aura_shrine",
-	},
-	{ id = "classes", title = "CLASSES", accent = Theme.rare },
-	{
-		id = "galaxy",
-		title = "GALAXY",
-		accent = Theme.zones.starfall_isle.accent,
-		zone = "starfall_isle",
-	},
-	{ id = "teleport", title = "TELEPORT", accent = Color3.fromRGB(91, 169, 255) },
-	{ id = "stats", title = "STATS", accent = Theme.currencies.energy.color },
-	{ id = "settings", title = "SETTINGS", accent = Theme.currencies.aether.color },
+	{ id = "shop", title = "Shop", accent = Kit.colors.shop, caption = "SHOP" },
+	{ id = "runes", title = "Runes", accent = Kit.colors.runes, caption = "RUNES" },
+	{ id = "titles", title = "Titles", accent = Kit.colors.titles, caption = "TITLES" },
+	{ id = "stats", title = "Stats", accent = Kit.colors.stats, caption = "STATS" },
+	{ id = "tree", title = "Skill Tree", accent = Kit.colors.tree, caption = "TREE" },
+	{ id = "classes", title = "Classes", accent = Kit.colors.classes, caption = "CLASSES" },
+	{ id = "teleport", title = "Teleport", accent = Kit.colors.teleport, caption = "TELEPORT" },
+	{ id = "settings", title = "Settings", accent = Kit.colors.settings, caption = "SETT" },
 }
-local byId: { [PageId]: Page } = {}
+local byId: { [PageId]: Page } = {
+	upgrades = { id = "upgrades", title = "Upgrades", accent = Kit.colors.upgrades },
+	galaxy = { id = "galaxy", title = "Galaxy", accent = Kit.colors.galaxy, zone = "starfall_isle" },
+}
 for _, page in pages do
 	byId[page.id] = page
 end
@@ -48,4 +47,5 @@ return {
 	pages = pages,
 	byId = byId,
 	open = Signal.new() :: Signal.Signal<PageId>,
+	changed = Signal.new() :: Signal.Signal<PageId?>,
 }

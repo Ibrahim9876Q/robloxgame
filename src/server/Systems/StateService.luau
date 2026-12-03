@@ -6,13 +6,15 @@ local Shared = ReplicatedStorage.Shared
 local BigNum = require(Shared.Util.BigNum)
 local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
+local ProfileSchema = require(Shared.ProfileSchema)
+local Shop = require(Shared.Config.Shop)
 local Signal = require(Shared.Util.Signal)
 local Stats = require(Shared.Stats)
 local Types = require(Shared.Types)
 
 type ResetKind = "ascend" | "transcend"
 type Profile = {
-	data: Types.PlayerData,
+	data: Types.ProfileData,
 	stats: Types.DerivedStats,
 	dirty: boolean,
 	closing: boolean,
@@ -59,6 +61,9 @@ end
 local function mirror(player: Player, profile: Profile)
 	player:SetAttribute("Title", profile.data.equippedTitle)
 	player:SetAttribute("EssenceTier", profile.stats.essenceTier)
+	if player:GetAttribute("RobuxSpent") ~= profile.data.robuxSpent then
+		player:SetAttribute("RobuxSpent", profile.data.robuxSpent)
+	end
 	if player:GetAttribute("Class") ~= profile.data.classId then
 		player:SetAttribute("Class", profile.data.classId)
 	end
@@ -79,7 +84,7 @@ end
 
 local function snapshot(player: Player, profile: Profile, now: number)
 	local payload: Types.ClientState = {
-		data = profile.data,
+		data = ProfileSchema.clientData(profile.data),
 		stats = profile.stats,
 		serverTime = workspace:GetServerTimeNow(),
 	}
@@ -98,17 +103,29 @@ local function accruePlayTime(profile: Profile, now: number)
 	if elapsed > 0 then
 		profile.playTimeAt += elapsed
 		profile.data.playTime += elapsed
+		local counters = profile.data.counters
+		local paidCounter = Shop.LuckSurge.paidSecondsCounter
+		local remaining = if paidCounter then counters[paidCounter] else nil
+		if paidCounter and remaining then
+			local tokenExpiry = counters[Shop.LuckSurge.counter] or 0
+			-- Active token Luck Surge time plays first, so it cannot consume paid time.
+			local consumed = math.clamp(os.time() - tokenExpiry, 0, elapsed)
+			counters[paidCounter] = math.max(0, remaining - consumed)
+		end
 		profile.dirty = true
 	end
 end
 
-local function attach(player: Player, data: Types.PlayerData)
+local function attach(player: Player, data: Types.ProfileData)
 	local now = os.clock()
 	local stats = Stats.compute(data)
 	local offline = Formulas.offlineEarnings(data, stats, os.time() - data.lastOnline)
 	local award: Types.BigNum? = nil
 	if offline.m > 0 then
 		applyCurrency(data, "essence", offline)
+		if Shop.EssencePass.id then
+			data.offlineEssencePending = BigNum.add(data.offlineEssencePending or ZERO, offline)
+		end
 		stats = Stats.compute(data)
 		award = offline
 	end
@@ -157,7 +174,7 @@ local function detach(player: Player)
 	profile.leaderstats:Destroy()
 end
 
-function StateService.get(player: Player): Types.PlayerData?
+function StateService.get(player: Player): Types.ProfileData?
 	local profile = profiles[player]
 	return if profile then profile.data else nil
 end
@@ -167,18 +184,37 @@ function StateService.getStats(player: Player): Types.DerivedStats?
 	return if profile then profile.stats else nil
 end
 
-function StateService.mutate(player: Player, fn: (Types.PlayerData) -> ())
+function StateService.mutate(player: Player, fn: (Types.ProfileData) -> ())
 	local profile = profiles[player]
 	if not profile or profile.closing then
 		return
 	end
 	-- Callers complete their transaction synchronously before anything is replicated.
+	accruePlayTime(profile, os.clock())
 	fn(profile.data)
 	profile.stats = Stats.compute(profile.data)
 	profile.dirty = true
 	mirror(player, profile)
 	StateService.statsChanged:Fire(player, profile.stats)
 	StateService.changed:Fire(player)
+end
+
+function StateService.resolveOfflineEssence(player: Player, multiplier: number)
+	local profile = profiles[player]
+	local pending = if profile then profile.data.offlineEssencePending else nil
+	if not profile or profile.closing or not pending then
+		return
+	end
+	local bonus = BigNum.mulNum(pending, multiplier - 1)
+	if bonus.m > 0 then
+		profile.offlineAward = BigNum.add(profile.offlineAward or ZERO, bonus)
+	end
+	StateService.mutate(player, function(data)
+		data.offlineEssencePending = nil
+		if bonus.m > 0 then
+			applyCurrency(data, ESSENCE, bonus)
+		end
+	end)
 end
 
 function StateService.addCurrency(player: Player, currency: Types.CurrencyId, amount: Types.BigNum)

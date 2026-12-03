@@ -14,6 +14,8 @@ local fullRemoteAuras = 0
 type Record = {
 	character: Model?,
 	title: string?,
+	secondaryTitle: string?,
+	secondaryEffect: Attachment?,
 	class: string?,
 	getPower: () -> number,
 	distant: boolean?,
@@ -24,7 +26,17 @@ type Record = {
 	rigConnections: { RBXScriptConnection },
 }
 
+local function clearSecondary(record: Record)
+	local secondaryEffect = record.secondaryEffect
+	if secondaryEffect then
+		secondaryEffect:Destroy()
+	end
+	record.secondaryEffect = nil
+	record.secondaryTitle = nil
+end
+
 local function clear(record: Record)
+	clearSecondary(record)
 	local cleanup = record.cleanup
 	if cleanup then
 		cleanup()
@@ -37,6 +49,11 @@ local function clear(record: Record)
 		fullRemoteAuras -= 1
 		record.fullRemote = nil
 	end
+end
+
+local function titleAttribute(player: Player, attribute: string): string?
+	local value = player:GetAttribute(attribute)
+	return if typeof(value) == "string" and value ~= "" then value else nil
 end
 
 local function disconnect(connections: { RBXScriptConnection })
@@ -57,10 +74,7 @@ function AuraController.start()
 
 	local function refresh(player: Player, record: Record)
 		local character = record.character
-		local titleAttribute = player:GetAttribute("Title")
-		local title = if typeof(titleAttribute) == "string" and titleAttribute ~= ""
-			then titleAttribute
-			else nil
+		local title = titleAttribute(player, "Title")
 		local classAttribute = player:GetAttribute("Class")
 		local class = if typeof(classAttribute) == "string" then classAttribute else "wanderer"
 		local root = record.root
@@ -106,6 +120,21 @@ function AuraController.start()
 			if player ~= localPlayer and not distant and not reduced then
 				record.fullRemote = true
 				fullRemoteAuras += 1
+			end
+		end
+		local secondary = if title
+				and not distant
+				and not reduced
+			then titleAttribute(player, "TitleSecondary")
+			else nil
+		if secondary == title then
+			secondary = nil
+		end
+		if record.secondaryTitle ~= secondary then
+			clearSecondary(record)
+			if secondary then
+				record.secondaryEffect = Aura.applySecondary(character, root, secondary)
+				record.secondaryTitle = secondary
 			end
 		end
 	end
@@ -166,18 +195,14 @@ function AuraController.start()
 				end
 			end)
 		)
-		table.insert(
-			record.playerConnections,
-			player:GetAttributeChangedSignal("Title"):Connect(function()
-				refresh(player, record)
-			end)
-		)
-		table.insert(
-			record.playerConnections,
-			player:GetAttributeChangedSignal("Class"):Connect(function()
-				refresh(player, record)
-			end)
-		)
+		for _, attribute in { "Title", "TitleSecondary", "Class" } do
+			table.insert(
+				record.playerConnections,
+				player:GetAttributeChangedSignal(attribute):Connect(function()
+					refresh(player, record)
+				end)
+			)
+		end
 		attach(player.Character)
 	end
 

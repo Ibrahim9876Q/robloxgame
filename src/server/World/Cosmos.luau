@@ -9,7 +9,9 @@ local Constellation = require(script.Parent.ConstellationPeak)
 local Courts = require(script.Parent.CosmosCourts)
 local FloorPlazas = require(script.Parent.FloorPlazas)
 local Ground = require(script.Parent.CosmosGround)
+local Landscape = require(script.Parent.IslandLandscape)
 local Lunar = require(script.Parent.LunarCrater)
+local Paths = require(script.Parent.MapPaths)
 local Nebula = require(script.Parent.NebulaDrift)
 local Rift = require(script.Parent.Rift)
 local Routes = require(script.Parent.Routes)
@@ -168,7 +170,7 @@ local sites: { Site } = {
 		radius = 114,
 		spawn = Vector2.new(-14, 68),
 		target = Vector2.new(-46, -13),
-		info = { { id = "constellation", x = -12, z = 17, targetX = -14, targetZ = 38 } },
+		info = { { id = "constellation", x = -33, z = 31, targetX = -12, targetZ = 45 } },
 	},
 }
 
@@ -182,7 +184,7 @@ function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local center = level.center + direction * site.distance
 		local island: Ground.Island = {
-			geometry = Build.model(parent, site.id, Enum.ModelStreamingMode.Default),
+			geometry = Build.model(parent, site.id, Enum.ModelStreamingMode.Atomic),
 			frame = CFrame.lookAt(center, center + direction),
 			accent = zone.accent,
 			stone = level.stone:Lerp(zone.accent, 0.14),
@@ -214,16 +216,14 @@ function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 				tree:SetAttribute("Floor", zone.floor)
 			end
 		end
+		Paths.interior(island, site.id)
 		site.build(ctx, world, island)
-		local altarCourt: Vector2? = nil
 		if site.id == "starfall_isle" then
 			local court = Vector2.new(-59, 73)
-			RuneSanctum.altar(ctx, island, "prime", court, Vector2.new(-28, 73), 1)
-			altarCourt = court
+			RuneSanctum.altar(ctx, island, "prime", court, Vector2.new(-28, 73), -1)
 		elseif site.id == "constellation_peak" then
 			local court = Vector2.new(-58, 68)
-			RuneSanctum.altar(ctx, island, "celestial", court, Vector2.new(-28, 68), 1)
-			altarCourt = court
+			RuneSanctum.altar(ctx, island, "celestial", court, Vector2.new(-28, 68), -1)
 		end
 		if site.info then
 			for _, board in site.info do
@@ -236,8 +236,12 @@ function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 				)
 			end
 		end
-		Scenery.build(island, zone.floor, index, altarCourt)
 		Routes.connect(ctx, parent, level.center, level.radius, island, site.id, level.color)
+		if zone.floor > 1 then
+			Landscape.build(ctx, island, site.id, zone.floor)
+		else
+			Scenery.build(island, zone.floor, index, nil)
+		end
 	end
 end
 

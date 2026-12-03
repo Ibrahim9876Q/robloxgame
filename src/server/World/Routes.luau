@@ -37,7 +37,7 @@ function Routes.connect(
 	local deck = CFrame.lookAt(start:Lerp(finish, 0.5), finish)
 	local length = (finish - start).Magnitude
 	local width = 20
-	Build.part(
+	local route = Build.part(
 		parent,
 		"Bridge Deck",
 		Vector3.new(width, 2.1, length),
@@ -46,6 +46,7 @@ function Routes.connect(
 		Build.slate,
 		true
 	)
+	route:SetAttribute("MapWalkway", true)
 	Build.part(
 		parent,
 		"Bridge Keel",
@@ -94,8 +95,9 @@ function Routes.connect(
 		Props.lantern(parent, Ground.at(island, side * 14, 0, island.radius - 8), floorTint, false)
 	end
 
-	local signSide = if id == "astral_field" then -19 else 19
-	local foot = Ground.at(island, signSide, 0, island.radius - 12)
+	local signSide = if id == "astral_field" then -24 else 24
+	local foot =
+		Ground.at(island, signSide, 0, island.radius - (if id == "rune_sanctum" then 8 else 15))
 	local target = Ground.at(island, 0, 0, island.radius + 14)
 	Routes.sign(ctx, id, CFrame.lookAt(foot, target))
 end

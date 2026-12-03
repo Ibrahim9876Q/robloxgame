@@ -1,6 +1,8 @@
 --!strict
 local BigNum = require(script.Parent.Util.BigNum)
 local Config = require(script.Parent.Config)
+local Achievements = require(script.Parent.Config.Achievements)
+local Shop = require(script.Parent.Config.Shop)
 local Progression = require(script.Parent.ProgressionFormulas)
 local RuneFormulas = require(script.Parent.RuneFormulas)
 local Stats = require(script.Parent.Stats)
@@ -23,6 +25,9 @@ local Formulas = {
 local ZERO = BigNum.zero()
 local ONE = BigNum.one()
 local MAX_FINITE_NUMBER = 1.7976931348623157e308
+local ESSENCE: Types.CurrencyId = "essence"
+local SHARDS: Types.CurrencyId = "shards"
+local SHARD_MULT: Types.StatId = "shardMult"
 
 local function growthPower(growth: number, levels: number): Types.BigNum
 	local power = growth ^ levels
@@ -235,24 +240,117 @@ function Formulas.rollTitle(luck: number, rng: Random): string
 	return assert(TitleRanks.at(1)).id
 end
 
-function Formulas.offlineEarnings(
+local function estimatedEssence(
 	data: Types.PlayerData,
 	stats: Types.DerivedStats,
-	seconds: number
+	seconds: number,
+	rate: number
 ): Types.BigNum
-	local elapsed = math.clamp(seconds, 0, Config.OFFLINE_CAP_SECONDS)
 	local fieldMultiplier = 0
 	for _, field in Config.Fields do
 		if data.zones[field.zone] then
 			fieldMultiplier = math.max(fieldMultiplier, field.valueMult)
 		end
 	end
-	local estimatedSpawns = elapsed / stats.spawnInterval
+	local estimatedSpawns = seconds / stats.spawnInterval
 	local essencePerSpawn = math.min(stats.spawnAmount, stats.fieldCapacity)
 	local estimatedValue = BigNum.mulNum(stats.essenceValue, fieldMultiplier)
-	return BigNum.floor(
-		BigNum.mulNum(estimatedValue, estimatedSpawns * essencePerSpawn * Config.OFFLINE_RATE)
+	return BigNum.floor(BigNum.mulNum(estimatedValue, estimatedSpawns * essencePerSpawn * rate))
+end
+
+function Formulas.offlineEarnings(
+	data: Types.PlayerData,
+	stats: Types.DerivedStats,
+	seconds: number
+): Types.BigNum
+	return estimatedEssence(
+		data,
+		stats,
+		math.clamp(seconds, 0, Config.OFFLINE_CAP_SECONDS),
+		Config.OFFLINE_RATE
 	)
+end
+
+function Formulas.shopEssence(
+	data: Types.PlayerData,
+	stats: Types.DerivedStats,
+	seconds: number
+): Types.BigNum
+	return estimatedEssence(data, stats, seconds, 1)
+end
+
+function Formulas.applyShopAscension(
+	data: Types.PlayerData,
+	stats: Types.DerivedStats
+): Types.BigNum
+	local shards = stats.shardGain
+	if not stats.canAscend then
+		data.essenceThisAscension = stats.ascendRequirement
+		shards = Progression.shardGain(data, stats.multipliers[SHARD_MULT])
+	end
+	data.currencies[SHARDS] = BigNum.add(data.currencies[SHARDS], shards)
+	data.currencies[ESSENCE] = BigNum.zero()
+	data.essenceThisAscension = BigNum.zero()
+	data.ascensions += 1
+	if not stats.keepEssenceUpgrades then
+		for _, def in Config.Upgrades do
+			if
+				def.board == "essence"
+				and not (stats.keepSpawnUpgrades and Shop.SKIP_ASCENSION_KEEP_UPGRADES[def.id])
+			then
+				data.upgrades[def.id] = nil
+			end
+		end
+	end
+	return shards
+end
+
+function Formulas.achievementProgress(
+	data: Types.PlayerData,
+	id: Achievements.AchievementId
+): Types.BigNum
+	if id == "essenceCollected" then
+		return data.essenceLifetime
+	elseif id == "runesOpened" then
+		return BigNum.new(data.runesOpenedTotal)
+	elseif id == "ascensions" then
+		local delta = math.max(0, data.ascensions - (data.counters.ascensionsTracked or 0))
+		return BigNum.new((data.counters.ascensionsLifetime or 0) + delta)
+	elseif id == "titlesRolled" then
+		return BigNum.new(data.titleRolls)
+	end
+	return BigNum.new(data.counters.starsCollected or 0)
+end
+
+function Formulas.achievementThreshold(def: Achievements.Definition, level: number): Types.BigNum
+	local offset = math.clamp(level, 1, Achievements.MAX_LEVEL) - 1
+	if def.id == "essenceCollected" then
+		return BigNum.mulNum(BigNum.powNum(def.growth, offset), def.base)
+	end
+	return BigNum.new(math.ceil(def.base * def.growth ^ offset) + offset)
+end
+
+function Formulas.achievementLevel(
+	def: Achievements.Definition,
+	progress: Types.BigNum,
+	current: number
+): number
+	if
+		current >= Achievements.MAX_LEVEL
+		or not BigNum.gte(progress, Formulas.achievementThreshold(def, current + 1))
+	then
+		return current
+	end
+	local low, high = current + 1, Achievements.MAX_LEVEL
+	while low < high do
+		local mid = math.ceil((low + high) / 2)
+		if BigNum.gte(progress, Formulas.achievementThreshold(def, mid)) then
+			low = mid
+		else
+			high = mid - 1
+		end
+	end
+	return low
 end
 
 return Formulas

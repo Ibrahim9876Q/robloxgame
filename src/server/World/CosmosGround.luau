@@ -208,7 +208,7 @@ local function underside(island: Island, model: Model, rng: Random)
 	)
 	for index = 1, 5 do
 		local angle = index * 2 * math.pi / 5 + rng:NextNumber(-0.08, 0.08)
-		local edge = radius * rng:NextNumber(0.7, 0.83)
+		local edge = radius * rng:NextNumber(0.86, 0.96)
 		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local base = island.frame:PointToWorldSpace(radial * edge)
 			- Vector3.yAxis * rng:NextNumber(9, 15)
@@ -221,7 +221,7 @@ local function underside(island: Island, model: Model, rng: Random)
 			+ math.abs(rotation.LookVector.Y) * size.Z
 		) * 0.5
 		-- Tilted rock corners must stay below the traversable surface.
-		local y = math.min(base.Y - 4, island.frame.Position.Y - halfHeight - 1.5)
+		local y = math.min(base.Y - 4, island.frame.Position.Y - halfHeight - 0.8)
 		Build.wedge(
 			model,
 			"Broken Mantle",

@@ -296,10 +296,15 @@ export type PlayerData = {
 	-- schema 4 (phase 10)
 	tokens: number, -- Star Tokens (premium-ish currency, also earned over time)
 	tokenTick: number, -- os.time() of the last free token grant
-	purchases: { [string]: boolean }, -- ProcessReceipt PurchaseId -> granted (idempotency record)
-	robuxSpent: number,
 	achievements: { [string]: number }, -- achievement id -> level reached
 	pinnedCurrencies: { [string]: boolean }, -- CurrencyId -> pinned on the HUD stack (Stats menu)
+}
+
+-- Private persistence fields. The state snapshot sends PlayerData only.
+export type ProfileData = PlayerData & {
+	purchases: { [string]: number }, -- ProcessReceipt PurchaseId -> Unix grant time
+	robuxSpent: number,
+	offlineEssencePending: BigNum?, -- baseline award awaiting the 2x Essence ownership check
 }
 
 -- ---------- derived stats (Stats.compute) ----------

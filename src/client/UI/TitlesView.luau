@@ -1,116 +1,102 @@
 --!strict
+-- No dedicated Titles menu reference. Applying refs 04 and 10 at 1080p:
+-- dark RGB (12,10,14), 3 px corners, 1.5 px tinted rim, ~61 px list rows
+-- with 9 px gaps, ~36 px glossy action buttons and 1.5–2.5 px text outlines.
+-- Orange-gold accent RGB (226,115,48); label gradient adapts to title rarity.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BigNum = require(Shared.Util.BigNum)
 local Types = require(Shared.Types)
-local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
 local Theme = require(script.Parent.Theme)
 local Icons = require(script.Parent.Icons)
+local Kit = require(script.Parent.Kit)
+local Controls = require(script.Parent.Kit.Controls)
+local Glyphs = require(script.Parent.Kit.Glyphs)
+local MenuView = require(script.Parent.MenuView)
 local Scope = require(script.Parent.Scope)
 local Session = require(script.Parent.RollSession)
-local CollectionIndex = require(script.Parent.CollectionIndex)
+local TitlesCollection = require(script.Parent.TitlesCollection)
 local Gui = require(script.Parent.Components.Gui)
 local Button = require(script.Parent.Components.Button)
 local CooldownRing = require(script.Parent.Components.CooldownRing)
 local Toggle = require(script.Parent.Components.Toggle)
 
 local TitlesView = {}
-local accent = Theme.zones.aura_shrine.accent
-local rarity = table.clone(Config.Titles)
-table.sort(rarity, function(a, b)
-	return a.chance > b.chance
-end)
-
-local function collection(parent: Instance): (Types.ClientState) -> ()
-	local indexBonus = Gui.left(
-		Gui.text(parent, "", UDim2.fromScale(0.94, 0.068), UDim2.fromScale(0.031, 0.46), 19, true)
+local worldAccent = Theme.zones.aura_shrine.accent
+local function menuAuto(parent: Frame, accentColor: Color3): Toggle.Toggle
+	local row = Kit.panel(parent, {
+		size = UDim2.fromScale(0.4, 0.25),
+		position = UDim2.fromScale(0.55, 0.70),
+		border = accentColor,
+	})
+	Kit.text(row, "Auto Roll", {
+		size = UDim2.fromScale(0.58, 0.8),
+		position = UDim2.fromScale(0.045, 0.10),
+		textSize = 17,
+		align = Enum.TextXAlignment.Left,
+	})
+	local on = false
+	local toggle = Controls.action(
+		row,
+		"OFF",
+		UDim2.fromScale(0.34, 0.76),
+		UDim2.fromScale(0.63, 0.12),
+		Kit.colors.advanced,
+		function()
+			Net.event("SetSetting"):FireServer("autoRoll", not on)
+		end,
+		15
 	)
-	indexBonus.TextColor3 = Theme.readable(accent)
-	local scroll = Gui.scroll(parent, UDim2.fromScale(1, 0.465), UDim2.fromScale(0, 0.535))
-	Gui.padding(scroll, 8, 7)
-	Gui.list(scroll, 9)
-	local rows: { (Types.ClientState) -> () } = {}
-	for index, def in rarity do
-		local row = Gui.frame(scroll, def.id, UDim2.new(1, -9, 0, 61))
-		row.BackgroundColor3 = Theme.text
-		Gui.corner(row, 11)
-		local wash = Gui.gradient(row, Theme.raised, Theme.ink, 12)
-		local border = Gui.stroke(row, Theme.line, 1.25, 0.28)
-		row.LayoutOrder = index
-		local name = Gui.left(
-			Gui.text(row, "", UDim2.fromScale(0.65, 0.45), UDim2.fromScale(0.035, 0.06), 20, true)
-		)
-		local detail = Gui.left(
-			Gui.text(row, "", UDim2.fromScale(0.68, 0.34), UDim2.fromScale(0.035, 0.55), 14)
-		)
-		detail.TextColor3 = Theme.muted
-		local equipped = false
-		local owned = false
-		local equip = Button.new(
-			row,
-			"EQUIP",
-			UDim2.fromScale(0.235, 0.63),
-			UDim2.fromScale(0.735, 0.15),
-			Theme.readable(def.secondary),
-			function()
-				if owned then
-					Net.event("EquipTitle"):FireServer(if equipped then nil else def.id)
-				end
-			end,
-			15
-		)
-		equip.setEnabled(false)
-		local lastOwned = -1
-		local odds = "1 in " .. BigNum.format(def.chance)
-		table.insert(rows, function(state)
-			local count = state.data.titles[def.id] or 0
-			owned = count > 0
-			equipped = owned and state.data.equippedTitle == def.id
-			equip.setEnabled(owned)
-			equip.label.Text = if equipped then "UNEQUIP" elseif owned then "EQUIP" else "LOCKED"
-			if lastOwned ~= count then
-				lastOwned = count
-				local tint = if owned then def.primary else Theme.line
-				name.Text = if owned or def.chance < 1000 then def.name else "???"
-				name.TextColor3 = if owned then Theme.readable(def.primary) else Theme.muted
-				border.Color = tint
-				wash.Color = ColorSequence.new(
-					Theme.raised:Lerp(tint, if owned then 0.31 else 0.14),
-					Theme.ink
-				)
-				detail.Text = if owned
-					then odds .. "  •  " .. BigNum.format(count) .. " owned  •  ×" .. BigNum.format(
-						def.essenceMult
-					) .. " Essence"
-					else odds
-			end
-		end)
-	end
-
-	return function(state)
-		indexBonus.Text = "Title Index: " .. CollectionIndex.detail(state, "titles")
-		for _, draw in rows do
-			draw(state)
-		end
-	end
+	return {
+		root = row,
+		set = function(value, enabled)
+			on = value
+			toggle.label.Text = if value then "ON" else "OFF"
+			toggle.setEnabled(enabled ~= false)
+			toggle.setColor(if value then Kit.colors.prime else Kit.colors.advanced)
+		end,
+	}
 end
 
 function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> ()
-	local feature = Gui.slab(
-		parent,
-		"TitleRoll",
-		UDim2.fromScale(0.982, if world then 0.98 else 0.43),
-		UDim2.fromScale(0.009, 0),
-		accent
-	)
+	local accent = if world then worldAccent else Kit.colors.titles
+	local feature = if world
+		then Gui.slab(
+			parent,
+			"TitleRoll",
+			UDim2.fromScale(0.982, 0.98),
+			UDim2.fromScale(0.009, 0),
+			accent
+		)
+		else Kit.panel(parent, {
+			size = UDim2.fromScale(0.982, 0.43),
+			position = UDim2.fromScale(0.009, 0),
+			border = accent,
+		})
+	local function text(
+		textParent: Instance,
+		value: string,
+		size: UDim2,
+		position: UDim2,
+		pixels: number,
+		display: boolean?
+	): TextLabel
+		if world then
+			return Gui.text(textParent, value, size, position, pixels, display)
+		end
+		local label =
+			Kit.text(textParent, value, { size = size, position = position, textSize = pixels })
+		label.FontFace = Kit.font(if display then "Heavy" else "Bold")
+		return label
+	end
 	local reel =
 		Gui.frame(feature, "LastResult", UDim2.fromScale(0.67, 0.55), UDim2.fromScale(0.285, 0.09))
 	reel.BackgroundColor3 = Theme.ink
-	Gui.corner(reel, 14)
+	Gui.corner(reel, if world then 14 else 3)
 	local rim = Gui.stroke(reel, accent, 2, 0.36)
-	local name = Gui.text(
+	local name = text(
 		reel,
 		"ROLL FOR A TITLE",
 		UDim2.fromScale(0.96, 0.65),
@@ -119,7 +105,7 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 		true
 	)
 	local colors = Gui.gradient(name, Theme.text, Theme.muted, 17)
-	local odds = Gui.text(
+	local odds = text(
 		reel,
 		"",
 		UDim2.fromScale(0.96, 0.30),
@@ -129,24 +115,44 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 	odds.TextColor3 = Theme.muted
 	local drawRing =
 		CooldownRing.new(feature, UDim2.fromScale(0.19, 0.56), UDim2.fromScale(0.041, 0.09), accent)
-	Icons.new(
-		feature,
-		"titles",
-		UDim2.fromScale(0.105, 0.30),
-		UDim2.fromScale(0.085, 0.215),
-		Theme.readable(accent)
-	)
-	local button = Button.new(
-		feature,
-		"ROLL",
-		UDim2.fromScale(0.19, 0.23),
-		UDim2.fromScale(0.041, 0.69),
-		accent,
-		Session.request,
-		if world then 34 else 21
-	)
+	if world then
+		Icons.new(
+			feature,
+			"titles",
+			UDim2.fromScale(0.105, 0.30),
+			UDim2.fromScale(0.085, 0.215),
+			Theme.readable(accent)
+		)
+	else
+		Glyphs.draw(
+			feature,
+			"titles",
+			UDim2.fromScale(0.105, 0.3),
+			UDim2.fromScale(0.085, 0.215),
+			Theme.readable(accent)
+		)
+	end
+	local button: { label: TextLabel, setEnabled: (boolean) -> () } = if world
+		then Button.new(
+			feature,
+			"ROLL",
+			UDim2.fromScale(0.19, 0.23),
+			UDim2.fromScale(0.041, 0.69),
+			accent,
+			Session.request,
+			34
+		)
+		else Controls.action(
+			feature,
+			"ROLL",
+			UDim2.fromScale(0.19, 0.23),
+			UDim2.fromScale(0.041, 0.69),
+			accent,
+			Session.request,
+			21
+		)
 	local luck = Gui.left(
-		Gui.text(
+		text(
 			feature,
 			"",
 			UDim2.fromScale(0.24, 0.21),
@@ -156,17 +162,19 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 		)
 	)
 	luck.TextColor3 = Theme.readable(accent)
-	local auto = Toggle.new(
-		feature,
-		"Auto Roll",
-		UDim2.fromScale(0.40, 0.25),
-		UDim2.fromScale(0.55, 0.70),
-		function(value)
-			Net.event("SetSetting"):FireServer("autoRoll", value)
-		end
-	)
+	local auto = if world
+		then Toggle.new(
+			feature,
+			"Auto Roll",
+			UDim2.fromScale(0.40, 0.25),
+			UDim2.fromScale(0.55, 0.70),
+			function(value)
+				Net.event("SetSetting"):FireServer("autoRoll", value)
+			end
+		)
+		else menuAuto(feature, accent)
 
-	local drawCollection = if world then nil else collection(parent)
+	local drawCollection = if world then nil else TitlesCollection(parent)
 	local scope = Scope.new(parent)
 	local unlocked = false
 	local settle: thread? = nil
@@ -246,5 +254,11 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 		end
 	end
 end
+
+local menu = MenuView.new("Titles", "titles", Kit.colors.titles, function(parent)
+	return TitlesView.new(parent, false)
+end)
+TitlesView.open = menu.open
+TitlesView.close = menu.close
 
 return TitlesView

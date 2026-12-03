@@ -25,6 +25,11 @@ local Theme = {
 		Enum.FontWeight.Heavy,
 		Enum.FontStyle.Italic
 	),
+	bold = Font.new(
+		"rbxasset://fonts/families/Montserrat.json",
+		Enum.FontWeight.Bold,
+		Enum.FontStyle.Italic
+	),
 	body = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium),
 	quick = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 	soft = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),

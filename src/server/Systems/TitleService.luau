@@ -16,11 +16,16 @@ type RollSession = {
 	lastRolled: number,
 	lastRequest: number,
 	lastEquipRequest: number,
+	connections: { RBXScriptConnection },
+	rigConnection: RBXScriptConnection?,
+	vipHumanoid: Humanoid?,
+	originalDisplayName: string?,
 }
 
 local RARE_BROADCAST_CHANCE = 10000
 local REQUEST_INTERVAL = 0.15
 local AUTO_CHECK_INTERVAL = Config.MIN_TITLE_COOLDOWN / 5
+local SECONDARY_PREFIX = "equippedTitle2_"
 local rng = Random.new()
 
 local TitleService = {}
@@ -29,6 +34,68 @@ local longestId = 0
 for _, definition in Config.Titles do
 	definitions[definition.id] = definition
 	longestId = math.max(longestId, #definition.id)
+end
+
+local function hasSecondarySlot(player: Player): boolean
+	local count = player:GetAttribute("TitleSlotCount")
+	return typeof(count) == "number" and count >= 2
+end
+
+local function savedSecondary(data: Types.PlayerData): string?
+	for id in definitions do
+		if data.counters[SECONDARY_PREFIX .. id] == 1 and (data.titles[id] or 0) > 0 then
+			return id
+		end
+	end
+	return nil
+end
+
+local function saveSecondary(data: Types.PlayerData, previous: string?, titleId: string?)
+	-- Key by stable title ID in the existing saved counters map.
+	if previous then
+		data.counters[SECONDARY_PREFIX .. previous] = nil
+	end
+	if titleId then
+		data.counters[SECONDARY_PREFIX .. titleId] = 1
+	end
+end
+
+local function syncSecondary(player: Player, data: Types.PlayerData?)
+	local secondary = if data and hasSecondarySlot(player) then savedSecondary(data) else nil
+	if data and secondary == data.equippedTitle then
+		secondary = nil
+	end
+	if player:GetAttribute("TitleSecondary") ~= secondary then
+		player:SetAttribute("TitleSecondary", secondary)
+	end
+end
+
+local function restoreVipName(session: RollSession)
+	local humanoid = session.vipHumanoid
+	local original = session.originalDisplayName
+	if humanoid and original ~= nil then
+		humanoid.DisplayName = original
+	end
+	session.vipHumanoid, session.originalDisplayName = nil, nil
+end
+
+local function syncVipName(player: Player, session: RollSession)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local title = player:GetAttribute("VIPTitle")
+	if
+		session.vipHumanoid
+		and (session.vipHumanoid ~= humanoid or typeof(title) ~= "string" or title == "")
+	then
+		restoreVipName(session)
+	end
+	if humanoid and typeof(title) == "string" and title ~= "" then
+		if session.vipHumanoid ~= humanoid then
+			session.vipHumanoid = humanoid
+			session.originalDisplayName = humanoid.DisplayName
+		end
+		humanoid.DisplayName = title .. " · " .. player.DisplayName
+	end
 end
 
 local function roll(
@@ -52,14 +119,32 @@ local function roll(
 	local owned = data.titles[titleId] or 0
 	local current = data.equippedTitle
 	local equipped = if current then definitions[current] else nil
+	local promote = not equipped or definition.chance > equipped.chance
 	state.mutate(player, function(profile)
 		profile.titles[titleId] = owned + 1
 		profile.titleRolls += 1
 		profile.bestTitleRank = math.max(profile.bestTitleRank, Formulas.titleRank(titleId))
-		if not equipped or definition.chance > equipped.chance then
+		if hasSecondarySlot(player) and (promote or owned == 0) then
+			local secondary = savedSecondary(profile)
+			if not secondary or (promote and secondary == titleId) then
+				local other = if promote then current else titleId
+				if
+					other
+					and other ~= (if promote then titleId else current)
+					and definitions[other]
+					and (profile.titles[other] or 0) > 0
+				then
+					saveSecondary(profile, secondary, other)
+				end
+			end
+		end
+		if promote then
 			profile.equippedTitle = titleId
 		end
 	end)
+	if promote or owned == 0 then
+		syncSecondary(player, data)
+	end
 	Net.event("TitleRolled")
 		:FireClient(player, { titleId = titleId, isNew = owned == 0, auto = auto })
 	if definition.chance >= RARE_BROADCAST_CHANCE then
@@ -104,12 +189,70 @@ function TitleService.start()
 	end
 	local sessions: { [Player]: RollSession } = {}
 	local function addPlayer(player: Player)
-		sessions[player] =
-			{ lastRolled = -math.huge, lastRequest = -math.huge, lastEquipRequest = -math.huge }
+		if sessions[player] then
+			return
+		end
+		local session: RollSession = {
+			lastRolled = -math.huge,
+			lastRequest = -math.huge,
+			lastEquipRequest = -math.huge,
+			connections = {},
+		}
+		sessions[player] = session
+		local function refreshSecondary()
+			syncSecondary(player, state.get(player))
+		end
+		local function refreshVip()
+			syncVipName(player, session)
+		end
+		local function attachCharacter(character: Model?)
+			if session.rigConnection then
+				session.rigConnection:Disconnect()
+				session.rigConnection = nil
+			end
+			if character then
+				session.rigConnection = character.ChildAdded:Connect(function(child)
+					if child:IsA("Humanoid") then
+						refreshVip()
+					end
+				end)
+			end
+			refreshVip()
+		end
+		table.insert(
+			session.connections,
+			player:GetAttributeChangedSignal("TitleSlotCount"):Connect(refreshSecondary)
+		)
+		table.insert(
+			session.connections,
+			player:GetAttributeChangedSignal("Title"):Connect(refreshSecondary)
+		)
+		table.insert(
+			session.connections,
+			player:GetAttributeChangedSignal("VIPTitle"):Connect(refreshVip)
+		)
+		table.insert(session.connections, player.CharacterAdded:Connect(attachCharacter))
+		refreshSecondary()
+		attachCharacter(player.Character)
+	end
+	local function removePlayer(player: Player)
+		local session = sessions[player]
+		if not session then
+			return
+		end
+		sessions[player] = nil
+		for _, connection in session.connections do
+			connection:Disconnect()
+		end
+		if session.rigConnection then
+			session.rigConnection:Disconnect()
+		end
+		restoreVipName(session)
 	end
 	local joined = Players.PlayerAdded:Connect(addPlayer)
-	local leaving = Players.PlayerRemoving:Connect(function(player)
-		sessions[player] = nil
+	local leaving = Players.PlayerRemoving:Connect(removePlayer)
+	local loaded = state.loaded:Connect(function(player)
+		syncSecondary(player, state.get(player))
 	end)
 	for _, player in Players:GetPlayers() do
 		addPlayer(player)
@@ -134,7 +277,15 @@ function TitleService.start()
 				return
 			end
 			session.lastEquipRequest = now
-			if select("#", ...) ~= 0 then
+			if select("#", ...) > 1 then
+				return
+			end
+			local requestedSlot: unknown = ...
+			if requestedSlot ~= nil and requestedSlot ~= 1 and requestedSlot ~= 2 then
+				return
+			end
+			local secondarySlot = requestedSlot == 2
+			if secondarySlot and not hasSecondarySlot(player) then
 				return
 			end
 			local titleId: string? = nil
@@ -145,15 +296,35 @@ function TitleService.start()
 				titleId = id
 			end
 			local data = state.get(player)
-			if not data or not data.zones.aura_shrine or data.equippedTitle == titleId then
+			if not data or not data.zones.aura_shrine then
 				return
 			end
 			if titleId and (data.titles[titleId] or 0) <= 0 then
 				return
 			end
+			local primary = data.equippedTitle
+			local secondary = savedSecondary(data)
+			if (if secondarySlot then secondary else primary) == titleId then
+				return
+			end
 			state.mutate(player, function(profile)
-				profile.equippedTitle = titleId
+				if secondarySlot then
+					if titleId and titleId == primary then
+						profile.equippedTitle = secondary
+					end
+					saveSecondary(profile, secondary, titleId)
+				else
+					if titleId and titleId == secondary then
+						saveSecondary(
+							profile,
+							secondary,
+							if hasSecondarySlot(player) then primary else nil
+						)
+					end
+					profile.equippedTitle = titleId
+				end
 			end)
+			syncSecondary(player, data)
 		end)
 	local elapsed = 0
 	local heartbeat = RunService.Heartbeat:Connect(function(dt)
@@ -169,10 +340,13 @@ function TitleService.start()
 	script.Destroying:Once(function()
 		joined:Disconnect()
 		leaving:Disconnect()
+		loaded:Disconnect()
 		manual:Disconnect()
 		equip:Disconnect()
 		heartbeat:Disconnect()
-		table.clear(sessions)
+		for player in sessions do
+			removePlayer(player)
+		end
 	end)
 end
 

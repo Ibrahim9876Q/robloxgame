@@ -22,6 +22,7 @@ end
 local configTree: { [string]: unknown } = { Parent = { Types = Types } }
 for _, name in
 	{
+		"Achievements",
 		"Classes",
 		"Currencies",
 		"EssenceTiers",
@@ -29,6 +30,7 @@ for _, name in
 		"RuneAltars",
 		"RuneMilestones",
 		"Runes",
+		"Shop",
 		"Space",
 		"Titles",
 		"Trees",
@@ -39,12 +41,17 @@ do
 	configTree[name] = load("Config/" .. name, { Parent = { Parent = { Types = Types } } })
 end
 local config = load("Config/init", configTree) :: typeof(require("../src/shared/Config/init"))
+local achievements = configTree.Achievements
+local shop = configTree.Shop
+local configModule = (table.clone(config) :: unknown) :: { [string]: unknown }
+configModule.Achievements = achievements
+configModule.Shop = shop
 local bigNum =
 	load("Util/BigNum", { Parent = { Parent = { Types = Types } } }) :: typeof(require("../src/shared/Util/BigNum"))
 local sharedTree: { [string]: unknown } =
-	{ Types = Types, Config = config, Util = { BigNum = bigNum } }
+	{ Types = Types, Config = configModule, Util = { BigNum = bigNum } }
 local scriptTree = { Parent = sharedTree }
-for _, name in { "ProgressionFormulas", "RuneFormulas", "TitleRanks" } do
+for _, name in { "ProgressionFormulas", "RuneFormulas", "TitleRanks", "ReceiptHistory" } do
 	sharedTree[name] = load(name, scriptTree)
 end
 local stats = load("Stats", scriptTree) :: typeof(require("../src/shared/Stats"))
@@ -54,9 +61,12 @@ sharedTree.Formulas = formulas
 
 return {
 	Config = config,
+	Achievements = achievements :: typeof(require("../src/shared/Config/Achievements")),
+	Shop = shop :: typeof(require("../src/shared/Config/Shop")),
 	BigNum = bigNum,
 	Formulas = formulas,
 	Stats = stats,
+	ReceiptHistory = sharedTree.ReceiptHistory :: typeof(require("../src/shared/ReceiptHistory")),
 	ProfileSchema = load("ProfileSchema", scriptTree) :: typeof(require("../src/shared/ProfileSchema")),
 	TreePurchase = load("TreePurchase", scriptTree) :: typeof(require("../src/shared/TreePurchase")),
 }

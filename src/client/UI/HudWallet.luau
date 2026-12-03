@@ -1,236 +1,236 @@
 --!strict
+-- Ref 01 and phase 9 HUD, at 1920×1080: ~198×42 px, ~7 px from the
+-- left, 6–7 px gaps, center stack near y=550. Near-black RGB (12,10,14)
+-- 30% transparent, 1–2 px tinted rim, ~2 px corners. Text 18–21 px
+-- (long names 12–15 px), 2 px outline, 10 px left inset, two-stop tint
+-- gradient. Watermark ~30×30 px, 50% opacity. Essence plus ~28 px square;
+-- 12 px white gain caption over the gap below it.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
-local BigNum = require(Shared.Util.BigNum)
+local Net = require(Shared.Net)
 local Types = require(Shared.Types)
-
-local Theme = require(script.Parent.Theme)
-local Icons = require(script.Parent.Icons)
+local BigNum = require(Shared.Util.BigNum)
 local Gui = require(script.Parent.Components.Gui)
 local Scope = require(script.Parent.Scope)
-local Button = require(script.Parent.Components.Button)
-local Pill = require(script.Parent.Components.Pill)
+local Theme = require(script.Parent.Theme)
+local Kit = require(script.Parent.Kit)
+local Style = require(script.Parent.Kit.Style)
+local Glyphs = require(script.Parent.Kit.Glyphs)
+local Navigation = require(script.Parent.Navigation)
 
 local HudWallet = {}
-local localCurrencies: { [Types.ZoneId]: { Types.CurrencyId } } = {
-	pale_hollow = { "shards" },
-	rune_sanctum = { "runeDust" },
-	storm_spire = { "energy" },
-	rift = { "aether" },
-	astral_field = { "aether" },
-	starfall_isle = { "stardust", "quasarCores" },
-	lunar_crater = { "moonstone" },
-	nebula_drift = { "nebulaGas" },
-	comet_reach = { "cometShards" },
-	solar_array = { "solarFlux" },
-	void_singularity = { "voidMatter" },
-	constellation_peak = { "starlight" },
+local zero = BigNum.zero()
+local incomeWindow = 60
+local currencyZones: { [Types.CurrencyId]: Types.ZoneId } = {
+	runeDust = "rune_sanctum",
+	energy = "storm_spire",
+	stardust = "starfall_isle",
+	moonstone = "lunar_crater",
+	nebulaGas = "nebula_drift",
+	cometShards = "comet_reach",
+	solarFlux = "solar_array",
+	voidMatter = "void_singularity",
+	starlight = "constellation_peak",
+	quasarCores = "starfall_isle",
 }
+type Render = (Types.ClientState) -> boolean
+type Row = { panel: Frame, set: (Types.BigNum, boolean) -> () }
+type Sample = { second: number, amount: Types.BigNum }
 
-function HudWallet.mount(root: Frame): (Types.ClientState, Types.ZoneId?) -> ()
-	local wallet = Gui.frame(
-		root,
-		"LocalCurrencies",
-		UDim2.fromScale(0.27, 0.46),
-		UDim2.fromScale(0.015, 0.029)
-	)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(232, 10000)
-	limit.Parent = wallet
-	local list = Gui.list(wallet, 6)
-	list.VerticalAlignment = Enum.VerticalAlignment.Top
-	local pills: { [Types.CurrencyId]: Pill.Pill? } = {}
-	local allPills: { [Types.CurrencyId]: Pill.Pill } = {}
-	local group = Instance.new("CanvasGroup")
-	group.Name = "CurrencyDrawer"
-	group.Size = UDim2.fromScale(0.35, 0.59)
-	group.BackgroundTransparency = 1
-	group.ZIndex = 2
-	group.Visible = false
-	group.Parent = root
-	local max = Instance.new("UISizeConstraint")
-	max.MaxSize = Vector2.new(360, 540)
-	max.Parent = group
-	local drawer = Gui.tintedSlab(
-		group,
-		"AllCurrencies",
-		UDim2.fromScale(0.96, 0.97),
-		UDim2.fromScale(0.02, 0.01),
-		Theme.rare,
-		false
-	)
-	local title = Gui.left(
-		Gui.text(
-			drawer,
-			"ALL CURRENCIES",
-			UDim2.fromScale(0.70, 0.12),
-			UDim2.fromScale(0.045, 0.035),
-			21,
-			true
+local function makeRow(parent: Frame, def: Types.CurrencyDef): Row
+	local essence = def.id == "essence"
+	local color = Kit.colors[def.id]
+	local panel = Kit.panel(parent, {
+		size = UDim2.fromScale(1, 42 / 636),
+		position = UDim2.fromScale(0, 0),
+		border = color,
+	})
+	panel.Name = def.id
+	panel.LayoutOrder = def.order
+	panel.Visible = false
+	local text = Kit.text(panel, "", {
+		size = UDim2.fromScale(0.76, 0.84),
+		position = UDim2.fromScale(0.055, 0.08),
+		colors = { color:Lerp(Style.white, 0.47), color },
+		stroke = 1.8,
+		textSize = if #def.name >= 13 then 15 else 21,
+		align = Enum.TextXAlignment.Left,
+	})
+	if essence then
+		local plus = Style.button(panel, UDim2.fromScale(0.16, 0.73), UDim2.fromScale(0.79, 0.135))
+		plus.Name = "OpenShop"
+		Style.ribbon(plus, Color3.fromRGB(68, 70, 77))
+		Gui.square(plus)
+		Gui.stroke(plus, Color3.fromRGB(175, 174, 166), 1, 0.35)
+		Kit.text(plus, "+", {
+			size = UDim2.fromScale(0.91, 0.93),
+			position = UDim2.fromScale(0.045, 0.015),
+			textSize = 30,
+			stroke = 1.4,
+		})
+		Style.press(plus, function()
+			Navigation.open:Fire("shop")
+		end)
+	else
+		local mark = Instance.new("CanvasGroup")
+		mark.Name = "Watermark"
+		mark.Size = UDim2.fromScale(0.172, 0.92)
+		mark.Position = UDim2.fromScale(0.815, 0.04)
+		mark.BackgroundTransparency = 1
+		mark.GroupTransparency = 0.53
+		mark.Parent = panel
+		Glyphs.draw(mark, def.id, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), color)
+	end
+
+	local blend = Instance.new("NumberValue")
+	blend.Parent = panel
+	local scope = Scope.new(panel)
+	local target, origin, displayed = zero, zero, zero
+	local tween: Tween? = nil
+	local prefix = def.name .. ": "
+	local function paint(value: Types.BigNum)
+		displayed = value
+		text.Text = prefix .. BigNum.format(value)
+	end
+	paint(zero)
+	scope.add(blend.Changed:Connect(function(alpha)
+		paint(
+			if alpha >= 1
+				then target
+				else BigNum.add(BigNum.mulNum(origin, 1 - alpha), BigNum.mulNum(target, alpha))
 		)
-	)
-	title.TextColor3 = Theme.readable(Theme.rare)
-	local scroll = Gui.scroll(drawer, UDim2.fromScale(0.94, 0.82), UDim2.fromScale(0.035, 0.15))
-	Gui.padding(scroll, 5, 5)
-	Gui.list(scroll, 7)
-
-	for _, def in Config.Currencies do
-		local fullPill = Pill.new(scroll, def)
-		allPills[def.id] = fullPill
-	end
-
-	local opened = false
-	local state: Types.ClientState? = nil
-	local zoneId: Types.ZoneId? = nil
-	local motion: Tween? = nil
-
-	local function paint()
-		local snapshot = state
-		if not snapshot then
-			return
-		end
-		local stats, data = snapshot.stats, snapshot.data
-		local visible = if zoneId then localCurrencies[zoneId] else nil
-		for _, def in Config.Currencies do
-			local id: Types.CurrencyId = def.id
-			local pill = pills[id]
-			local show = id == "essence" or (visible ~= nil and table.find(visible, id) ~= nil)
-			if show and not pill then
-				local created = Pill.new(wallet, def)
-				created.root.Size = UDim2.fromScale(1, 0.36)
-				created.root.LayoutOrder = if id == "essence" then 0 else def.order
-				Gui.aspect(created.root, 4.35)
-				pills[id] = created
-				pill = created
-			elseif pill and not show then
-				pill.root:Destroy()
-				pills[id] = nil
-				pill = nil
-			end
-			if show or opened then
-				local balance = data.currencies[id]
-				local accent = Theme.currencyColor(id, stats.essenceTier)
-				local rateText = ""
-				if id == "essence" and stats.spawnInterval > 0 then
-					rateText = "+"
-						.. BigNum.format(
-							BigNum.mulNum(
-								stats.essenceValue,
-								stats.spawnAmount / stats.spawnInterval
-							)
-						)
-						.. "/s"
-				end
-				if pill then
-					pill.set(balance, accent, rateText, data.settings.reducedEffects)
-				end
-				if opened then
-					allPills[id].set(balance, accent, "", data.settings.reducedEffects)
-				end
-			end
-		end
-	end
-
-	local function drawerPosition(offset: number): UDim2
-		return UDim2.new(0.015, wallet.AbsoluteSize.X + 9 + offset, 0.15, 0)
-	end
-
-	local plus: Icons.Icon? = nil
-	local minus: Icons.Icon? = nil
-	local function toggle()
-		opened = not opened
-		if plus and minus then
-			plus.root.Visible = not opened
-			minus.root.Visible = opened
-		end
-		if motion then
-			motion:Cancel()
-		end
-		if not opened then
-			group.Visible = false
-			return
-		end
-		paint()
-		group.Visible = true
-		local reduced = Theme.reduced()
-		group.Position = drawerPosition(if reduced then 0 else -18)
-		group.GroupTransparency = if reduced then 0 else 1
-		if not reduced then
-			motion = Theme.tween(
-				group,
-				Theme.soft,
-				{ Position = drawerPosition(0), GroupTransparency = 0 }
-			)
-		end
-	end
-
-	local toggleButton = Button.new(
-		wallet,
-		"",
-		UDim2.fromScale(0.43, 0.17),
-		UDim2.fromScale(0, 0),
-		Theme.rare,
-		toggle
-	)
-	toggleButton.root.Name = "ToggleCurrencies"
-	toggleButton.root.LayoutOrder = #Config.Currencies + 1
-	Gui.aspect(toggleButton.root, 2.5)
-	plus = Icons.new(
-		toggleButton.face,
-		"plus",
-		UDim2.fromScale(0.74, 0.80),
-		UDim2.fromScale(0.13, 0.10),
-		Theme.text
-	)
-	local minusIcon = Icons.new(
-		toggleButton.face,
-		"minus",
-		UDim2.fromScale(0.74, 0.80),
-		UDim2.fromScale(0.13, 0.10),
-		Theme.text
-	)
-	minusIcon.root.Visible = false
-	minus = minusIcon
-	local exit = Button.new(
-		drawer,
-		"",
-		UDim2.fromScale(0.16, 0.12),
-		UDim2.fromScale(0.80, 0.035),
-		Theme.rare,
-		toggle
-	)
-	Icons.new(
-		exit.face,
-		"close",
-		UDim2.fromScale(0.76, 0.77),
-		UDim2.fromScale(0.12, 0.115),
-		Theme.text
-	)
-	local scope = Scope.new(group)
-	local function resizeRows()
-		local height = math.clamp(scroll.AbsoluteWindowSize.X / 4.85, 32, 67)
-		for _, pill in allPills do
-			pill.root.Size = UDim2.new(1, -6, 0, height)
-		end
-	end
-	scope.add(scroll:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(resizeRows))
-	resizeRows()
-	scope.add(wallet:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		if motion then
-			motion:Cancel()
-		end
-		group.GroupTransparency = 0
-		group.Position = drawerPosition(0)
 	end))
 	scope.onDestroy(function()
-		if motion then
-			motion:Cancel()
+		if tween then
+			tween:Cancel()
 		end
 	end)
 
-	return function(snapshot, zone)
-		state, zoneId = snapshot, zone
-		paint()
+	return {
+		panel = panel,
+		set = function(value, instant)
+			if tween and (instant or not BigNum.eq(value, target)) then
+				tween:Cancel()
+				tween = nil
+			end
+			if instant then
+				if not BigNum.eq(displayed, value) then
+					paint(value)
+				end
+				target = value
+			elseif not BigNum.eq(value, target) then
+				origin, target = displayed, value
+				blend.Value = 0
+				tween = Theme.tween(blend, Theme.soft, { Value = 1 })
+			end
+		end,
+	}
+end
+
+function HudWallet.mount(root: Frame, scope: Scope.Scope): Render
+	local wallet = Gui.frame(
+		root,
+		"CurrencyStack",
+		UDim2.fromScale(198 / 1920, 636 / 1080),
+		UDim2.fromScale(7 / 1920, 0.5)
+	)
+	wallet.AnchorPoint = Vector2.new(0, 0.5)
+	Gui.aspect(wallet, 198 / 636)
+	local function fit()
+		local view = root.AbsoluteSize
+		local compact = view.Y > 0 and view.Y < 600 and view.X > view.Y
+		wallet.Size = if compact
+			then UDim2.fromScale(0.145, 0.73)
+			else UDim2.fromScale(198 / 1920, 636 / 1080)
+	end
+	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
+	fit()
+	local layout = Gui.list(wallet, 0)
+	layout.Padding = UDim.new(6.5 / 636, 0)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+	local rows: { [string]: Row } = {}
+	for _, def in Config.Currencies do
+		rows[def.id] = makeRow(wallet, def)
+	end
+	local first = rows.essence.panel
+	first.ZIndex = 2
+	local gainLabel = Kit.text(first, "", {
+		size = UDim2.fromScale(0.65, 0.32),
+		position = UDim2.fromScale(0.385, 0.895),
+		align = Enum.TextXAlignment.Right,
+		stroke = 1.5,
+		textSize = 13,
+	})
+	gainLabel.FontFace = Kit.font("Bold")
+	gainLabel.Visible = false
+	local samples: { [number]: Sample } = {}
+	local since = math.floor(os.clock())
+	local function drawGain()
+		local now = math.floor(os.clock())
+		local total = zero
+		for index, sample in samples do
+			if now - sample.second < incomeWindow then
+				total = BigNum.add(total, sample.amount)
+			else
+				samples[index] = nil
+			end
+		end
+		gainLabel.Visible = BigNum.gt(total, zero)
+		if gainLabel.Visible then
+			local seconds = math.clamp(now - since, 1, incomeWindow)
+			local caption = "+" .. BigNum.format(total) .. " in " .. tostring(seconds) .. "s"
+			if caption ~= gainLabel.Text then
+				gainLabel.Text = caption
+			end
+		end
+	end
+	scope.add(
+		Net.event("EssenceCollected").OnClientEvent
+			:Connect(function(_ids: { number }, amount: Types.BigNum)
+				local second = math.floor(os.clock())
+				local index = second % incomeWindow
+				local sample = samples[index]
+				if sample and sample.second == second then
+					sample.amount = BigNum.add(sample.amount, amount)
+				else
+					samples[index] = { second = second, amount = amount }
+				end
+			end)
+	)
+	local timer = task.spawn(function()
+		while true do
+			task.wait(1)
+			drawGain()
+		end
+	end)
+	scope.onDestroy(function()
+		task.cancel(timer)
+	end)
+
+	return function(state)
+		local data = state.data
+		local changed = false
+		for _, def in Config.Currencies do
+			local id: Types.CurrencyId = def.id
+			local row = rows[id]
+			local amount = data.currencies[id]
+			local zone = currencyZones[id]
+			local pinned = data.pinnedCurrencies[id]
+			local show = if id == "essence"
+				then true
+				elseif pinned ~= nil then pinned
+				else BigNum.gt(amount, zero)
+					or (zone ~= nil and data.zones[zone] == true)
+					or (id == "shards" and data.ascensions > 0)
+					or (id == "aether" and data.transcendences > 0)
+			if show then
+				row.set(amount, not row.panel.Visible or data.settings.reducedEffects)
+			end
+			changed = changed or row.panel.Visible ~= show
+			row.panel.Visible = show
+		end
+		return changed
 	end
 end
 

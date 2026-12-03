@@ -1,4 +1,8 @@
 --!strict
+-- No dedicated Classes reference. Shop card proportions from refs 04–05:
+-- gallery ~900 px wide, dark tinted cards with 1.5–2 px colored rim,
+-- 3 px corners and ~12 px gaps. Amber/white italic at 18–24 px with
+-- 2 px black strokes, compact glossy actions ~36 px high at 1080p.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
@@ -6,10 +10,12 @@ local Types = require(Shared.Types)
 
 local Theme = require(script.Parent.Theme)
 local Scope = require(script.Parent.Scope)
-local Icons = require(script.Parent.Icons)
+local Kit = require(script.Parent.Kit)
+local Controls = require(script.Parent.Kit.Controls)
+local Glyphs = require(script.Parent.Kit.Glyphs)
+local MenuView = require(script.Parent.MenuView)
 local Milestone = require(script.Parent.Milestone)
 local Gui = require(script.Parent.Components.Gui)
-local Button = require(script.Parent.Components.Button)
 local ProgressBar = require(script.Parent.Components.ProgressBar)
 
 local ClassesView = {}
@@ -24,66 +30,60 @@ local motifs: { [Types.ClassId]: string } = {
 }
 
 local function buildCard(parent: ScrollingFrame, class: Types.ClassDef): (Types.ClientState) -> ()
-	local card = Gui.tintedSlab(
-		parent,
-		class.id,
-		UDim2.fromScale(1, 1),
-		UDim2.fromScale(0, 0),
-		class.primary,
-		false
-	)
+	local card = Kit.panel(parent, {
+		size = UDim2.fromScale(1, 1),
+		position = UDim2.fromScale(0, 0),
+		border = class.primary,
+		fill = Color3.fromRGB(12, 10, 14):Lerp(class.primary, 0.095),
+	})
+	card.Name = class.id
 	card.LayoutOrder = class.order
-	local preview =
-		Gui.frame(card, "AuraPreview", UDim2.fromScale(0.22, 0.52), UDim2.fromScale(0.045, 0.06))
-	Gui.aspect(preview, 1)
-	preview.BackgroundColor3 = Theme.text
-	Gui.corner(preview, 15)
-	Gui.gradient(preview, class.primary:Lerp(Theme.ink, 0.52), class.secondary, 35)
-	Gui.stroke(preview, class.primary, 1.5, 0.29)
-	Icons.new(
-		preview,
+	Glyphs.draw(
+		card,
 		motifs[class.id],
-		UDim2.fromScale(0.82, 0.82),
-		UDim2.fromScale(0.09, 0.09),
+		UDim2.fromScale(0.20, 0.49),
+		UDim2.fromScale(0.04, 0.073),
 		Theme.readable(class.primary)
 	)
-	local name = Gui.left(
-		Gui.text(
-			card,
-			class.name,
-			UDim2.fromScale(0.67, 0.22),
-			UDim2.fromScale(0.29, 0.065),
-			24,
-			true
-		)
+	Kit.text(card, class.name, {
+		size = UDim2.fromScale(0.68, 0.25),
+		position = UDim2.fromScale(0.27, 0.06),
+		textSize = 25,
+		colors = { Theme.readable(class.primary), class.primary },
+		align = Enum.TextXAlignment.Left,
+	})
+	local detail = Kit.text(card, class.description, {
+		size = UDim2.fromScale(0.69, 0.22),
+		position = UDim2.fromScale(0.27, 0.325),
+		textSize = 17,
+		align = Enum.TextXAlignment.Left,
+	})
+	detail.FontFace = Kit.font("Bold")
+	Kit.divider(card, {
+		width = UDim.new(0.9, 0),
+		position = UDim2.fromScale(0.5, 0.56),
+		color = class.primary:Lerp(Theme.ink, 0.55),
+	})
+	local requirement = Kit.text(
+		card,
+		if class.requirement.kind == "free"
+			then "Available from the start"
+			else class.requirement.label,
+		{
+			size = UDim2.fromScale(0.9, 0.16),
+			position = UDim2.fromScale(0.05, 0.59),
+			textSize = 15,
+			align = Enum.TextXAlignment.Left,
+		}
 	)
-	name.TextColor3 = Theme.readable(class.primary)
-	Gui.left(
-		Gui.text(
-			card,
-			class.description,
-			UDim2.fromScale(0.67, 0.18),
-			UDim2.fromScale(0.29, 0.29),
-			18
-		)
-	)
-	local requirement = Gui.left(
-		Gui.text(
-			card,
-			class.requirement.label,
-			UDim2.fromScale(0.91, 0.15),
-			UDim2.fromScale(0.045, 0.55),
-			14
-		)
-	)
-	requirement.TextColor3 = Theme.muted
+	requirement.FontFace = Kit.font("Bold")
 	local progress =
-		ProgressBar.new(card, UDim2.fromScale(0.52, 0.19), UDim2.fromScale(0.045, 0.744))
-	local choose = Button.new(
+		ProgressBar.new(card, UDim2.fromScale(0.51, 0.16), UDim2.fromScale(0.046, 0.78))
+	local choose = Controls.action(
 		card,
 		"SELECT",
-		UDim2.fromScale(0.36, 0.21),
-		UDim2.fromScale(0.59, 0.73),
+		UDim2.fromScale(0.35, 0.20),
+		UDim2.fromScale(0.60, 0.76),
 		class.primary,
 		function()
 			Net.event("SelectClass"):FireServer(class.id)
@@ -95,9 +95,6 @@ local function buildCard(parent: ScrollingFrame, class: Types.ClassDef): (Types.
 		local unlocked = state.data.classes[class.id] == true or class.requirement.kind == "free"
 		local selected = state.data.classId == class.id
 		local fraction, text = Milestone.read(state.data, class.requirement)
-		requirement.Text = if class.requirement.kind == "free"
-			then "Available from the start"
-			else class.requirement.label
 		progress.label.Text = if unlocked then "UNLOCKED" else text
 		progress.set(
 			if unlocked then 1 else fraction,
@@ -111,28 +108,19 @@ local function buildCard(parent: ScrollingFrame, class: Types.ClassDef): (Types.
 end
 
 function ClassesView.new(parent: Frame): (Types.ClientState) -> ()
-	local info = Gui.left(
-		Gui.text(
-			parent,
-			"Choose your aura style and passive bonus.",
-			UDim2.fromScale(0.96, 0.10),
-			UDim2.fromScale(0.02, 0),
-			18
-		)
-	)
-	info.TextColor3 = Theme.muted
-	local scroller = Gui.scroll(parent, UDim2.fromScale(1, 0.885), UDim2.fromScale(0, 0.108))
-	Gui.padding(scroller, 6, 6)
-	local grid = Gui.grid(scroller, 2, 166, 12)
+	local scroller = Gui.scroll(parent, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
+	Gui.padding(scroller, 4, 4)
+	local grid = Gui.grid(scroller, 2, 166, 10)
 	local scope = Scope.new(parent)
 	local function resize()
-		local columns = if parent.AbsoluteSize.X >= 280 then 2 else 1
+		local columns = if parent.AbsoluteSize.X >= 270 then 2 else 1
 		grid.FillDirectionMaxCells = columns
-		grid.CellSize = UDim2.new(1 / columns, -12, 0, 156)
+		grid.CellSize =
+			UDim2.new(1 / columns, -10, 0, math.max(86, math.round(parent.AbsoluteSize.Y * 0.33)))
 	end
 	scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()
-	local updates = {}
+	local updates: { (Types.ClientState) -> () } = {}
 	for _, class in Config.Classes do
 		table.insert(updates, buildCard(scroller, class))
 	end
@@ -142,5 +130,9 @@ function ClassesView.new(parent: Frame): (Types.ClientState) -> ()
 		end
 	end
 end
+
+local menu = MenuView.new("Classes", "classes", Kit.colors.classes, ClassesView.new)
+ClassesView.open = menu.open
+ClassesView.close = menu.close
 
 return ClassesView

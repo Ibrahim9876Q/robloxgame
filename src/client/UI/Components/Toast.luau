@@ -1,79 +1,59 @@
 --!strict
+-- HUD text and panel treatment from refs 01 and 16. No dedicated toast
+-- frame in the capture. At 1080p rows ~300×57 px with 9 px gaps, 3 px
+-- corners, RGB (12,10,14) at 30% transparency and a 1.5 px accent rim.
+-- 16–18 px white italic copy, 1.75 px outline, ~26 px glyph.
 local Gui = require(script.Parent.Gui)
 local Theme = require(script.Parent.Parent.Theme)
 local Scope = require(script.Parent.Parent.Scope)
-local Icons = require(script.Parent.Parent.Icons)
+local Kit = require(script.Parent.Parent.Kit)
+local Glyphs = require(script.Parent.Parent.Kit.Glyphs)
 
 export type Kind = "info" | "success" | "error" | "rare"
-type Style = { accent: Color3 }
-local styles: { [string]: Style } = {
-	info = { accent = Theme.currencies.shards.color },
-	success = { accent = Theme.success },
-	error = { accent = Theme.error },
-	rare = { accent = Theme.rare },
-}
-
 local Toast = {}
 
 function Toast.stack(parent: Frame): (string, Kind, Color3?, boolean?) -> ()
-	local list = Gui.list(parent, 9)
+	local list = Gui.list(parent, 0)
+	list.Padding = UDim.new(0.032, 0)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	local visible: { Frame } = {}
 	local order = 0
-
-	local function remove(row: Frame)
-		local index = table.find(visible, row)
-		if index then
-			table.remove(visible, index)
-		end
-		row:Destroy()
-	end
-
 	return function(text, kind, color, reduced)
 		if #visible >= 4 then
-			remove(visible[1])
+			local oldest = table.remove(visible, 1)
+			if oldest then
+				oldest:Destroy()
+			end
 		end
 		order += 1
-		local row = Gui.frame(parent, "Toast", UDim2.new(1, 0, 0, 62))
+		local row = Gui.frame(parent, "Toast", UDim2.fromScale(1, 0.20))
 		row.LayoutOrder = -order
 		local layer = Instance.new("CanvasGroup")
 		layer.BackgroundTransparency = 1
 		layer.Size = UDim2.fromScale(1, 1)
 		layer.GroupTransparency = if reduced then 0 else 1
-		layer.Position = UDim2.fromScale(if reduced then 0 else 0.1, 0)
+		layer.Position = UDim2.fromScale(if reduced then 0 else 0.22, 0)
 		layer.Parent = row
-		local style = styles[kind] or styles.info
-		local tint = color or style.accent
-		local plaque = Gui.tintedSlab(
-			layer,
-			"Message",
-			UDim2.fromScale(0.985, 0.91),
-			UDim2.fromScale(0.005, 0.015),
-			tint,
-			kind == "rare"
-		)
-		local stripe =
-			Gui.frame(plaque, "Accent", UDim2.fromScale(0.015, 0.59), UDim2.fromScale(0.016, 0.205))
-		stripe.BackgroundColor3 = tint
-		Gui.corner(stripe, 5)
-		Icons.new(
-			plaque,
-			kind,
-			UDim2.fromScale(0.12, 0.73),
-			UDim2.fromScale(0.028, 0.135),
-			Theme.readable(tint)
-		)
-		Gui.left(
-			Gui.text(
-				plaque,
-				text,
-				UDim2.fromScale(0.80, 0.85),
-				UDim2.fromScale(0.155, 0.075),
-				16,
-				kind == "rare"
-			)
-		)
+		local tint = color or Kit.colors[kind] or Kit.colors.info
+		local plaque = Kit.panel(layer, {
+			size = UDim2.fromScale(0.984, 0.90),
+			position = UDim2.fromScale(0.009, 0.05),
+			border = tint,
+		})
+		Glyphs.draw(plaque, kind, UDim2.fromScale(0.115, 0.65), UDim2.fromScale(0.028, 0.175), tint)
+		local label = Kit.text(plaque, text, {
+			size = UDim2.fromScale(0.81, 0.82),
+			position = UDim2.fromScale(0.155, 0.09),
+			textSize = 18,
+			align = Enum.TextXAlignment.Left,
+			stroke = 1.75,
+		})
+		label.TextWrapped = true
+		if kind ~= "rare" then
+			label.FontFace = Kit.font("Bold")
+		end
 		table.insert(visible, row)
+
 		local scope = Scope.new(row)
 		local motion: Tween? = nil
 		local timer: thread? = nil
@@ -84,22 +64,23 @@ function Toast.stack(parent: Frame): (string, Kind, Color3?, boolean?) -> ()
 				{ GroupTransparency = 0, Position = UDim2.fromScale(0, 0) }
 			)
 		end
-
 		timer = task.delay(if kind == "rare" then 4.9 else 3.3, function()
 			timer = nil
-			if reduced then
-				remove(row)
-			else
-				local exit = Theme.tween(
-					layer,
-					Theme.soft,
-					{ GroupTransparency = 1, Position = UDim2.fromScale(0.08, 0) }
-				)
-				motion = exit
-				scope.add(exit.Completed:Once(function()
-					remove(row)
-				end))
+			if reduced or Theme.reduced() then
+				row:Destroy()
+				return
 			end
+			local exit = Theme.tween(
+				layer,
+				Theme.soft,
+				{ GroupTransparency = 1, Position = UDim2.fromScale(0.22, 0) }
+			)
+			motion = exit
+			scope.add(exit.Completed:Once(function(playback)
+				if playback == Enum.PlaybackState.Completed then
+					row:Destroy()
+				end
+			end))
 		end)
 		scope.onDestroy(function()
 			if motion then

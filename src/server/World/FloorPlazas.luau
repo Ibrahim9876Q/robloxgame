@@ -6,6 +6,7 @@ local ModelKit = require(script.Parent.ModelKit)
 local PlazaFinish = require(script.Parent.PlazaFinish)
 
 local FloorPlazas = {}
+local liftSites = { Vector2.new(124, 68), Vector2.new(14, -64) }
 
 export type Floor = {
 	center: Vector3,
@@ -164,11 +165,17 @@ local function terminal(
 	base: Vector3,
 	floor: Floor,
 	color: Color3,
-	text: string
+	text: string,
+	lift: number
 ): Vector3
+	local terminalModel = Build.model(geometry, "Lift Terminal", Enum.ModelStreamingMode.Persistent)
+	terminalModel:SetAttribute("MapLift", lift)
+	geometry = terminalModel
 	local toward = (floor.center - base).Unit
 	local front = CFrame.lookAt(base, base + toward)
-	local model = ModelKit.place("LiftFrame", front)
+	local model = ModelKit.place("LiftFrame", front, nil, function(part)
+		return part.Name ~= "Bevel"
+	end)
 	if model then
 		ModelKit.tint(model, color, color:Lerp(Build.charcoal, 0.5))
 		model.Parent = geometry
@@ -198,11 +205,11 @@ local function terminal(
 	end
 
 	-- The raised platform stops at the beam mouth, so the shaft is open on both floors.
-	local mouth = base + toward * 2.8
+	local mouth = base + toward * 6.2
 	local plaza = floor.center - toward * (floor.radius - 5)
 	local span = (plaza - mouth).Magnitude
 	local walkway = CFrame.lookAt(mouth:Lerp(plaza, 0.5), plaza)
-	Build.part(
+	local approach = Build.part(
 		geometry,
 		"Lift Approach",
 		Vector3.new(15, 1.65, span),
@@ -211,6 +218,7 @@ local function terminal(
 		Build.slate,
 		true
 	)
+	approach:SetAttribute("MapWalkway", true)
 	for _, side in { -1, 1 } do
 		Build.part(
 			geometry,
@@ -249,7 +257,7 @@ local function stop(
 	local trigger = Build.anchor(
 		ctx.lifts,
 		string.format("Floor%dTo%d", from, to),
-		Vector3.new(11, 8, 11),
+		Vector3.new(11, 8, 16),
 		CFrame.lookAt(base + Vector3.yAxis * 4.15, base + Vector3.yAxis * 4.15 + sourceInward)
 	)
 	trigger:SetAttribute("From", from)
@@ -265,23 +273,31 @@ function FloorPlazas.lift(
 	ctx: Build.Context,
 	floorGeometry: { Folder },
 	from: number,
-	x: number,
-	z: number
+	_previousX: number,
+	_previousZ: number
 )
 	local to = from + 1
 	local lower = FloorPlazas.levels[from]
 	local upper = FloorPlazas.levels[to]
-	local base = Vector3.new(x, lower.center.Y, z)
-	local destination = Vector3.new(x, upper.center.Y, z)
+	local site = liftSites[from]
+	local base = Vector3.new(site.X, lower.center.Y, site.Y)
+	local destination = Vector3.new(site.X, upper.center.Y, site.Y)
 	local lowerInward =
-		terminal(floorGeometry[from], base, lower, upper.color, "Floor " .. to .. " ↑")
-	local upperInward =
-		terminal(floorGeometry[to], destination, upper, lower.color, "Floor " .. from .. " ↓")
+		terminal(floorGeometry[from], base, lower, upper.color, "Floor " .. to .. " ↑", from)
+	local upperInward = terminal(
+		floorGeometry[to],
+		destination,
+		upper,
+		lower.color,
+		"Floor " .. from .. " ↓",
+		from
+	)
 	stop(ctx, base, destination, from, to, lowerInward, upperInward)
 	stop(ctx, destination, base, to, from, upperInward, lowerInward)
 
 	local shaftModel =
 		Build.model(floorGeometry[from], "Lift Shaft", Enum.ModelStreamingMode.Persistent)
+	shaftModel:SetAttribute("MapLift", from)
 	local shaft = Build.disc(
 		shaftModel,
 		"Lift Column",

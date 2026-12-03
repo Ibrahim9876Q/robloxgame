@@ -8,15 +8,16 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local ProfileSchema = require(Shared.ProfileSchema)
+local ReceiptHistory = require(Shared.ReceiptHistory)
 local Types = require(Shared.Types)
 
 type Record = { [string]: unknown }
 type Lock = { jobId: string, token: string, timestamp: number }
-type Stored = { data: Types.PlayerData, lock: Lock? }
+type Stored = { data: Types.ProfileData, lock: Lock? }
 type Session = {
 	player: Player,
 	token: string,
-	data: Types.PlayerData?,
+	data: Types.ProfileData?,
 	attached: boolean,
 	memoryOnly: boolean,
 	busy: boolean,
@@ -24,12 +25,14 @@ type Session = {
 	endedAt: number?,
 	leaseAt: number?,
 	saveAt: number,
+	savedPurchases: ReceiptHistory.History,
+	awaitingReceipts: { [string]: number },
 }
-type Lifecycle = { loaded: (Player, Types.PlayerData) -> (), removing: (Player) -> () }
+type Lifecycle = { loaded: (Player, Types.ProfileData) -> (), removing: (Player) -> () }
 type Transform = (unknown) -> (Stored?, string?)
 
 local STORE_NAME = "EssenceIncremental_v1"
-local LOCK_TIMEOUT = 30 * 60
+local LOCK_TIMEOUT = 5 * 60
 local SHUTDOWN_TIMEOUT = 25
 local ATTEMPTS = 5
 local JOB_ID = game.JobId
@@ -37,7 +40,7 @@ local STUDIO = RunService:IsStudio()
 
 local DataService = {}
 local sessions: { [number]: Session } = {}
-local memoryProfiles: { [number]: Types.PlayerData } = {}
+local memoryProfiles: { [number]: Types.ProfileData } = {}
 local connections: { RBXScriptConnection } = {}
 local lifecycle: Lifecycle? = nil
 local store: GlobalDataStore? = nil
@@ -120,12 +123,28 @@ local function update(
 	return nil, reason
 end
 
-local function save(session: Session, release: boolean): (Stored?, string?)
+local function receiptSnapshot(session: Session, timestamp: number): Types.ProfileData
 	local data = session.data
 	assert(data, "Cannot save an unclaimed profile")
+	local copy = ProfileSchema.snapshot(data, timestamp)
+	ReceiptHistory.prune(copy.purchases, session.savedPurchases, session.awaitingReceipts)
+	return copy
+end
+
+local function confirmSavedReceipts(session: Session, saved: Types.ProfileData)
+	local data = assert(session.data, "Cannot accept a save for an unclaimed profile")
+	for id in session.savedPurchases do
+		if saved.purchases[id] == nil then
+			data.purchases[id] = nil
+		end
+	end
+	session.savedPurchases = saved.purchases
+end
+
+local function save(session: Session, release: boolean): (Stored?, string?)
 	local finishedAt = session.endedAt
 	local copy = if finishedAt or not release
-		then ProfileSchema.snapshot(data, finishedAt or os.time())
+		then receiptSnapshot(session, finishedAt or os.time())
 		else nil
 	return update(session, function(raw: unknown): (Stored?, string?)
 		local current = if type(raw) == "table" then raw :: Record else nil
@@ -136,7 +155,7 @@ local function save(session: Session, release: boolean): (Stored?, string?)
 		local nextLock = if release
 			then nil
 			else { jobId = JOB_ID, token = session.token, timestamp = os.time() }
-		return { data = copy or (current.data :: Types.PlayerData), lock = nextLock }, nil
+		return { data = copy or (current.data :: Types.ProfileData), lock = nextLock }, nil
 	end, not release)
 end
 
@@ -146,7 +165,7 @@ local function finish(session: Session)
 	if data then
 		if session.memoryOnly then
 			if session.endedAt then
-				memoryProfiles[userId] = ProfileSchema.snapshot(data, session.endedAt)
+				memoryProfiles[userId] = receiptSnapshot(session, session.endedAt)
 			end
 		else
 			local saved, reason = save(session, true)
@@ -200,6 +219,8 @@ local function join(player: Player, callbacks: Lifecycle)
 		busy = true,
 		closing = false,
 		saveAt = os.clock() + 1 + math.abs(userId) % Config.AUTOSAVE_INTERVAL,
+		savedPurchases = {},
+		awaitingReceipts = {},
 	}
 	sessions[userId] = session
 	local failure: string? = nil
@@ -208,7 +229,7 @@ local function join(player: Player, callbacks: Lifecycle)
 		loaded, failure = update(session, function(raw: unknown): (Stored?, string?)
 			local now = os.time()
 			local lock: Lock? = nil
-			local data: Types.PlayerData?
+			local data: Types.ProfileData?
 			if raw == nil then
 				data = ProfileSchema.new(now)
 			elseif type(raw) == "table" then
@@ -234,6 +255,7 @@ local function join(player: Player, callbacks: Lifecycle)
 		end)
 		if loaded then
 			session.data = loaded.data
+			session.savedPurchases = table.clone(loaded.data.purchases)
 			session.leaseAt = if loaded.lock then loaded.lock.timestamp else nil
 		elseif failure == "studio access" then
 			useStudioMemory()
@@ -243,6 +265,9 @@ local function join(player: Player, callbacks: Lifecycle)
 	if session.memoryOnly then
 		local saved = memoryProfiles[userId]
 		session.data = if saved then ProfileSchema.migrate(saved) else ProfileSchema.new(os.time())
+		if session.data then
+			session.savedPurchases = table.clone(session.data.purchases)
+		end
 	end
 	local data = session.data
 	if data and not session.closing and not shuttingDown and player.Parent == Players then
@@ -269,6 +294,7 @@ local function autosave(session: Session, callbacks: Lifecycle)
 	local saved, reason = save(session, false)
 	if saved and saved.lock then
 		session.leaseAt = saved.lock.timestamp
+		confirmSavedReceipts(session, saved.data)
 	elseif reason == "ownership lost" and not session.closing then
 		close(session, callbacks)
 		session.player:Kick("Your profile was opened by another server. Please rejoin.")
@@ -279,8 +305,58 @@ local function autosave(session: Session, callbacks: Lifecycle)
 	end
 end
 
+local function confirmReceipt(session: Session, callbacks: Lifecycle, purchaseId: string): boolean
+	local deadline = os.clock() + SHUTDOWN_TIMEOUT
+	while session.attached and not session.closing and os.clock() < deadline do
+		if session.savedPurchases[purchaseId] ~= nil then
+			return true
+		end
+		local data = session.data
+		if not data or data.purchases[purchaseId] == nil then
+			return false
+		end
+		if session.memoryOnly then
+			local saved = receiptSnapshot(session, os.time())
+			memoryProfiles[session.player.UserId] = saved
+			confirmSavedReceipts(session, saved)
+			return true
+		end
+		if not session.busy then
+			session.busy = true
+			session.saveAt = os.clock() + Config.AUTOSAVE_INTERVAL
+			autosave(session, callbacks)
+			return session.savedPurchases[purchaseId] ~= nil
+		end
+		task.wait(0.1)
+	end
+	return false
+end
+
+function DataService.saveReceipt(player: Player, purchaseId: string): boolean
+	local session = sessions[player.UserId]
+	local callbacks = lifecycle
+	if
+		not session
+		or session.player ~= player
+		or not callbacks
+		or (session.memoryOnly and not STUDIO)
+	then
+		return false
+	end
+	local waiting = session.awaitingReceipts
+	waiting[purchaseId] = (waiting[purchaseId] or 0) + 1
+	local confirmed = confirmReceipt(session, callbacks, purchaseId)
+	local outstanding = waiting[purchaseId] - 1
+	if outstanding > 0 then
+		waiting[purchaseId] = outstanding
+	else
+		waiting[purchaseId] = nil
+	end
+	return confirmed
+end
+
 function DataService.bindLifecycle(
-	loaded: (Player, Types.PlayerData) -> (),
+	loaded: (Player, Types.ProfileData) -> (),
 	removing: (Player) -> ()
 )
 	lifecycle = { loaded = loaded, removing = removing }

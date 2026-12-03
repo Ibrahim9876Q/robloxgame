@@ -2,6 +2,9 @@
 -- Pure profile construction, migration and save snapshots. The DataStore lease stays in DataService.
 local BigNum = require(script.Parent.Util.BigNum)
 local Config = require(script.Parent.Config)
+local Achievements = require(script.Parent.Config.Achievements)
+local Shop = require(script.Parent.Config.Shop)
+local ReceiptHistory = require(script.Parent.ReceiptHistory)
 local TitleRanks = require(script.Parent.TitleRanks)
 local Types = require(script.Parent.Types)
 
@@ -10,8 +13,8 @@ type Record = { [string]: unknown }
 local MAX_SAFE_INTEGER = 2 ^ 53 - 1
 local ProfileSchema = {}
 
-function ProfileSchema.new(timestamp: number): Types.PlayerData
-	return {
+function ProfileSchema.new(timestamp: number): Types.ProfileData
+	local data: Types.PlayerData = {
 		schemaVersion = Config.SCHEMA_VERSION,
 		currencies = {
 			essence = BigNum.zero(),
@@ -50,10 +53,18 @@ function ProfileSchema.new(timestamp: number): Types.PlayerData
 		galaxy = { stage = 1, level = 0, xp = BigNum.zero() },
 		classId = "wanderer",
 		classes = { wanderer = true },
-		counters = {},
+		counters = { [Shop.TOKEN_PLAYTIME_COUNTER] = 0 },
 		runeAltars = {},
 		bestTitleRank = 0,
+		tokens = 0,
+		tokenTick = 0,
+		achievements = {},
+		pinnedCurrencies = {},
 	}
+	local profile = data :: Types.ProfileData
+	profile.purchases = {}
+	profile.robuxSpent = 0
+	return profile
 end
 
 function ProfileSchema.isWhole(value: unknown): boolean
@@ -180,15 +191,80 @@ local function repairRuneAltars(value: unknown): { [string]: { opened: number, s
 	return altars
 end
 
-function ProfileSchema.migrate(raw: unknown): Types.PlayerData?
+local function repairShop(data: Record, counters: { [string]: number }, version: number)
+	local playTime = data.playTime :: number
+	data.tokens = math.floor(repairProgressNumber(data.tokens))
+	data.robuxSpent = math.floor(repairProgressNumber(data.robuxSpent))
+	data.tokenTick = math.floor(repairProgressNumber(data.tokenTick))
+	-- The grant timestamp is for display. The checkpoint uses cumulative play
+	-- seconds so partial intervals survive rejoins without counting offline time.
+	counters[Shop.TOKEN_PLAYTIME_COUNTER] =
+		math.min(playTime, counters[Shop.TOKEN_PLAYTIME_COUNTER] or playTime)
+	data.purchases = ReceiptHistory.migrate(data.purchases)
+	if not isCurrency(data.offlineEssencePending) then
+		data.offlineEssencePending = nil
+	end
+	local paidCounter = Shop.LuckSurge.paidSecondsCounter
+	if version == 4 and paidCounter then
+		local legacyCounter = Shop.LuckSurge.counter
+		local remainder = (counters[legacyCounter] or 0) - (data.lastOnline :: number)
+		if remainder > 0 then
+			-- V4 did not distinguish paid from token Luck Surge time.
+			counters[paidCounter] = remainder
+		end
+		counters[legacyCounter] = nil
+	end
+
+	local achievements: { [string]: number } = {}
+	local levels = data.achievements
+	if type(levels) == "table" then
+		for id, value in levels :: { [unknown]: unknown } do
+			if
+				type(id) == "string"
+				and type(value) == "number"
+				and value >= 0
+				and value < math.huge
+			then
+				local level = math.floor(repairProgressNumber(value))
+				for _, def in Achievements.Definitions do
+					if def.id == id then
+						level = math.min(Achievements.MAX_LEVEL, level)
+						break
+					end
+				end
+				achievements[id] = level
+			end
+		end
+	end
+	data.achievements = achievements
+
+	local pinned: { [string]: boolean } = {}
+	local savedPins = data.pinnedCurrencies
+	if type(savedPins) == "table" then
+		for id, pin in savedPins :: { [unknown]: unknown } do
+			if type(id) == "string" and type(pin) == "boolean" then
+				pinned[id] = pin
+			end
+		end
+	end
+	data.pinnedCurrencies = pinned
+end
+
+function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 	if type(raw) ~= "table" then
 		return nil
 	end
 	local source = raw :: Record
+	local version = source.schemaVersion
 	if
-		source.schemaVersion ~= 1
-		and source.schemaVersion ~= 2
-		and source.schemaVersion ~= Config.SCHEMA_VERSION
+		type(version) ~= "number"
+		or (
+			version ~= 1
+			and version ~= 2
+			and version ~= 3
+			and version ~= 4
+			and version ~= Config.SCHEMA_VERSION
+		)
 	then
 		return nil
 	end
@@ -248,23 +324,32 @@ function ProfileSchema.migrate(raw: unknown): Types.PlayerData?
 	data.currencies = currencies
 	data.galaxy = galaxy
 	data.trees = trees
-	data.counters = counters
+	local repairedCounters = table.clone(counters :: { [string]: number })
+	data.counters = repairedCounters
 	local titles = (data.titles :: unknown) :: { [string]: number }
 	local savedRank = source.bestTitleRank
-	local validRank = if source.schemaVersion == Config.SCHEMA_VERSION
+	local hasRuneProgress = version == 3 or version == 4 or version == Config.SCHEMA_VERSION
+	local validRank = if hasRuneProgress
 			and type(savedRank) == "number"
 			and ProfileSchema.isWhole(savedRank)
 			and savedRank <= #Config.Titles
 		then savedRank
 		else 0
 	data.bestTitleRank = math.max(validRank, TitleRanks.bestOwned(titles))
-	data.runeAltars = if source.schemaVersion == Config.SCHEMA_VERSION
-		then repairRuneAltars(source.runeAltars)
-		else {}
-	return (data :: unknown) :: Types.PlayerData
+	data.runeAltars = if hasRuneProgress then repairRuneAltars(source.runeAltars) else {}
+	repairShop(data, repairedCounters, version)
+	return (data :: unknown) :: Types.ProfileData
 end
 
-function ProfileSchema.snapshot(data: Types.PlayerData, timestamp: number): Types.PlayerData
+function ProfileSchema.clientData(data: Types.ProfileData): Types.PlayerData
+	local copy = (table.clone(data) :: unknown) :: Record
+	copy.purchases = nil
+	copy.robuxSpent = nil
+	copy.offlineEssencePending = nil
+	return (copy :: unknown) :: Types.PlayerData
+end
+
+function ProfileSchema.snapshot(data: Types.ProfileData, timestamp: number): Types.ProfileData
 	local copy = table.clone(data)
 	copy.currencies = table.clone(data.currencies)
 	for _, def in Config.Currencies do
@@ -286,6 +371,12 @@ function ProfileSchema.snapshot(data: Types.PlayerData, timestamp: number): Type
 	copy.galaxy.xp = table.clone(data.galaxy.xp)
 	copy.classes = table.clone(data.classes)
 	copy.counters = table.clone(data.counters)
+	copy.purchases = table.clone(data.purchases)
+	copy.offlineEssencePending = if data.offlineEssencePending
+		then table.clone(data.offlineEssencePending)
+		else nil
+	copy.achievements = table.clone(data.achievements)
+	copy.pinnedCurrencies = table.clone(data.pinnedCurrencies)
 	copy.lastOnline = timestamp
 	return copy
 end

@@ -1,4 +1,6 @@
 --!strict
+-- Phase 9 HUD and ref 16: ~8 px right margin at 1080p. Toasts use a
+-- ~308 px column with compact 57 px rows and 9 px gaps (Toast module).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
@@ -43,13 +45,14 @@ function Notify.start()
 	local scope = Scope.new(screen)
 	local rollScreen, rollRoot = Gui.screen(playerGui, "EssenceTitleRoll", 35)
 	RollOverlay.mount(rollRoot, Scope.new(rollScreen))
-	local stack = Gui.frame(root, "ToastStack", UDim2.fromOffset(308, 286))
+	local stack = Gui.frame(root, "ToastStack", UDim2.fromScale(308 / 1920, 286 / 1080))
 	stack.AnchorPoint = Vector2.new(1, 0)
-	local scale = Gui.scale(stack)
+	Gui.aspect(stack, 308 / 286)
 	local function resize()
 		local view = root.AbsoluteSize
-		scale.Scale = math.clamp(math.min(view.X * 0.22 / 308, view.Y * 0.53 / 286), 0.27, 1.08)
-		stack.Position = UDim2.fromScale(0.985, if view.X < 490 then 0.18 else 0.036)
+		local width = if view.X < view.Y then 0.65 elseif view.Y < 600 then 0.26 else 308 / 1920
+		stack.Size = UDim2.fromScale(width, if view.Y < 600 then 0.46 else 286 / 1080)
+		stack.Position = UDim2.fromScale(0.994, if view.X < view.Y then 0.13 else 0.04)
 	end
 	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()

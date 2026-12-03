@@ -56,7 +56,7 @@ local function same(expected: unknown, actual: unknown)
 end
 
 local migrated = assert(Schema.migrate(legacy), "The actual v1 save shape should migrate")
-assert(migrated.schemaVersion == 3 and legacy.schemaVersion == 1)
+assert(migrated.schemaVersion == 5 and legacy.schemaVersion == 1)
 assert(next(migrated.runeAltars) == nil)
 assert(migrated.bestTitleRank == Modules.Formulas.titleRank("starforged"))
 for key, value in legacy :: { [string]: unknown } do
@@ -72,7 +72,7 @@ end
 assert(migrated.classId == "wanderer" and migrated.classes.wanderer)
 assert(
 	next(migrated.trees) == nil
-		and next(migrated.counters) == nil
+		and migrated.counters[Modules.Shop.TOKEN_PLAYTIME_COUNTER] == legacy.playTime
 		and next(migrated.classes, "wanderer") == nil
 )
 assert(migrated.galaxy.stage == 1 and migrated.galaxy.level == 0 and B.isZero(migrated.galaxy.xp))
@@ -85,14 +85,18 @@ migrated.classes.celestial = true
 migrated.classId = "celestial"
 migrated.counters.starsCollected = 25
 migrated.galaxy = { stage = 2, level = 3, xp = B.new(15) }
-assert(next(second.trees) == nil and second.classId == "wanderer" and next(second.counters) == nil)
+assert(
+	next(second.trees) == nil
+		and second.classId == "wanderer"
+		and second.counters.starsCollected == nil
+)
 
 local version2 = (table.clone(migrated) :: unknown) :: { [string]: unknown }
 version2.schemaVersion = 2
 version2.runeAltars = nil
 version2.bestTitleRank = nil
 local upgraded = assert(Schema.migrate(version2), "A Phase 8 profile should load")
-assert(upgraded.schemaVersion == 3 and next(upgraded.runeAltars) == nil)
+assert(upgraded.schemaVersion == 5 and next(upgraded.runeAltars) == nil)
 assert(upgraded.bestTitleRank == migrated.bestTitleRank)
 for key, value in version2 do
 	if key ~= "schemaVersion" then
@@ -114,7 +118,7 @@ assert(saved.runeAltars.starter.opened == 31 and saved.runeAltars.starter.second
 same(saved, assert(Schema.migrate(saved), "The snapshot should load with all new progress"))
 
 local future = table.clone(saved)
-future.schemaVersion = 4
+future.schemaVersion = 6
 assert(Schema.migrate(future) == nil, "Future saves must never be overwritten")
 local malformed = table.clone(legacy)
 malformed.currencies = table.clone(legacy.currencies)
@@ -131,6 +135,9 @@ local function cloneSaved(): RawProfile
 end
 
 local phase9 = cloneSaved()
+phase9.schemaVersion = 3
+phase9.tokens, phase9.tokenTick, phase9.purchases = nil, nil, nil
+phase9.robuxSpent, phase9.achievements, phase9.pinnedCurrencies = nil, nil, nil
 phase9.runeAltars = {
 	starter = { opened = 31.75, seconds = 2.5 },
 	advanced = { opened = 1 / 0, seconds = -5 },
@@ -140,6 +147,13 @@ phase9.runeAltars = {
 }
 phase9.bestTitleRank = math.huge
 local fixed = assert(Schema.migrate(phase9))
+assert(fixed.schemaVersion == 5 and phase9.schemaVersion == 3)
+assert(fixed.tokens == 0 and fixed.tokenTick == 0 and fixed.robuxSpent == 0)
+assert(
+	next(fixed.purchases) == nil
+		and next(fixed.achievements) == nil
+		and next(fixed.pinnedCurrencies) == nil
+)
 assert(fixed.bestTitleRank == migrated.bestTitleRank)
 same({ opened = 31, seconds = 2.5 }, fixed.runeAltars.starter)
 same({ opened = 0, seconds = 0 }, fixed.runeAltars.advanced)
@@ -150,6 +164,57 @@ phase9.runeAltars = "bad map"
 phase9.bestTitleRank = #C.Titles
 local repairedPhase9 = assert(Schema.migrate(phase9))
 assert(next(repairedPhase9.runeAltars) == nil and repairedPhase9.bestTitleRank == #C.Titles)
+
+local phase10 = cloneSaved()
+phase10.schemaVersion = 4
+phase10.tokens, phase10.tokenTick, phase10.robuxSpent = 124.9, 1700000010, -99
+phase10.purchases =
+	{ delivered = true, dated = 1700000000, incomplete = false, broken = "true", [""] = true }
+phase10.pinnedCurrencies =
+	{ essence = false, stardust = true, energy = -3, retired = true, retiredUnpinned = false }
+phase10.achievements =
+	{ essenceCollected = 4.7, ascensions = 2000, starsCollected = math.huge, retired = 42 }
+local paidCounter = assert(Modules.Shop.LuckSurge.paidSecondsCounter)
+local luckCounter = Modules.Shop.LuckSurge.counter
+phase10.counters = { [luckCounter] = saved.lastOnline + 200 }
+local repairedShop =
+	assert(Schema.migrate(phase10), "Repair malformed shop entries without rejecting the profile")
+assert(
+	repairedShop.tokens == 124
+		and repairedShop.tokenTick == 1700000010
+		and repairedShop.robuxSpent == 0
+)
+assert(repairedShop.purchases.delivered == 0 and repairedShop.purchases.dated == 1700000000)
+assert(repairedShop.purchases.incomplete == nil and repairedShop.purchases.broken == nil)
+assert(
+	repairedShop.pinnedCurrencies.essence == false
+		and repairedShop.pinnedCurrencies.stardust == true
+)
+assert(repairedShop.pinnedCurrencies.energy == nil and repairedShop.pinnedCurrencies.retired)
+assert(repairedShop.pinnedCurrencies.retiredUnpinned == false)
+assert(
+	repairedShop.achievements.essenceCollected == 4 and repairedShop.achievements.ascensions == 999
+)
+assert(repairedShop.achievements.starsCollected == nil)
+assert(repairedShop.achievements.retired == 42)
+assert(repairedShop.counters[luckCounter] == nil and repairedShop.counters[paidCounter] == 200)
+local frozenShop = Schema.snapshot(repairedShop, repairedShop.lastOnline)
+repairedShop.purchases.newPurchase = 1700000011
+repairedShop.achievements.ascensions = 100
+repairedShop.pinnedCurrencies.essence = true
+assert(frozenShop.purchases.newPurchase == nil and frozenShop.achievements.ascensions == 999)
+assert(frozenShop.pinnedCurrencies.essence == false)
+same(frozenShop, assert(Schema.migrate(frozenShop)))
+
+phase10.tokens, phase10.tokenTick, phase10.robuxSpent = math.huge, {}, 0 / 0
+phase10.purchases, phase10.achievements, phase10.pinnedCurrencies = false, 15, "invalid"
+local resetShop = assert(Schema.migrate(phase10))
+assert(resetShop.tokens == 0 and resetShop.tokenTick == 0 and resetShop.robuxSpent == 0)
+assert(
+	next(resetShop.purchases) == nil
+		and next(resetShop.achievements) == nil
+		and next(resetShop.pinnedCurrencies) == nil
+)
 
 local outgrown = cloneSaved()
 outgrown.galaxy = { stage = 2, level = 999, xp = B.new(15) }
@@ -202,7 +267,10 @@ sparse.currencies = { essence = saved.currencies["essence"], legacyCurrency = B.
 sparse.trees = nil
 sparse.counters = nil
 local supplemented = assert(Schema.migrate(sparse))
-assert(next(supplemented.trees) == nil and next(supplemented.counters) == nil)
+assert(
+	next(supplemented.trees) == nil
+		and supplemented.counters[Modules.Shop.TOKEN_PLAYTIME_COUNTER] == supplemented.playTime
+)
 local essence: Types.CurrencyId = "essence"
 for _, def in C.Currencies do
 	if def.id == essence then

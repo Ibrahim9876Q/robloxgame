@@ -6,7 +6,7 @@ local WorldContext = require(script.Parent.WorldContext)
 local WorldGuiBudget = {
 	ENABLE_RANGE = 120,
 	DESTROY_RANGE = 180,
-	BOARD_RANGE = 260,
+	BOARD_RANGE = 400,
 	REFRESH = 0.2,
 }
 
@@ -84,7 +84,7 @@ function WorldGuiBudget.attach(
 		end
 	end
 	mountedCost += cost
-	-- The title plates carry only two labels. Detail yields to them and can be rebuilt later.
+	-- Far plates have one label. Full boards yield to them and can be rebuilt later.
 	allocations[gui] = { cost = cost, anchor = anchor, keepVisible = keepVisible == true }
 	if keepVisible then
 		plateCost += cost

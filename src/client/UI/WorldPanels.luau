@@ -1,5 +1,10 @@
 --!strict
+-- Altar ref 15 at 1920x1080: the floating odds appear between the ~360x386 px
+-- side panels, centered over the pad. The transparent chance list occupies
+-- about ~155x181 px at the reference distance. See AltarPanels for panel styling.
+local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Formulas = require(Shared.Formulas)
 local Types = require(Shared.Types)
 local Scope = require(script.Parent.Scope)
 local Theme = require(script.Parent.Theme)
@@ -8,10 +13,13 @@ local Panel = require(script.Parent.Components.Panel)
 local WorldTrim = require(script.Parent.WorldTrim)
 local BoardViews = require(script.Parent.BoardViews)
 local AltarPanels = require(script.Parent.AltarPanels)
+local AltarPanelChances = require(script.Parent.AltarPanelChances)
+local AltarPanelAnchors = require(script.Parent.AltarPanelAnchors)
 local RequirementView = require(script.Parent.RequirementView)
 local Milestone = require(script.Parent.Milestone)
 local WorldContext = require(script.Parent.WorldContext)
 local AltarPanelLayout = require(script.Parent.AltarPanelLayout)
+local Budget = require(script.Parent.WorldGuiBudget)
 
 type Draw = (Types.ClientState) -> ()
 export type View = { gui: LayerCollector, draw: Draw?, motion: ((boolean) -> ())?, live: boolean? }
@@ -128,29 +136,78 @@ function WorldPanels.boardPlate(anchor: BasePart, id: string, spec: BoardViews.B
 	}
 end
 
-local ALTAR_BOARD_RANGE = 90
-local function nearbyBoard(board: BasePart, anchor: BasePart): boolean
-	return (board.Position - anchor.Position).Magnitude <= ALTAR_BOARD_RANGE
-end
-
-local function altarFrames(anchor: BasePart): (CFrame, CFrame)
-	local boards: { AltarPanelLayout.Bounds } = {}
-	for _, folderName in { "Boards", "InfoBoards" } do
-		local folder = WorldContext.folder(folderName)
-		if folder then
-			for _, board in folder:GetChildren() do
-				if board:IsA("BasePart") and nearbyBoard(board, anchor) then
-					table.insert(boards, { frame = board.CFrame, size = board.Size })
-				end
-			end
+local function chanceList(
+	owner: SurfaceGui,
+	panel: Frame,
+	anchor: BasePart,
+	altar: Types.RuneAltarDef,
+	scope: Scope.Scope
+): Draw
+	local billboard: BillboardGui? = nil
+	local refresh: Draw? = nil
+	local lastState: Types.ClientState? = nil
+	local nextAttempt = 0
+	local unlocked = false
+	local crystal = AltarPanelAnchors.watchCrystal(anchor, altar.name, scope)
+	local function syncVisibility()
+		local mounted = billboard
+		local showOdds = owner.Enabled and mounted ~= nil and mounted.Parent ~= nil
+		local offset = crystal(owner.Enabled and (showOdds or (not unlocked and panel.Visible)))
+		if mounted and mounted.Parent then
+			mounted.Enabled = showOdds
+			mounted.StudsOffsetWorldSpace = offset
 		end
 	end
-	local radius = anchor:GetAttribute("Radius")
-	return AltarPanelLayout.place(
-		anchor.CFrame,
-		if typeof(radius) == "number" then radius else math.max(anchor.Size.X, anchor.Size.Z) * 0.5,
-		boards
-	)
+	local function remove()
+		local mounted = billboard
+		billboard, refresh, lastState = nil, nil, nil
+		if mounted and mounted.Parent then
+			Budget.detach(mounted)
+		end
+	end
+	scope.onDestroy(remove)
+	scope.add(owner:GetPropertyChangedSignal("Enabled"):Connect(syncVisibility))
+	scope.add(panel:GetPropertyChangedSignal("Visible"):Connect(syncVisibility))
+	return function(state)
+		unlocked = Formulas.altarUnlocked(state.data, altar.id)
+		if not unlocked then
+			remove()
+			syncVisibility()
+			return
+		end
+		if not billboard or not billboard.Parent then
+			local now = os.clock()
+			local playerGui = owner:FindFirstAncestorWhichIsA("PlayerGui")
+			local position = WorldContext.position(Players.LocalPlayer)
+			if now < nextAttempt or not playerGui or not position then
+				syncVisibility()
+				return
+			end
+			local list = Instance.new("BillboardGui")
+			list.Name = "Essence_" .. altar.id .. "_Chances"
+			list.Adornee = anchor
+			list.Size = AltarPanelAnchors.ODDS_SIZE
+			list.AlwaysOnTop = false
+			list.LightInfluence = 0
+			list.MaxDistance = owner.MaxDistance
+			list.Enabled = owner.Enabled
+			list.ResetOnSpawn = false
+			local draw = AltarPanelChances.new(list, altar)
+			nextAttempt = now + 1
+			if not Budget.attach(list, playerGui, anchor, position) then
+				list:Destroy()
+				syncVisibility()
+				return
+			end
+			billboard, refresh, lastState = list, draw, nil
+		end
+		syncVisibility()
+		local draw = refresh
+		if draw and lastState ~= state then
+			lastState = state
+			draw(state)
+		end
+	end
 end
 
 function WorldPanels.altar(anchor: BasePart, altar: Types.RuneAltarDef, right: boolean): View
@@ -163,39 +220,35 @@ function WorldPanels.altar(anchor: BasePart, altar: Types.RuneAltarDef, right: b
 	sign.CanTouch = false
 	sign.CanQuery = false
 	sign.CastShadow = false
-	local function place()
-		local leftFrame, rightFrame = altarFrames(anchor)
-		sign.CFrame = if right then rightFrame else leftFrame
-	end
-	place()
-	sign.Parent = anchor
 	local surface =
 		WorldPanels.surface(altar.id .. (if right then "_Milestones" else "_Stats"), sign)
 	local scope = Scope.new(surface)
-	local queued = false
-	local function boardChanged(board: Instance)
-		if queued or not board:IsA("BasePart") or not nearbyBoard(board, anchor) then
-			return
-		end
-		queued = true
-		task.defer(function()
-			queued = false
-			if surface.Parent then
-				place()
-			end
-		end)
-	end
-	for _, folderName in { "Boards", "InfoBoards" } do
-		local folder = WorldContext.folder(folderName)
-		if folder then
-			scope.add(folder.ChildAdded:Connect(boardChanged))
-			scope.add(folder.ChildRemoved:Connect(boardChanged))
-		end
-	end
+	local content = Gui.frame(surface, "PlacedPanel", UDim2.fromScale(1, 1))
+	AltarPanelAnchors.placePanel(anchor, sign, content, right, scope)
+	sign.Parent = anchor
 	scope.onDestroy(function()
 		sign:Destroy()
 	end)
-	return { gui = surface, draw = AltarPanels.new(surface, altar, right) }
+	local draw = AltarPanels.new(content, altar, right)
+	if right then
+		return { gui = surface, draw = draw }
+	end
+	local drawChances = chanceList(surface, content, anchor, altar, scope)
+	local lastState: Types.ClientState? = nil
+	scope.add(Players.LocalPlayer:GetAttributeChangedSignal("RuneCloneBonus"):Connect(function()
+		lastState = nil
+	end))
+	return {
+		gui = surface,
+		live = true,
+		draw = function(state)
+			if lastState ~= state then
+				lastState = state
+				draw(state)
+			end
+			drawChances(state)
+		end,
+	}
 end
 
 function WorldPanels.requirement(anchor: BasePart, zone: Types.ZoneDef, activity: string?): View

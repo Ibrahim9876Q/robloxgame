@@ -8,11 +8,11 @@ local ICE = Color3.fromRGB(130, 194, 220)
 local LANDINGS = {
 	Vector2.new(-66, 35),
 	Vector2.new(-39, 31),
-	Vector2.new(-22, 12),
+	Vector2.new(-29, 12),
 	Vector2.new(-64, 9),
 	Vector2.new(-44, -15),
 	Vector2.new(-72, -21),
-	Vector2.new(-23, -38),
+	Vector2.new(-30, -38),
 	Vector2.new(-52, -49),
 }
 
