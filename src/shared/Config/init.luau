@@ -6,7 +6,7 @@
 local Types = require(script.Parent.Types)
 
 local Config = {
-	SCHEMA_VERSION = 2, -- phase 8 adds trees, galaxy, classes, counters (DataService migrates 1 -> 2)
+	SCHEMA_VERSION = 3, -- phase 8 adds trees, galaxy, classes, counters (DataService migrates 1 -> 2)
 	AUTOSAVE_INTERVAL = 60,
 
 	-- Studio-only chat cheats (Systems/DevChat) work for these user ids. Never active live.
@@ -80,6 +80,8 @@ local Config = {
 	Trees = require(script.Trees),
 	Classes = require(script.Classes),
 	Space = require(script.Space),
+	-- phase 9
+	RuneAltars = require(script.RuneAltars),
 }
 
 export type Config = typeof(Config)

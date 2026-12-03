@@ -105,6 +105,7 @@ export type ZoneDef = {
 	accent: Color3,
 	island: boolean, -- true for the phase 8 floating space islands
 	description: string, -- one line for the gate sign / zone banner
+	floor: number, -- phase 9: 1 = ground (free/early), 2 = ascension floor, 3 = transcendence floor
 }
 
 -- ---------- phase 8: upgrade trees, galaxy, classes ----------
@@ -163,22 +164,50 @@ export type FieldDef = {
 	valueMult: number,
 }
 
+-- ---------- phase 9: five rune altars (see docs/PHASE9.md) ----------
+
+export type RuneAltarId = "starter" | "advanced" | "prime" | "ancient" | "celestial"
+
+export type RuneAltarDef = {
+	id: RuneAltarId,
+	name: string, -- "Starter Rune"
+	order: number,
+	zone: ZoneId, -- where the altar stands
+	requirement: UnlockRequirement, -- "free" for the starter altar
+	color: Color3,
+	secondary: Color3,
+	description: string, -- one line for the explanation board
+}
+
+-- One boost of a rune. "mult": stat *= min(cap, 1 + perStack * sqrt(count)).
+-- "add": stat += min(cap, floor(perStack * sqrt(count))). The UI shows [MAX] once the cap is hit.
+export type RuneBoost = {
+	stat: StatId,
+	kind: "mult" | "add",
+	perStack: number,
+	cap: number,
+}
+
 export type RuneDef = {
 	id: string,
 	name: string,
-	chance: number, -- 1 in chance
-	stat: StatId,
-	perStack: number, -- boost = 1 + perStack * sqrt(count)  (for "add" stats: perStack * sqrt(count))
+	altar: RuneAltarId,
+	chance: number, -- 1 in chance, within its altar's pool
+	boosts: { RuneBoost }, -- 1-4 boosts, rarer runes have more and bigger ones
 	color: Color3,
 	order: number,
 }
 
+-- Milestones per altar, by runes opened at that altar.
+-- kind "unlockRune": reveals/unlocks a hidden rune (runeId) in that altar's pool.
 export type RuneMilestoneDef = {
-	totalOpened: number,
-	stat: StatId,
-	kind: "mult" | "add",
-	amount: number,
-	label: string,
+	altar: RuneAltarId,
+	opened: number,
+	kind: "mult" | "add" | "unlockRune",
+	stat: StatId?, -- for mult/add
+	amount: number, -- for mult/add
+	runeId: string?, -- for unlockRune
+	label: string, -- "x1.25 Rune Bulk", "Unlocks Ancient Rune"
 }
 
 export type TitleDef = {
@@ -261,6 +290,9 @@ export type PlayerData = {
 	classId: ClassId,
 	classes: { [string]: boolean }, -- ClassId -> unlocked
 	counters: { [string]: number }, -- lifetime activity counts: starsCollected, nodesMined, cometsClaimed, constellations, evolutions
+	-- schema 3 (phase 9)
+	runeAltars: { [string]: { opened: number, seconds: number } }, -- RuneAltarId -> runes opened there, seconds spent opening
+	bestTitleRank: number, -- highest title rarity rank reached (index into Config.Titles by rarity), 0 = none
 }
 
 -- ---------- derived stats (Stats.compute) ----------

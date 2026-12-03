@@ -50,6 +50,8 @@ export type EventName =
 	| "FeedVoid" -- (currency: CurrencyId, fraction: number) fraction in {0.1, 0.5, 1}
 	| "BuyTreeNode" -- (nodeId: string, amount: "one" | "max")
 	| "SelectClass" -- (classId: string)
+	-- phase 9 client -> server
+	| "Teleport" -- (zoneId: string) teleport-menu travel; any zone (exploration is free), rate-limited
 
 local NAMES: { EventName } = {
 	"StateSnapshot",
@@ -91,6 +93,7 @@ local NAMES: { EventName } = {
 	"FeedVoid",
 	"BuyTreeNode",
 	"SelectClass",
+	"Teleport",
 }
 
 local FOLDER_NAME = "Net"

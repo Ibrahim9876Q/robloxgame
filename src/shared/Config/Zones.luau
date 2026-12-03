@@ -16,15 +16,17 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(230, 235, 255),
 		island = false,
 		description = "Collect essence and Ascend.",
+		floor = 1,
 	},
 	{
 		id = "rune_sanctum",
 		name = "Rune Sanctum",
 		order = 2,
-		requirement = req("lifetimeEssence", 5e6, "Unlocks after collecting 5M Essence"),
+		requirement = req("free", 0, ""),
 		accent = Color3.fromRGB(60, 240, 200),
 		island = false,
 		description = "Stand in the circle to open runes.",
+		floor = 1,
 	},
 	{
 		id = "aura_shrine",
@@ -34,6 +36,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(255, 90, 210),
 		island = false,
 		description = "Roll titles and their auras.",
+		floor = 1,
 	},
 	{
 		id = "storm_spire",
@@ -43,6 +46,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(255, 225, 60),
 		island = false,
 		description = "Harvest Energy on the storm pad.",
+		floor = 2,
 	},
 	{
 		id = "starfall_isle",
@@ -52,6 +56,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(255, 236, 140),
 		island = true,
 		description = "Catch falling stars and feed the Galaxy Core.",
+		floor = 2,
 	},
 	{
 		id = "twilight_field",
@@ -61,6 +66,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(255, 140, 80),
 		island = false,
 		description = "A richer essence field: x25 essence.",
+		floor = 2,
 	},
 	{
 		id = "lunar_crater",
@@ -70,6 +76,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(196, 214, 255),
 		island = true,
 		description = "Mine moon rock for Moonstone.",
+		floor = 2,
 	},
 	{
 		id = "nebula_drift",
@@ -79,6 +86,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(255, 110, 220),
 		island = true,
 		description = "Siphon drifting nebula clouds for Nebula Gas.",
+		floor = 3,
 	},
 	{
 		id = "comet_reach",
@@ -88,6 +96,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(110, 235, 255),
 		island = true,
 		description = "Race to crashed comets for Comet Shards.",
+		floor = 2,
 	},
 	{
 		id = "rift",
@@ -97,6 +106,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(240, 50, 255),
 		island = false,
 		description = "Transcend for Aether.",
+		floor = 2,
 	},
 	{
 		id = "astral_field",
@@ -106,6 +116,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(90, 230, 255),
 		island = false,
 		description = "The sky field: x10,000 essence.",
+		floor = 3,
 	},
 	{
 		id = "solar_array",
@@ -115,6 +126,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(255, 160, 40),
 		island = true,
 		description = "Charge in the focused sunbeam for Solar Flux.",
+		floor = 3,
 	},
 	{
 		id = "void_singularity",
@@ -124,6 +136,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(150, 70, 255),
 		island = true,
 		description = "Feed the black hole to make Void Matter.",
+		floor = 3,
 	},
 	{
 		id = "constellation_peak",
@@ -133,6 +146,7 @@ local list: { Types.ZoneDef } = {
 		accent = Color3.fromRGB(235, 250, 255),
 		island = true,
 		description = "Trace constellations on the star pads for Starlight.",
+		floor = 3,
 	},
 }
 

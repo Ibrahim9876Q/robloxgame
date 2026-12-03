@@ -23,6 +23,11 @@
       "$properties": {
         "ChatVersion": "TextChatService"
       }
+    },
+    "ServerStorage": {
+      "Models": {
+        "$path": "models"
+      }
     }
   }
 }
