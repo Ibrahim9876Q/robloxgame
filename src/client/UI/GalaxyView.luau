@@ -21,7 +21,7 @@ local GalaxyView = {}
 local accent = Theme.zones.starfall_isle.accent
 local quasar = Theme.currencies.quasarCores
 
-function GalaxyView.new(parent: Frame): (Types.ClientState) -> ()
+function GalaxyView.new(parent: Frame, world: boolean?): (Types.ClientState) -> ()
 	local card = Gui.tintedSlab(
 		parent,
 		"GalaxyStatus",
@@ -112,16 +112,24 @@ function GalaxyView.new(parent: Frame): (Types.ClientState) -> ()
 				else "Visit Starfall Isle to evolve.")
 			else "Stardust feeds automatically inside the Galaxy Core ring."
 	end
-	local elapsed = 0
-	Scope.new(parent).add(RunService.Heartbeat:Connect(function(delta)
-		elapsed += delta
-		if elapsed >= 0.20 then
-			elapsed = 0
-			refreshActions()
-		end
-	end))
+	if not world then
+		local elapsed = 0
+		Scope.new(parent).add(RunService.Heartbeat:Connect(function(delta)
+			elapsed += delta
+			if elapsed >= 0.20 then
+				elapsed = 0
+				refreshActions()
+			end
+		end))
+	end
 
+	local lastState: Types.ClientState? = nil
 	return function(state)
+		if state == lastState then
+			refreshActions()
+			return
+		end
+		lastState = state
 		local galaxy = state.data.galaxy
 		local def = Config.Space.GALAXY_STAGES[galaxy.stage]
 		if not def then

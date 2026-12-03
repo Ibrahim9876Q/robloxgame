@@ -1,9 +1,10 @@
 --!strict
 local CollectionService = game:GetService("CollectionService")
-local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Fx = require(script.Parent.Primitives)
+local Motion = require(script.Parent.Motion)
 
 local WorldMotion = {}
 type Animate = (now: number, camera: Vector3, reduced: boolean) -> ()
@@ -11,10 +12,12 @@ type Spec =
 	{ distance: number, start: (Instance) -> (Animate?, (() -> ())?), skipReduced: boolean? }
 type Track = {
 	origin: Vector3,
+	floor: number,
 	distance: number,
 	spec: Spec,
 	update: Animate?,
 	reset: (() -> ())?,
+	far: boolean?,
 }
 
 local function shimmer(instance: Instance, kind: string): (Animate?, (() -> ())?)
@@ -230,12 +233,15 @@ local specs: { [string]: Spec } = {
 }
 
 function WorldMotion.start(isReduced: () -> boolean): () -> ()
+	local owner = script
 	local tracked: { [Instance]: Track } = {}
+	local animating: { [Instance]: Track } = {}
 	local connections: { RBXScriptConnection } = {}
 	local function remove(instance: Instance)
 		local item = tracked[instance]
 		if item then
 			tracked[instance] = nil
+			animating[instance] = nil
 			if item.reset then
 				item.reset()
 			end
@@ -248,8 +254,13 @@ function WorldMotion.start(isReduced: () -> boolean): () -> ()
 				and instance:IsDescendantOf(Workspace)
 				and not tracked[instance]
 			then
-				tracked[instance] =
-					{ origin = instance:GetPivot().Position, distance = spec.distance, spec = spec }
+				local origin = instance:GetPivot().Position
+				tracked[instance] = {
+					origin = origin,
+					floor = Motion.floor(origin.Y),
+					distance = spec.distance,
+					spec = spec,
+				}
 			end
 		end
 		table.insert(connections, CollectionService:GetInstanceAddedSignal(tag):Connect(add))
@@ -258,45 +269,55 @@ function WorldMotion.start(isReduced: () -> boolean): () -> ()
 			add(instance)
 		end
 	end
-	local previous, nextScan = 0, 0
-	local heartbeat = RunService.Heartbeat:Connect(function()
+	local nextFar, nextScan = 0, 0
+	Motion.watch(owner, 60, function(t)
 		local camera = Workspace.CurrentCamera
 		if not camera then
 			return
 		end
 		local reduced = isReduced()
-		local t = os.clock()
-		if t - previous < (if reduced then 1 / 13 else 1 / 22) then
-			return
-		end
-		previous = t
 		local position = camera.CFrame.Position
-		local scan = t >= nextScan
-		if scan then
-			nextScan = t + 0.25
-		end
 		debug.profilebegin("CosmosWorldMotion")
-		for instance, item in tracked do
-			if scan then
+		if t >= nextScan then
+			nextScan = t + 0.24
+			local character = Players.LocalPlayer.Character
+			local root = character and character.PrimaryPart
+			local floor = Motion.floor(if root then root.Position.Y else position.Y)
+			for instance, item in tracked do
 				local offset = position - item.origin
+				local squared = offset:Dot(offset)
 				local limit = item.distance + (if item.update then 21 else 0)
-				local nearby = offset:Dot(offset) < limit * limit
+				item.far = squared > 3600
+				local nearby = item.floor == floor
+					and squared < limit * limit
 					and not (reduced and item.spec.skipReduced)
 				if nearby and not item.update then
 					item.update, item.reset = item.spec.start(instance)
+					if item.update then
+						animating[instance] = item
+					end
 				elseif not nearby and item.reset then
 					item.reset()
 					item.update, item.reset = nil, nil
+					animating[instance] = nil
 				end
 			end
-			if item.update then
-				item.update(t, position, reduced)
+		end
+		local farStep = t >= nextFar
+		if farStep then
+			local interval = if reduced then 1 / 15 else 1 / 30
+			nextFar = t + interval - math.min(t - nextFar, interval * 0.5)
+		end
+		for _, item in animating do
+			local update = item.update
+			if update and (farStep or not (item.far or reduced)) then
+				update(t, position, reduced)
 			end
 		end
 		debug.profileend()
 	end)
 	return function()
-		heartbeat:Disconnect()
+		Motion.unwatch(owner)
 		for _, connection in connections do
 			connection:Disconnect()
 		end

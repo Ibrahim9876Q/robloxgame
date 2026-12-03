@@ -17,9 +17,9 @@ local function accretion(island: Ground.Island, anchor: Part)
 	orbit:SetAttribute("OrbitCenter", pivot.Position)
 	orbit:SetAttribute("OrbitAxis", tilt.UpVector)
 	for band, radius in { 12.6, 15.1, 18.25 } do
-		for index = 0, 23 do
-			local angle = index * math.pi / 12 + band * 0.22
-			local nextAngle = angle + math.pi / 12
+		for index = 0, 13 do
+			local angle = index * math.pi / 7 + band * 0.22
+			local nextAngle = angle + math.pi / 7
 			local from = tilt:PointToWorldSpace(
 				Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
 			)

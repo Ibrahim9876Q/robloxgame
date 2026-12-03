@@ -62,7 +62,7 @@ function Ring.collectRange(character: Model, radius: number): (number) -> ()
 	local alpha, lastFade = 0, -1
 	local lastReduced: boolean?
 
-	local render = RunService.PreRender:Connect(function(dt)
+	Motion.watch(pivot, 0, function(now, dt)
 		local center = root.Position
 		local foot = root.Size.Y * 0.5
 			+ (
@@ -150,7 +150,7 @@ function Ring.collectRange(character: Model, radius: number): (number) -> ()
 			Vector3.new(position.X, displayY + 0.11, position.Z),
 			right,
 			normal
-		) * CFrame.Angles(0, if reduced then 0 else os.clock() * 0.67, 0)
+		) * CFrame.Angles(0, if reduced then 0 else now * 0.67, 0)
 
 		local attribute = if player then player:GetAttribute("EssenceTier") else nil
 		local nextTier = if typeof(attribute) == "number" then attribute else 1
@@ -188,9 +188,6 @@ function Ring.collectRange(character: Model, radius: number): (number) -> ()
 				beam.Transparency = innerFade[fade]
 			end
 		end
-	end)
-	pivot.Destroying:Once(function()
-		render:Disconnect()
 	end)
 	return setRadius
 end

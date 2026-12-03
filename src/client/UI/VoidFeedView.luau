@@ -1,7 +1,6 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
@@ -9,7 +8,6 @@ local Types = require(Shared.Types)
 local BigNum = require(Shared.Util.BigNum)
 local StateController = require(script.Parent.Parent.Controllers.StateController)
 local Theme = require(script.Parent.Theme)
-local Scope = require(script.Parent.Scope)
 local WorldContext = require(script.Parent.WorldContext)
 local Icons = require(script.Parent.Icons)
 local Gui = require(script.Parent.Components.Gui)
@@ -110,16 +108,14 @@ function VoidFeedView.new(parent: Frame): (Types.ClientState) -> ()
 			action.setEnabled(nearby and hasGain[index] == true)
 		end
 	end
-	local elapsed = 0
-	Scope.new(parent).add(RunService.Heartbeat:Connect(function(delta)
-		elapsed += delta
-		if elapsed >= 0.20 then
-			elapsed = 0
-			refreshActions()
-		end
-	end))
-
+	local lastState: Types.ClientState? = nil
+	local lastCurrency: Types.CurrencyId? = nil
 	render = function(state)
+		if lastState == state and lastCurrency == selection then
+			refreshActions()
+			return
+		end
+		lastState, lastCurrency = state, selection
 		local amount = state.data.currencies[selection]
 		local previousLogTotal = state.data.counters[Formulas.voidFeedCounter(selection)]
 		for currency, action in currencies do

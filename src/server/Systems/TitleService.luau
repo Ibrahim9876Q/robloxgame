@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local BigNum = require(Shared.Util.BigNum)
@@ -33,14 +34,11 @@ end
 local function roll(
 	player: Player,
 	state: StateApi,
+	data: Types.PlayerData,
 	session: RollSession,
 	now: number,
 	auto: boolean
 )
-	local data = state.get(player)
-	if not data or not data.zones.aura_shrine or (auto and not data.settings.autoRoll) then
-		return
-	end
 	local stats = state.getStats(player)
 	if not stats or now - session.lastRolled < stats.titleRollCooldown then
 		return
@@ -57,6 +55,7 @@ local function roll(
 	state.mutate(player, function(profile)
 		profile.titles[titleId] = owned + 1
 		profile.titleRolls += 1
+		profile.bestTitleRank = math.max(profile.bestTitleRank, Formulas.titleRank(titleId))
 		if not equipped or definition.chance > equipped.chance then
 			profile.equippedTitle = titleId
 		end
@@ -80,6 +79,29 @@ end
 
 function TitleService.start()
 	local state = require(script.Parent.StateService)
+	local energy = require(script.Parent.EnergyService)
+	local requirements = require(script.Parent.ActivityRequirements)
+	local pad = Workspace:WaitForChild("World"):WaitForChild("Pads"):WaitForChild("TitleRoll")
+	assert(pad:IsA("BasePart"), "World.Pads.TitleRoll must be a BasePart")
+	local function tryRoll(player: Player, session: RollSession, now: number, auto: boolean)
+		local data = state.get(player)
+		if not data then
+			return
+		end
+		if auto and data.settings.autoRoll and data.zones.aura_shrine then
+			roll(player, state, data, session, now, true)
+			return
+		end
+		local character = player.Character
+		if not character or not energy.isStandingOnPad(character, pad) then
+			return
+		end
+		if not data.zones.aura_shrine then
+			requirements.notify(player, "aura_shrine")
+			return
+		end
+		roll(player, state, data, session, now, auto)
+	end
 	local sessions: { [Player]: RollSession } = {}
 	local function addPlayer(player: Player)
 		sessions[player] =
@@ -101,7 +123,7 @@ function TitleService.start()
 			end
 			session.lastRequest = now
 			if select("#", ...) == 0 then
-				roll(player, state, session, now, false)
+				tryRoll(player, session, now, false)
 			end
 		end)
 	local equip = Net.event("EquipTitle").OnServerEvent
@@ -140,7 +162,7 @@ function TitleService.start()
 			elapsed %= AUTO_CHECK_INTERVAL
 			local now = os.clock()
 			for player, session in sessions do
-				roll(player, state, session, now, true)
+				tryRoll(player, session, now, true)
 			end
 		end
 	end)

@@ -17,6 +17,8 @@ local TitlesView = require(UI.TitlesView)
 local StatsView = require(UI.StatsView)
 local ClassesView = require(UI.ClassesView)
 local GalaxyView = require(UI.GalaxyView)
+local TeleportView = require(UI.TeleportView)
+local Budget = require(UI.WorldGuiBudget)
 local Theme = require(UI.Theme)
 local Gui = require(UI.Components.Gui)
 local Panel = require(UI.Components.Panel)
@@ -32,26 +34,28 @@ local function upgrades(parent: Frame): Render
 	local tabStrip = Gui.frame(parent, "BoardTabs", UDim2.fromScale(1, 0.112))
 	local stack = Gui.frame(parent, "Boards", UDim2.fromScale(1, 0.864), UDim2.fromScale(0, 0.136))
 	local tabs: { Tabs.Entry } = {}
-	local frames: { [string]: Frame } = {}
-	local updates: { [string]: Render } = {}
 	local unlocked: { [string]: boolean } = {}
-	local selection: string = "essence"
+	local boardIds: { [string]: Types.UpgradeBoardId } = {}
+	local selection: Types.UpgradeBoardId = "essence"
+	local mounted: string? = nil
+	local refresh: Render? = nil
 	local draw: Render?
 	for _, board in UpgradeBoards.list do
+		boardIds[board.id] = board.id
 		table.insert(
 			tabs,
 			{ id = tostring(board.id), name = board.tab, accent = UpgradeBoards.accent(board) }
 		)
-		local frame = Gui.frame(stack, board.id, UDim2.fromScale(1, 1))
-		frame.Visible = false
-		frames[board.id] = frame
-		updates[board.id] = UpgradeView.new(frame, board.id, false)
 	end
 	local setTabs = Tabs.new(tabStrip, tabs, function(id)
 		local state = StateController.get()
 		if unlocked[id] and state and draw then
-			selection = id
+			selection = boardIds[id]
 			draw(state)
+			local playerGui = parent:FindFirstAncestorWhichIsA("PlayerGui")
+			if playerGui then
+				Budget.fit(playerGui, Players.LocalPlayer)
+			end
 		end
 	end)
 	local function render(state: Types.ClientState)
@@ -61,11 +65,15 @@ local function upgrades(parent: Frame): Render
 		if not unlocked[selection] then
 			selection = "essence"
 		end
-		for id, frame in frames do
-			frame.Visible = id == selection
+		if mounted ~= selection then
+			mounted = selection
+			stack:ClearAllChildren()
+			refresh = UpgradeView.new(stack, selection, false)
 		end
 		setTabs(selection, unlocked)
-		updates[selection](state)
+		if refresh then
+			refresh(state)
+		end
 	end
 	draw = render
 	return render
@@ -106,9 +114,7 @@ end
 
 local builders: { [Navigation.PageId]: (Frame) -> Render } = {
 	upgrades = upgrades,
-	runes = function(parent)
-		return RunesView.new(parent, 2)
-	end,
+	runes = RunesView.new,
 	titles = function(parent)
 		return TitlesView.new(parent, false)
 	end,
@@ -185,6 +191,7 @@ function Menu.start()
 			content:Destroy()
 			content = nil
 		end
+		Budget.fit(playerGui, Players.LocalPlayer)
 	end
 	local window: Panel.Window? = nil
 	local function close()
@@ -212,7 +219,16 @@ function Menu.start()
 		selected = id
 		local frame = Gui.frame(builtWindow.panel.body, def.title, UDim2.fromScale(1, 1))
 		content = frame
-		local render = builders[id](frame)
+		local render: Render
+		if id == "teleport" then
+			render = TeleportView.new(frame, function()
+				if selected == "teleport" then
+					close()
+				end
+			end)
+		else
+			render = builders[id](frame)
+		end
 		draw = render
 		builtWindow.panel.setHeading(def.title, def.accent, def.id)
 		render(state)
@@ -222,6 +238,7 @@ function Menu.start()
 		if not state.data.settings.reducedEffects then
 			stagger(frame)
 		end
+		Budget.fit(playerGui, Players.LocalPlayer)
 	end))
 
 	scope.state(function(state)

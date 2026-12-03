@@ -18,11 +18,30 @@ local units: { [Types.UnlockKind]: string } = {
 function Milestone.read(
 	data: Types.PlayerData,
 	requirement: Types.UnlockRequirement
-): (number, string)
+): (number, string, boolean)
 	local current, target, met = Formulas.requirementProgress(data, requirement)
+	if requirement.kind == "free" then
+		return 1, "Open", true
+	end
 	local text = BigNum.format(math.min(current, target)) .. " / " .. BigNum.format(target)
-	return if met then 1 else math.clamp(current / target, 0, 1),
-		text .. " " .. units[requirement.kind]
+	return if met or target <= 0 then 1 else math.clamp(current / target, 0, 1),
+		text .. " " .. units[requirement.kind],
+		met
+end
+
+function Milestone.label(requirement: Types.UnlockRequirement): string
+	local kind = requirement.kind
+	if kind == "free" then
+		return "Open"
+	end
+	if kind == "galaxyLevel" then
+		return "Requires Galaxy Level " .. BigNum.format(requirement.amount)
+	end
+	local unit = units[requirement.kind]
+	if requirement.amount == 1 and kind ~= "lifetimeEssence" then
+		unit = unit:sub(1, -2)
+	end
+	return "Requires " .. BigNum.format(requirement.amount) .. " " .. unit
 end
 
 return Milestone

@@ -75,6 +75,7 @@ function NebulaService.init() end
 function NebulaService.start()
 	local state = require(script.Parent.StateService)
 	local energy = require(script.Parent.EnergyService)
+	local requirements = require(script.Parent.ActivityRequirements)
 	local world = Workspace:WaitForChild("World")
 	local field = world:WaitForChild("Fields"):WaitForChild("nebula_field")
 	local region = world:WaitForChild("Zones"):WaitForChild(ZONE)
@@ -106,12 +107,16 @@ function NebulaService.start()
 		for _, player in Players:GetPlayers() do
 			local data = state.get(player)
 			local stats = state.getStats(player)
-			if not data or not data.zones[ZONE] or not stats then
+			if not data or not stats then
 				continue
 			end
 			local character = player.Character
 			local root = character and energy.getRoot(character)
 			if not root or not energy.isInsideRegion(root.Position, region) then
+				continue
+			end
+			if not data.zones[ZONE] then
+				requirements.notify(player, ZONE)
 				continue
 			end
 			local existing = drifts[player]

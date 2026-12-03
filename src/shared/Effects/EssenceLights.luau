@@ -1,13 +1,12 @@
 --!strict
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Fx = require(script.Parent.Primitives)
+local Motion = require(script.Parent.Motion)
 
 local EssenceLights = {}
 
-local MAX_LIGHTS = 12
-local REFRESH_INTERVAL = 0.2
+local MAX_LIGHTS = 6
 
 type Candidate = {
 	pivot: BasePart,
@@ -19,7 +18,7 @@ type Candidate = {
 
 local candidates: { [BasePart]: Candidate } = {}
 local ranked: { Candidate } = {}
-local heartbeat: RBXScriptConnection?
+local watching = false
 
 local function release(candidate: Candidate)
 	local lamp = candidate.lamp
@@ -39,7 +38,11 @@ local function refresh()
 	table.clear(ranked)
 	for pivot, candidate in candidates do
 		candidate.selected = false
-		if position and pivot:IsDescendantOf(Workspace) then
+		if
+			position
+			and pivot:IsDescendantOf(Workspace)
+			and Motion.floor(position.Y) == Motion.floor(pivot.Position.Y)
+		then
 			local delta = pivot.Position - position
 			candidate.distance = delta:Dot(delta)
 			table.insert(ranked, candidate)
@@ -72,20 +75,14 @@ function EssenceLights.track(pivot: BasePart, color: Color3)
 	pivot.Destroying:Once(function()
 		candidates[pivot] = nil
 		release(candidate)
-		if next(candidates) == nil and heartbeat then
-			heartbeat:Disconnect()
-			heartbeat = nil
+		if next(candidates) == nil and watching then
+			Motion.unwatch(script)
+			watching = false
 		end
 	end)
-	if not heartbeat then
-		local remaining = 0
-		heartbeat = RunService.Heartbeat:Connect(function(dt)
-			remaining -= dt
-			if remaining <= 0 then
-				remaining = REFRESH_INTERVAL
-				refresh()
-			end
-		end)
+	if not watching then
+		watching = true
+		Motion.watch(script, 5, refresh)
 	end
 end
 

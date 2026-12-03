@@ -52,7 +52,7 @@ local function walkway(
 		).Transparency =
 			0.16
 	end
-	local count = math.floor(distance / 6)
+	local count = math.floor(distance / 18)
 	for index = 1, count - 1 do
 		local z = (index / count - 0.5) * distance
 		Build.part(
@@ -86,23 +86,18 @@ local function treeCourt(island: Ground.Island, trees: Model, treeId: string)
 		Vector3.new(COURT_WIDTH, 1, COURT_LENGTH),
 		frame * CFrame.new(COURT_X, COURT_TOP - 0.5, TREE_Z)
 	)
-	local pitchX, pitchZ = COURT_WIDTH / 6, COURT_LENGTH / 5
-	for row = 0, 4 do
-		for column = 0, 5 do
-			local x, z = (column - 2.5) * pitchX, (row - 2) * pitchZ
-			local stone =
-				island.stone:Lerp(Build.bone, if (row + column) % 2 == 0 then 0.37 else 0.19)
-			Build.part(
-				parent,
-				"Pearl Paving",
-				Vector3.new(pitchX - 0.26, 0.06, pitchZ - 0.26),
-				frame * CFrame.new(COURT_X + x, COURT_TOP - 0.03, COURT_CENTER_Z + z),
-				Enum.Material.Marble,
-				stone,
-				true
-			).CastShadow =
-				false
-		end
+	local pitch = COURT_WIDTH / 6
+	for column = 0, 5 do
+		local x = (column - 2.5) * pitch
+		local stone = island.stone:Lerp(Build.bone, if column % 2 == 0 then 0.37 else 0.19)
+		Build.part(
+			parent,
+			"Pearl Paving",
+			Vector3.new(pitch - 0.26, 0.06, COURT_LENGTH - 0.25),
+			frame * CFrame.new(COURT_X + x, COURT_TOP - 0.03, COURT_CENTER_Z),
+			Enum.Material.Marble,
+			stone
+		)
 	end
 
 	local borderHalfWidth = COURT_WIDTH / 2 - 0.75
@@ -141,7 +136,6 @@ local function treeCourt(island: Ground.Island, trees: Model, treeId: string)
 			Enum.Material.Neon,
 			island.accent
 		)
-		Props.lantern(parent, foot.Position + frame.RightVector * side * 2.4, island.accent, false)
 	end
 	Build.stroke(
 		parent,
@@ -168,10 +162,8 @@ local function landing(island: Ground.Island, title: string)
 	local parent = Build.folder(island.geometry, "Landing Court")
 	local frame = island.frame
 	walkway(island, parent, Vector2.new(0, island.radius - 1), Vector2.new(0, 68), 30)
-	walkway(island, parent, Vector2.new(0, 68), Vector2.new(0, 59), 12)
 	walkway(island, parent, Vector2.new(-44, ENTRY_Z), Vector2.new(COURT_X + 5, ENTRY_Z), 10)
 	walkway(island, parent, Vector2.new(-14, 49), Vector2.new(-14, -67), 7)
-	walkway(island, parent, Vector2.new(COURT_X, 49), Vector2.new(COURT_X, 46), 10)
 
 	for _, side in { -1, 1 } do
 		local x = side * 15.5

@@ -21,7 +21,6 @@ type Node = { id: number, hp: number, maxHp: number }
 type Mine = {
 	nodes: { Node },
 	respawnAt: { [number]: number },
-	lastRequest: number,
 	lastHit: number,
 }
 
@@ -32,6 +31,7 @@ function MoonService.init() end
 function MoonService.start()
 	local state = require(script.Parent.StateService)
 	local energy = require(script.Parent.EnergyService)
+	local requirements = require(script.Parent.ActivityRequirements)
 	local world = Workspace:WaitForChild("World")
 	local moon = world:WaitForChild("Moon")
 	local region = world:WaitForChild("Zones"):WaitForChild(ZONE)
@@ -45,15 +45,18 @@ function MoonService.start()
 	end
 
 	local mines: { [Player]: Mine } = {}
+	local lastRequest: { [Player]: number } = {}
 	local nodesChanged = Net.event("MoonNodes")
 	local mining = Net.event("MineNode").OnServerEvent
 		:Connect(function(player, id: unknown, ...: unknown)
-			local mine = mines[player]
 			local now = os.clock()
-			if not mine or now - mine.lastRequest < REQUEST_INTERVAL then
+			if
+				player.Parent ~= Players
+				or now - (lastRequest[player] or -math.huge) < REQUEST_INTERVAL
+			then
 				return
 			end
-			mine.lastRequest = now
+			lastRequest[player] = now
 			if
 				select("#", ...) ~= 0
 				or typeof(id) ~= "number"
@@ -64,7 +67,6 @@ function MoonService.start()
 				return
 			end
 
-			local node = mine.nodes[id]
 			local data = state.get(player)
 			local stats = state.getStats(player)
 			local character = player.Character
@@ -72,13 +74,22 @@ function MoonService.start()
 			local position = positions[id]
 			if
 				not data
-				or not data.zones[ZONE]
 				or not stats
 				or not root
-				or node.hp <= 0
-				or now - mine.lastHit < stats.space.mineInterval
 				or not ((root.Position - position).Magnitude <= Space.MINE_RANGE)
 			then
+				return
+			end
+			if not data.zones[ZONE] then
+				requirements.notify(player, ZONE)
+				return
+			end
+			local mine = mines[player]
+			if not mine or now - mine.lastHit < stats.space.mineInterval then
+				return
+			end
+			local node = mine.nodes[id]
+			if node.hp <= 0 then
 				return
 			end
 
@@ -107,6 +118,7 @@ function MoonService.start()
 
 	local leaving = Players.PlayerRemoving:Connect(function(player)
 		mines[player] = nil
+		lastRequest[player] = nil
 	end)
 	local running = true
 	script.Destroying:Once(function()
@@ -114,6 +126,7 @@ function MoonService.start()
 		leaving:Disconnect()
 		mining:Disconnect()
 		table.clear(mines)
+		table.clear(lastRequest)
 	end)
 
 	while running do
@@ -146,20 +159,23 @@ function MoonService.start()
 			local data = state.get(player)
 			local character = player.Character
 			local root = character and energy.getRoot(character)
-			if
-				not data
-				or not data.zones[ZONE]
-				or not root
-				or not energy.isInsideRegion(root.Position, region)
-			then
+			if not data or not root or not energy.isInsideRegion(root.Position, region) then
+				continue
+			end
+			if not data.zones[ZONE] then
+				for _, position in positions do
+					if (root.Position - position).Magnitude <= Space.MINE_RANGE then
+						requirements.notify(player, ZONE)
+						break
+					end
+				end
 				continue
 			end
 			local nodes: { Node } = table.create(Space.MOON_NODE_COUNT)
 			for id = 1, Space.MOON_NODE_COUNT do
 				nodes[id] = { id = id, hp = Space.MOON_NODE_HP, maxHp = Space.MOON_NODE_HP }
 			end
-			mines[player] =
-				{ nodes = nodes, respawnAt = {}, lastHit = -math.huge, lastRequest = -math.huge }
+			mines[player] = { nodes = nodes, respawnAt = {}, lastHit = -math.huge }
 			nodesChanged:FireClient(player, nodes)
 		end
 	end

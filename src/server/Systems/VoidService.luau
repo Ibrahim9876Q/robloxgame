@@ -22,6 +22,7 @@ local pad: BasePart? = nil
 function VoidService.init()
 	local state = require(script.Parent.StateService)
 	local energy = require(script.Parent.EnergyService)
+	local requirements = require(script.Parent.ActivityRequirements)
 	local gain = Net.event("ActivityGain")
 
 	local function feed(player: Player, id: unknown, fraction: unknown, ...: unknown)
@@ -43,13 +44,7 @@ function VoidService.init()
 		local data = state.get(player)
 		local stats = state.getStats(player)
 		local anchor = pad
-		if
-			not currency
-			or not data
-			or not data.zones.void_singularity
-			or not stats
-			or not anchor
-		then
+		if not currency or not data or not stats or not anchor then
 			return
 		end
 		local character = player.Character
@@ -58,6 +53,10 @@ function VoidService.init()
 			not root
 			or not ((root.Position - anchor.Position).Magnitude <= Config.Space.VOID_FEED_RANGE)
 		then
+			return
+		end
+		if not data.zones.void_singularity then
+			requirements.notify(player, "void_singularity")
 			return
 		end
 

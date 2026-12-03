@@ -2,6 +2,7 @@
 -- Pure profile construction, migration and save snapshots. The DataStore lease stays in DataService.
 local BigNum = require(script.Parent.Util.BigNum)
 local Config = require(script.Parent.Config)
+local TitleRanks = require(script.Parent.TitleRanks)
 local Types = require(script.Parent.Types)
 
 type Record = { [string]: unknown }
@@ -50,6 +51,8 @@ function ProfileSchema.new(timestamp: number): Types.PlayerData
 		classId = "wanderer",
 		classes = { wanderer = true },
 		counters = {},
+		runeAltars = {},
+		bestTitleRank = 0,
 	}
 end
 
@@ -153,16 +156,44 @@ for _, class in Config.Classes do
 	classes[class.id] = true
 end
 
+local function repairProgressNumber(value: unknown): number
+	if type(value) == "number" and value == value and math.abs(value) < math.huge then
+		return math.clamp(value, 0, MAX_SAFE_INTEGER)
+	end
+	return 0
+end
+
+local function repairRuneAltars(value: unknown): { [string]: { opened: number, seconds: number } }
+	local altars = {}
+	if type(value) == "table" then
+		for _, def in Config.RuneAltars do
+			local progress = (value :: Record)[def.id]
+			if type(progress) == "table" then
+				local entry = progress :: Record
+				altars[def.id] = {
+					opened = math.floor(repairProgressNumber(entry.opened)),
+					seconds = repairProgressNumber(entry.seconds),
+				}
+			end
+		end
+	end
+	return altars
+end
+
 function ProfileSchema.migrate(raw: unknown): Types.PlayerData?
 	if type(raw) ~= "table" then
 		return nil
 	end
 	local source = raw :: Record
-	if source.schemaVersion ~= 1 and source.schemaVersion ~= Config.SCHEMA_VERSION then
+	if
+		source.schemaVersion ~= 1
+		and source.schemaVersion ~= 2
+		and source.schemaVersion ~= Config.SCHEMA_VERSION
+	then
 		return nil
 	end
 
-	-- V1 profiles migrate through the same defaults and repairs as incomplete V2 profiles.
+	-- V1 needs the Phase 8 defaults. V1 and V2 have no history of openings by altar.
 	local data = table.clone(source)
 	data.schemaVersion = Config.SCHEMA_VERSION
 	local currencies = repairCurrencies(data.currencies)
@@ -218,6 +249,18 @@ function ProfileSchema.migrate(raw: unknown): Types.PlayerData?
 	data.galaxy = galaxy
 	data.trees = trees
 	data.counters = counters
+	local titles = (data.titles :: unknown) :: { [string]: number }
+	local savedRank = source.bestTitleRank
+	local validRank = if source.schemaVersion == Config.SCHEMA_VERSION
+			and type(savedRank) == "number"
+			and ProfileSchema.isWhole(savedRank)
+			and savedRank <= #Config.Titles
+		then savedRank
+		else 0
+	data.bestTitleRank = math.max(validRank, TitleRanks.bestOwned(titles))
+	data.runeAltars = if source.schemaVersion == Config.SCHEMA_VERSION
+		then repairRuneAltars(source.runeAltars)
+		else {}
 	return (data :: unknown) :: Types.PlayerData
 end
 
@@ -232,6 +275,10 @@ function ProfileSchema.snapshot(data: Types.PlayerData, timestamp: number): Type
 	copy.upgrades = table.clone(data.upgrades)
 	copy.zones = table.clone(data.zones)
 	copy.runes = table.clone(data.runes)
+	copy.runeAltars = {}
+	for id, progress in data.runeAltars do
+		copy.runeAltars[id] = table.clone(progress)
+	end
 	copy.titles = table.clone(data.titles)
 	copy.settings = table.clone(data.settings)
 	copy.trees = table.clone(data.trees)

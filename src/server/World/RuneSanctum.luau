@@ -1,114 +1,270 @@
 --!strict
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Types = require(ReplicatedStorage.Shared.Types)
 local Build = require(script.Parent.Build)
+local Ground = require(script.Parent.CosmosGround)
 local Masonry = require(script.Parent.Masonry)
+local ModelKit = require(script.Parent.ModelKit)
 local Props = require(script.Parent.Props)
 
 local RuneSanctum = {}
+local RADIUS = 9
+local altars: { [Types.RuneAltarId]: Types.RuneAltarDef } = {}
+for _, definition in Config.RuneAltars do
+	altars[definition.id] = definition
+end
 
-local function glyph(parent: Instance, face: CFrame, accent: Color3, variant: number)
-	local base = face.Position
-	local stem = Build.stroke(
-		parent,
-		"Rune Stem",
-		base - Vector3.yAxis * 1.55,
-		base + Vector3.yAxis * 1.55,
-		0.27,
-		0.22,
-		Enum.Material.Neon,
-		accent
-	)
-	Build.pointLight(stem, accent, 16, 1.5)
-	for _, side in { -1, 1 } do
-		local level = if (variant + side) % 3 == 0 then -0.68 else 0.42
-		local tail = face * CFrame.new(side * 0.85, level - 0.64, 0)
-		local crest = face * CFrame.new(0, level + 0.67, 0)
+local function engraving(parent: Instance, face: CFrame, color: Color3, flipped: boolean)
+	local side = if flipped then -1 else 1
+	local points = {
+		Vector2.new(-0.35, 0.45),
+		Vector2.new(0, 0.88),
+		Vector2.new(0.35, 0.45),
+		Vector2.new(0, 0.08),
+		Vector2.new(0, -0.72),
+		Vector2.new(0.3 * side, -0.32),
+	}
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
 		Build.stroke(
 			parent,
-			"Rune Stroke",
-			tail.Position,
-			crest.Position,
-			0.26,
-			0.2,
+			"Constellation Glyph",
+			face * Vector3.new(a.X, a.Y, 0),
+			face * Vector3.new(b.X, b.Y, 0),
+			0.1,
+			0.1,
 			Enum.Material.Neon,
-			accent
-		)
-		local notch = face * CFrame.new(side * 0.6, level - 1.06, 0)
-		Build.stroke(
-			parent,
-			"Rune Notch",
-			tail.Position,
-			notch.Position,
-			0.26,
-			0.2,
-			Enum.Material.Neon,
-			accent
+			color
 		)
 	end
 end
 
-function RuneSanctum.build(ctx: Build.Context)
-	local parent = Build.folder(ctx.geometry, "Rune Sanctum")
-	local accent = Build.zone("rune_sanctum").accent
-	local center = Vector3.new(0, 0.13, -202)
-	local rng = Random.new(3210)
-	Build.region(ctx, "rune_sanctum", Vector3.new(0, 28, -205), Vector3.new(132, 82, 110))
+local function pillar(parent: Instance, frame: CFrame, def: Types.RuneAltarDef, variant: number)
+	local color = def.color
+	local stone = Build.slate:Lerp(def.secondary, 0.34)
+	Props.pier(parent, frame, 8, 1.85)
+	Build.part(
+		parent,
+		"Recessed Glyph Channel",
+		Vector3.new(1.19, 5.4, 0.15),
+		frame * CFrame.new(0, 4.2, -0.94),
+		Enum.Material.Basalt,
+		Build.black
+	)
+	for index = 1, 2 do
+		local face = frame
+			* CFrame.new(0, 2.75 + index * 1.2, -1.05)
+			* CFrame.Angles(0, 0, if index == 1 then 0 else math.pi)
+		engraving(parent, face, color, (index + variant) % 2 == 0)
+	end
+	local top = frame.Position + Vector3.yAxis * 8.3
+	Build.disc(parent, "Brazier Bowl", top, 1.88, 0.6, Enum.Material.Metal, stone)
+	Build.disc(
+		parent,
+		"Brazier Embers",
+		top + Vector3.yAxis * 0.32,
+		1.34,
+		0.12,
+		Enum.Material.Neon,
+		def.secondary:Lerp(color, 0.6)
+	)
+	for index = 1, 3 do
+		local angle = index * 2 * math.pi / 3
+		Props.shard(
+			parent,
+			top + Vector3.new(math.cos(angle) * 0.54, 0.34, math.sin(angle) * 0.54),
+			0.8 + index * 0.29,
+			0.36,
+			CFrame.Angles(0.22, angle, 0.13),
+			Enum.Material.Neon,
+			color
+		)
+	end
+end
 
-	Masonry.circle(parent, center, 16, accent, "RuneAltar")
-	Build.pad(ctx, "RuneAltar", center + Vector3.new(0, 0.06, 0), 16)
+local function crystalShard(
+	parent: Instance,
+	position: Vector3,
+	height: number,
+	width: number,
+	rotation: CFrame,
+	material: Enum.Material,
+	color: Color3,
+	centerpiece: boolean?
+)
+	local prism, facet = Props.shard(parent, position, height, width, rotation, material, color)
+	prism:SetAttribute("KitEffect", if centerpiece then "Crystal" else "Facet")
+	facet:SetAttribute("KitEffect", "Facet")
+end
+
+local function stonework(parent: Model, frame: CFrame, def: Types.RuneAltarDef)
+	local center = frame.Position
+	Build.disc(
+		parent,
+		"Runic Platform",
+		center - Vector3.yAxis * 0.19,
+		11.3,
+		0.58,
+		Enum.Material.Slate,
+		Build.slate:Lerp(def.secondary, 0.25)
+	)
+	Build.disc(
+		parent,
+		"Reactive Inlay",
+		center + Vector3.yAxis * 0.112,
+		7.9,
+		0.035,
+		Enum.Material.Metal,
+		Build.black
+	)
 	Build.ring(
 		parent,
-		"Sanctum Concentric Inlay",
-		center,
-		20.8,
+		"Resonance Ring",
+		center + Vector3.yAxis * 0.18,
+		8.65,
 		24,
-		0.21,
-		0.08,
-		Enum.Material.Metal,
-		Build.ash
+		0.54,
+		0.13,
+		Enum.Material.Neon,
+		def.color
 	)
-	Masonry.path(parent, Vector3.new(0, 0.08, -168), Vector3.new(0, 0.08, -184), 14)
-	Masonry.path(parent, Vector3.new(0, 0.08, -220), Vector3.new(0, 0.08, -241), 14)
-
-	for index = 0, 11 do
-		local angle = (index + 0.5) * math.pi / 6
-		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local base = center + radial * 26
-		local height = rng:NextNumber(6.2, 12.5)
-		local width = rng:NextNumber(2.75, 3.45)
-		local frame = CFrame.lookAt(base, center) * CFrame.Angles(0, 0, rng:NextNumber(-0.17, 0.17))
-		Props.pier(parent, frame, height, width, true)
-		local tablet = frame * CFrame.new(0, height * 0.56, -width / 2 - 0.06)
+	Build.ring(
+		parent,
+		"Calibration Ring",
+		center + Vector3.yAxis * 0.16,
+		7.45,
+		12,
+		0.23,
+		0.09,
+		Enum.Material.Neon,
+		def.secondary:Lerp(def.color, 0.35),
+		math.pi / 12
+	)
+	for index = 1, 8 do
+		local angle = index * math.pi / 4
+		local at = frame * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0.13, -10.2)
 		Build.part(
 			parent,
-			"Rune Recess",
-			Vector3.new(2.13, 4.15, 0.12),
-			tablet,
-			Enum.Material.Basalt,
-			Build.black
+			"Runic Circuit",
+			Vector3.new(0.24, 0.12, 1.15),
+			at,
+			Enum.Material.Neon,
+			def.color
 		)
-		glyph(parent, tablet * CFrame.new(0, 0, -0.13), accent, index)
-		if index % 3 == 0 then
-			Props.lantern(parent, base + radial * 3.6, accent, true)
-		end
 	end
 
-	Masonry.board(ctx, parent, "RuneUpgrades", Vector3.new(-23, 0.28, -231), center, accent)
-	Masonry.board(ctx, parent, "RuneIndex", Vector3.new(23, 0.28, -231), center, accent)
+	local crystal = center + Vector3.yAxis * 6.3
 	for _, side in { -1, 1 } do
-		Props.arch(
-			parent,
-			CFrame.new(side * 42, 0, -202) * CFrame.Angles(0, side * math.pi / 2, 0),
-			5.1,
-			5.9,
-			1.3
-		)
-		for _, z in { -170, -187, -220, -242 } do
-			local spot = Vector3.new(side * rng:NextNumber(39, 52), 0, z)
-			Props.crystalTree(parent, spot, rng:NextNumber(11, 19), rng)
-			Props.rock(parent, spot + Vector3.new(3, 0, -2), 1.35, rng)
+		for _, depth in { -1, 1 } do
+			local foot = frame * Vector3.new(side * 10.4, 0, depth * 7)
+			local facing = CFrame.lookAt(foot, foot + frame.LookVector)
+			pillar(parent, facing, def, side * depth)
 		end
 	end
+	Build.disc(
+		parent,
+		"Suspension Pedestal",
+		center + Vector3.yAxis * 0.37,
+		2.8,
+		0.55,
+		Enum.Material.Basalt,
+		Build.black
+	)
+	Build.disc(
+		parent,
+		"Magnetic Collar",
+		center + Vector3.yAxis * 0.66,
+		2.35,
+		0.15,
+		Enum.Material.Neon,
+		def.secondary:Lerp(def.color, 0.42)
+	)
+	local pose = frame.Rotation * CFrame.Angles(0.06, math.pi / 4, 0.13)
+	crystalShard(parent, crystal, 5.65, 3.1, pose, Enum.Material.Neon, def.color, true)
+	crystalShard(
+		parent,
+		crystal + pose.UpVector * 0.06,
+		3.4,
+		2.96,
+		pose * CFrame.Angles(math.pi, 0, 0),
+		Enum.Material.Neon,
+		def.color
+	)
+	for _, side in { -1, 1 } do
+		crystalShard(
+			parent,
+			crystal + pose.RightVector * (side * 1.92) - Vector3.yAxis * 0.8,
+			3.8,
+			0.58,
+			pose * CFrame.Angles(0, 0, side * 0.23),
+			Enum.Material.Glass,
+			def.secondary
+		)
+	end
+end
+
+function RuneSanctum.altar(
+	ctx: Build.Context,
+	island: Ground.Island,
+	id: Types.RuneAltarId,
+	x: number,
+	z: number,
+	infoX: number
+)
+	local definition = altars[id]
+	local frame = island.frame * CFrame.new(x, 0.1, z) * CFrame.Angles(0, math.pi, 0)
+	local anchor = Build.anchor(ctx.runeAltars, id, Vector3.new(RADIUS * 2, 0.2, RADIUS * 2), frame)
+	anchor:SetAttribute("Radius", RADIUS)
+	anchor:SetAttribute("Floor", Build.zone(definition.zone).floor)
+
+	local parent = Build.model(island.geometry, definition.name, Enum.ModelStreamingMode.Atomic)
+	local kit = ModelKit.place("RuneAltar", frame)
+	if kit then
+		ModelKit.tint(kit, definition.color, definition.secondary)
+		kit.Parent = parent
+	else
+		stonework(parent, frame, definition)
+	end
+	local mount =
+		Build.anchor(parent, "Altar Light Socket", Vector3.one, frame * CFrame.new(0, 5.6, 0))
+	Build.pointLight(mount, definition.color, 20, 1.32)
+	local titleFrame = frame * CFrame.new(0, 12.8, 4)
+	Build.sign(parent, "Altar Name", titleFrame, 15.5, 2.2, definition.name, definition.color)
+	local info = Ground.at(island, infoX, 0, z + 19)
+	local target = Ground.at(island, x * 0.7, 0, z + 28)
+	Build.info(ctx, "runes_" .. id, info, target, definition.color)
+end
+
+function RuneSanctum.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
+	RuneSanctum.altar(ctx, island, "starter", -26, -8, -52)
+	RuneSanctum.altar(ctx, island, "advanced", 26, -8, 52)
+	for _, side in { -1, 1 } do
+		Props.lantern(
+			island.geometry,
+			Ground.at(island, side * 13, 0, 23),
+			Color3.fromRGB(255, 212, 151),
+			true
+		)
+	end
+	Masonry.board(
+		ctx,
+		island.geometry,
+		"RuneUpgrades",
+		Ground.at(island, -31, 0, -36),
+		Ground.at(island, -26, 0, -8),
+		island.accent
+	)
+	Masonry.board(
+		ctx,
+		island.geometry,
+		"RuneIndex",
+		Ground.at(island, 31, 0, -36),
+		Ground.at(island, 26, 0, -8),
+		island.accent
+	)
 end
 
 return RuneSanctum

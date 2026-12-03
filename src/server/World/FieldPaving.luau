@@ -10,7 +10,7 @@ local ASTRAL = Color3.fromRGB(188, 238, 255)
 local DUSK = Color3.fromRGB(164, 112, 246)
 
 local function tiles(parent: Instance, center: Vector3, width: number, id: string)
-	local pitch = width / 10
+	local pitch = width / 6
 	local pale = id == "pale_field"
 	local astral = id == "astral_field"
 	local light = if pale
@@ -21,10 +21,10 @@ local function tiles(parent: Instance, center: Vector3, width: number, id: strin
 		then Color3.fromRGB(89, 97, 109)
 		elseif astral then Color3.fromRGB(65, 73, 87)
 		else Color3.fromRGB(73, 72, 86)
-	for row = 0, 9 do
-		for column = 0, 9 do
-			local x = (column - 4.5) * pitch
-			local z = (row - 4.5) * pitch
+	for row = 0, 5 do
+		for column = 0, 5 do
+			local x = (column - 2.5) * pitch
+			local z = (row - 2.5) * pitch
 			if math.abs(x) + math.abs(z) <= width * 0.72 then
 				local plot = CFrame.new(center + Vector3.new(x, -0.01, z))
 				local tone = if (row + column) % 2 == 0 then light else dark
@@ -87,7 +87,7 @@ local function cornerPillars(parent: Instance, center: Vector3, half: number, ac
 				Enum.Material.Basalt,
 				Build.slate
 			)
-			local lamp = Build.part(
+			Build.part(
 				parent,
 				"Plot Beacon",
 				Vector3.new(1.5, 1.5, 1.5),
@@ -95,7 +95,6 @@ local function cornerPillars(parent: Instance, center: Vector3, half: number, ac
 				Enum.Material.Neon,
 				accent
 			)
-			Build.pointLight(lamp, accent, 26, 2.8)
 		end
 	end
 end

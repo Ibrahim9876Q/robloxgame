@@ -15,10 +15,10 @@ local Textures = require(script.Parent.Textures)
 local Essence = {}
 
 local MAX_FLIGHTS = 24
-local MAX_ORNAMENTS = 20
+local MAX_ORNAMENTS = 5
 local FLIGHT_TIME = 0.27
-local TIP_RATE = 4.3
-local LOW_TIP_RATE = 1.7
+local TIP_RATE = 2.5
+local LOW_TIP_RATE = 0.75
 local flightCount = 0
 local ornamentCount = 0
 
@@ -74,7 +74,7 @@ local function decorate(model: Model, v: Visual)
 			mote,
 			Fx.spark,
 			flameColor(v),
-			6,
+			3,
 			NumberRange.new(0.21, 0.36),
 			NumberRange.new(0.08),
 			NumberSequence.new(0.23, 0.02)

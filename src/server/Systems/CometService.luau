@@ -35,6 +35,7 @@ function CometService.init() end
 function CometService.start()
 	local state = require(script.Parent.StateService)
 	local energy = require(script.Parent.EnergyService)
+	local requirements = require(script.Parent.ActivityRequirements)
 	local world = Workspace:WaitForChild("World")
 	local landings = world:WaitForChild("Comets")
 	local region = world:WaitForChild("Zones"):WaitForChild(ZONE)
@@ -88,11 +89,14 @@ function CometService.start()
 			local root = character and energy.getRoot(character)
 			if
 				not data
-				or not data.zones[ZONE]
 				or not stats
 				or not root
 				or not ((root.Position - comet.position).Magnitude <= Space.COMET_CLAIM_RANGE)
 			then
+				return
+			end
+			if not data.zones[ZONE] then
+				requirements.notify(player, ZONE)
 				return
 			end
 
@@ -142,13 +146,11 @@ function CometService.start()
 			local stats = state.getStats(player)
 			local character = player.Character
 			local root = character and energy.getRoot(character)
-			if
-				data
-				and data.zones[ZONE]
-				and stats
-				and root
-				and energy.isInsideRegion(root.Position, region)
-			then
+			if data and stats and root and energy.isInsideRegion(root.Position, region) then
+				if not data.zones[ZONE] then
+					requirements.notify(player, ZONE)
+					continue
+				end
 				visitors[player] = true
 				-- A frequency upgrade accelerates the shared crash for players on this island.
 				interval = math.min(interval, stats.space.cometInterval)

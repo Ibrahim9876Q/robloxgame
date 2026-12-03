@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 
+export type ZoneId = Types.ZoneId
 export type Context = {
 	geometry: Folder,
 	fields: Model,
@@ -13,6 +14,10 @@ export type Context = {
 	pads: Model,
 	gates: Folder,
 	zones: Model,
+	infoBoards: Folder,
+	runeAltars: Model,
+	spawns: Model,
+	lifts: Model,
 }
 
 local Build = {}
@@ -25,6 +30,7 @@ Build.bone = Color3.fromRGB(208, 210, 215)
 Build.white = Color3.fromRGB(240, 243, 250)
 
 local definitions: { [Types.ZoneId]: Types.ZoneDef } = {}
+Build.zones = Config.Zones
 for _, definition in Config.Zones do
 	definitions[definition.id] = definition
 end
@@ -220,21 +226,6 @@ function Build.sign(
 	label.Parent = surface
 end
 
-function Build.gateSign(parent: Model, frame: CFrame): Part
-	-- A front-facing milestone display with clearance in front of the glass and towers.
-	return Build.part(
-		parent,
-		"Sign",
-		Vector3.new(24, 10, 0.44),
-		frame * CFrame.new(0, 7.25, -2.75),
-		Enum.Material.Slate,
-		Build.black
-	)
-end
-
-local BOARD_WIDTH = 24
-local BOARD_HEIGHT = 13
-
 function Build.pointLight(
 	parent: BasePart,
 	color: Color3,
@@ -250,29 +241,31 @@ function Build.pointLight(
 	return light
 end
 
-function Build.board(
-	ctx: Context,
+function Build.panel(
+	parent: Instance,
 	name: string,
 	base: Vector3,
 	target: Vector3,
-	accent: Color3
+	accent: Color3,
+	width: number,
+	height: number
 ): Part
-	local boardCenter = base + Vector3.new(0, BOARD_HEIGHT / 2 + 0.96, 0)
+	local boardCenter = base + Vector3.new(0, height / 2 + 0.96, 0)
 	local frame = CFrame.lookAt(boardCenter, Vector3.new(target.X, boardCenter.Y, target.Z))
 	local panel = Build.part(
-		ctx.boards,
+		parent,
 		name,
-		Vector3.new(BOARD_WIDTH, BOARD_HEIGHT, 1),
+		Vector3.new(width, height, 0.55),
 		frame,
 		Enum.Material.Slate,
 		Build.black
 	)
 	for _, side in { -1, 1 } do
-		local x = side * (BOARD_WIDTH / 2 + 0.66)
+		local x = side * (width / 2 + 0.48)
 		Build.part(
 			panel,
 			"Stone Mullion",
-			Vector3.new(1.24, BOARD_HEIGHT + 1.3, 2.24),
+			Vector3.new(0.9, height + 1.3, 1.55),
 			frame * CFrame.new(x, -0.44, 0.1),
 			Enum.Material.Basalt,
 			Build.slate
@@ -280,18 +273,18 @@ function Build.board(
 		local tracer = Build.part(
 			panel,
 			"Luminous Mullion",
-			Vector3.new(0.28, BOARD_HEIGHT - 0.29, 0.23),
+			Vector3.new(0.22, height - 0.29, 0.14),
 			frame * CFrame.new(x, -0.08, -1.08),
 			Enum.Material.Neon,
 			accent
 		)
 		CollectionService:AddTag(tracer, "FxBoardTrim")
 	end
-	for _, y in { -BOARD_HEIGHT / 2 - 0.36, BOARD_HEIGHT / 2 + 0.49 } do
+	for _, y in { -height / 2 - 0.36, height / 2 + 0.49 } do
 		Build.part(
 			panel,
 			"Carved Stone Rail",
-			Vector3.new(26.68, 0.84, 2.07),
+			Vector3.new(width + 2.4, 0.68, 1.62),
 			frame * CFrame.new(0, y, 0),
 			Enum.Material.Slate,
 			Build.ash
@@ -299,7 +292,7 @@ function Build.board(
 		local inlay = Build.part(
 			panel,
 			"Rail Inlay",
-			Vector3.new(25.72, 0.19, 0.12),
+			Vector3.new(width + 1.3, 0.14, 0.12),
 			frame * CFrame.new(0, y, -1.09),
 			Enum.Material.Neon,
 			accent
@@ -309,8 +302,8 @@ function Build.board(
 	Build.part(
 		panel,
 		"Plinth",
-		Vector3.new(28.4, 1.05, 4.42),
-		frame * CFrame.new(0, -BOARD_HEIGHT / 2 - 0.47, 0.25),
+		Vector3.new(width + 3, 1.05, 3.2),
+		frame * CFrame.new(0, -height / 2 - 0.47, 0.25),
 		Enum.Material.Basalt,
 		Build.slate
 	)
@@ -318,29 +311,77 @@ function Build.board(
 		panel,
 		"Crown",
 		Vector3.new(1.6, 1.6, 1.2),
-		frame * CFrame.new(0, BOARD_HEIGHT / 2 + 1.28, -0.18) * CFrame.Angles(0, 0, math.pi / 4),
+		frame * CFrame.new(0, height / 2 + 1.15, -0.18) * CFrame.Angles(0, 0, math.pi / 4),
 		Enum.Material.Neon,
 		accent
 	)
-	local washMount = Build.anchor(
-		panel,
-		"Board Wash",
-		Vector3.one,
-		frame * CFrame.new(0, BOARD_HEIGHT / 2, -1.37) * CFrame.Angles(math.rad(-27), 0, 0)
-	)
-	local wash = Instance.new("SurfaceLight")
-	wash.Face = Enum.NormalId.Front
-	wash.Angle = 110
-	wash.Range = 25
-	wash.Brightness = 1.8
-	wash.Color = Build.white:Lerp(accent, 0.34)
-	wash.Shadows = false
-	wash.Parent = washMount
 	return panel
 end
 
-function Build.region(ctx: Context, id: Types.ZoneId, center: Vector3, size: Vector3)
-	Build.anchor(ctx.zones, id, size, CFrame.new(center))
+function Build.board(
+	ctx: Context,
+	name: string,
+	base: Vector3,
+	target: Vector3,
+	accent: Color3
+): Part
+	return Build.panel(ctx.boards, name, base, target, accent, 24, 13)
+end
+
+function Build.info(ctx: Context, id: string, base: Vector3, target: Vector3, accent: Color3): Part
+	local center = base + Vector3.yAxis * 5.9
+	local frame = CFrame.lookAt(center, Vector3.new(target.X, center.Y, target.Z))
+	local panel = Build.part(
+		ctx.infoBoards,
+		id,
+		Vector3.new(16, 10, 0.55),
+		frame,
+		Enum.Material.Slate,
+		Build.black
+	)
+	for _, side in { -1, 1 } do
+		Build.part(
+			panel,
+			"Inset Post",
+			Vector3.new(0.64, 11.1, 1.2),
+			frame * CFrame.new(side * 8.15, -0.35, 0),
+			Enum.Material.Metal,
+			Build.slate
+		)
+	end
+	Build.part(
+		panel,
+		"Info Inlay",
+		Vector3.new(16.7, 0.17, 0.18),
+		frame * CFrame.new(0, 5.18, -0.36),
+		Enum.Material.Neon,
+		accent
+	)
+	Build.part(
+		panel,
+		"Info Footing",
+		Vector3.new(17.7, 0.45, 1.85),
+		frame * CFrame.new(0, -5.7, 0),
+		Enum.Material.Basalt,
+		Build.charcoal
+	)
+	return panel
+end
+
+function Build.region(ctx: Context, id: Types.ZoneId, frame: CFrame, size: Vector3)
+	local region = Build.anchor(ctx.zones, id, size, frame)
+	region:SetAttribute("Floor", Build.zone(id).floor)
+end
+
+function Build.spawn(ctx: Context, id: Types.ZoneId, position: Vector3, target: Vector3)
+	local center = position
+	local spawn = Build.anchor(
+		ctx.spawns,
+		id,
+		Vector3.one,
+		CFrame.lookAt(center, Vector3.new(target.X, center.Y, target.Z))
+	)
+	spawn:SetAttribute("Floor", Build.zone(id).floor)
 end
 
 function Build.pad(ctx: Context, name: string, center: Vector3, radius: number): Part

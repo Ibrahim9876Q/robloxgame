@@ -78,7 +78,7 @@ local aether = {
 
 -- Each horizontal slice follows the four-point outline, including the inset shoulders.
 local stardust: { Shape } = {}
-local starSlices = 21
+local starSlices = 11
 for row = 1, starSlices do
 	local y = (row - 0.5) / starSlices
 	local distance = math.abs(y - 0.5)
@@ -281,6 +281,13 @@ local shapes: { [string]: { Shape } } = {
 	stats = bars,
 	settings = gear,
 	classes = shield,
+	teleport = {
+		piece(0.49, 0.51, 0.59, 0.82, 0, 0.5, "ring"),
+		glow(0.5, 0.91, 0.83, 0.11),
+		gem(0.49, 0.49, 0.25, true),
+		glow(0.13, 0.53, 0.13, 0.07),
+		glow(0.86, 0.32, 0.13, 0.07),
+	},
 	galaxy = {
 		piece(0.5, 0.5, 0.86, 0.39, -34, 0.5, "ring"),
 		gem(0.5, 0.5, 0.29, true),

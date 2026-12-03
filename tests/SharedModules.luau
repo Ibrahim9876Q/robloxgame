@@ -26,6 +26,7 @@ for _, name in
 		"Currencies",
 		"EssenceTiers",
 		"Fields",
+		"RuneAltars",
 		"RuneMilestones",
 		"Runes",
 		"Space",
@@ -43,6 +44,11 @@ local bigNum =
 local sharedTree: { [string]: unknown } =
 	{ Types = Types, Config = config, Util = { BigNum = bigNum } }
 local scriptTree = { Parent = sharedTree }
+for _, name in { "ProgressionFormulas", "RuneFormulas", "TitleRanks" } do
+	sharedTree[name] = load(name, scriptTree)
+end
+local stats = load("Stats", scriptTree) :: typeof(require("../src/shared/Stats"))
+sharedTree.Stats = stats
 local formulas = load("Formulas", scriptTree) :: typeof(require("../src/shared/Formulas"))
 sharedTree.Formulas = formulas
 
@@ -50,7 +56,7 @@ return {
 	Config = config,
 	BigNum = bigNum,
 	Formulas = formulas,
-	Stats = load("Stats", scriptTree) :: typeof(require("../src/shared/Stats")),
+	Stats = stats,
 	ProfileSchema = load("ProfileSchema", scriptTree) :: typeof(require("../src/shared/ProfileSchema")),
 	TreePurchase = load("TreePurchase", scriptTree) :: typeof(require("../src/shared/TreePurchase")),
 }

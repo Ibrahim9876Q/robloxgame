@@ -107,13 +107,16 @@ function Ambient.field(anchor: BasePart, color: Color3, reduced: boolean): Part
 	for i = 1, #corners, if reduced then 4 else 1 do
 		local from = corners[i]
 		local to = corners[i % #corners + 1]
-		for j = 1, if reduced or (to - from).Magnitude < 19 then 1 else 3 do
-			local point = from:Lerp(to, if j == 1 then 0.5 elseif j == 2 then 0.22 else 0.78)
-			local star =
-				motes(Fx.attach(pivot, point), palette, if reduced then 1 else 3, 4.4, 0.54, 2.35)
-			if not reduced then
-				Textures.bind(star, "star")
-			end
+		local star = motes(
+			Fx.attach(pivot, from:Lerp(to, 0.5)),
+			palette,
+			if reduced then 1 else 2,
+			4.4,
+			0.63,
+			2.35
+		)
+		if not reduced then
+			Textures.bind(star, "star")
 		end
 	end
 	return pivot

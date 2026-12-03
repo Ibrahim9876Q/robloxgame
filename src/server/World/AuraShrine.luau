@@ -1,201 +1,68 @@
 --!strict
 
 local Build = require(script.Parent.Build)
+local Ground = require(script.Parent.CosmosGround)
 local Masonry = require(script.Parent.Masonry)
+local ModelKit = require(script.Parent.ModelKit)
 local Props = require(script.Parent.Props)
 
 local AuraShrine = {}
 
-local function roof(
-	parent: Instance,
-	pose: CFrame,
-	width: number,
-	depth: number,
-	rise: number,
-	accent: Color3
-)
-	Build.part(
-		parent,
-		"Eave Shadow",
-		Vector3.new(width, 0.44, depth),
-		pose,
-		Enum.Material.Basalt,
-		Build.black
+function AuraShrine.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
+	local parent = island.geometry
+	local color = island.accent
+	local center = Ground.at(island, 0, 0.22, 0)
+	local face = CFrame.new(center) * island.frame.Rotation * CFrame.Angles(0, math.pi, 0)
+	local rollPad = ModelKit.place("RollPad", face)
+	if rollPad then
+		ModelKit.tint(rollPad, color, Color3.fromRGB(154, 112, 255))
+		rollPad.Parent = parent
+	else
+		Masonry.circle(parent, center, 7.5, color)
+	end
+	Build.pad(ctx, "TitleRoll", center + Vector3.yAxis * 0.1, 7.5):SetAttribute("Radius", 7.5)
+	Build.anchor(ctx.pads, "TitleShrine", Vector3.new(5, 0.24, 5), face)
+	Build.panel(
+		ctx.boards,
+		"Rarities",
+		Ground.at(island, 0, 4.75, -12),
+		Ground.at(island, 0, 0, 22),
+		color,
+		33,
+		15
 	)
-	local run = depth / 2
-	local pitch = math.atan(rise / run)
-	local length = math.sqrt(run ^ 2 + rise ^ 2)
+	Masonry.board(
+		ctx,
+		parent,
+		"Titles",
+		Ground.at(island, -29, 0, -5),
+		Ground.at(island, -9, 0, 17),
+		color
+	)
+	Build.info(ctx, "titles", Ground.at(island, 28, 0, -2), Ground.at(island, 9, 0, 17), color)
+
+	Build.ring(
+		parent,
+		"Orbital Observatory Inlay",
+		center - Vector3.yAxis * 0.16,
+		18.5,
+		16,
+		0.24,
+		0.08,
+		Enum.Material.Metal,
+		Build.ash
+	)
 	for _, side in { -1, 1 } do
-		local roofFace = pose
-			* CFrame.new(0, rise / 2 + 0.24, side * depth / 4)
-			* CFrame.Angles(side * pitch, 0, 0)
-		Build.part(
+		local arch = island.frame * CFrame.new(side * 22, 0, -17) * CFrame.Angles(0, math.pi, 0)
+		Props.arch(parent, arch, 9.5, 12, 1.65, color)
+		Props.lantern(
 			parent,
-			"Inclined Slate Roof",
-			Vector3.new(width, 0.55, length),
-			roofFace,
-			Enum.Material.Slate,
-			Build.slate
+			Ground.at(island, side * 11.2, 0, 12),
+			Color3.fromRGB(255, 207, 165),
+			true
 		)
-		for tile = -4, 4 do
-			Build.part(
-				parent,
-				"Standing Seam",
-				Vector3.new(0.19, 0.15, length + 0.14),
-				roofFace * CFrame.new(tile * width / 9, 0.33, 0),
-				Enum.Material.Metal,
-				Build.ash
-			)
-		end
-		Build.part(
-			parent,
-			"Eave Inlay",
-			Vector3.new(width - 0.6, 0.12, 0.14),
-			pose * CFrame.new(0, 0.02, side * (run + 0.03)),
-			Enum.Material.Neon,
-			accent
-		)
-		for _, sideX in { -1, 1 } do
-			local corner = pose
-				* CFrame.new(sideX * (width / 2 - 0.55), 0.4, side * (run - 0.22))
-				* CFrame.Angles(side * -0.4, 0, sideX * 0.28)
-			Build.part(
-				parent,
-				"Swept Eave Tip",
-				Vector3.new(2.5, 0.51, 1.6),
-				corner,
-				Enum.Material.Basalt,
-				Build.ash
-			)
-		end
+		Ground.crystal(island, Ground.at(island, side * 16, 0, -20), 13, 2.2, arch.Rotation)
 	end
-	Build.part(
-		parent,
-		"Roof Ridge",
-		Vector3.new(width + 1, 0.72, 1.12),
-		pose * CFrame.new(0, rise + 0.35, 0),
-		Enum.Material.Basalt,
-		Build.black
-	)
-end
-
-function AuraShrine.build(ctx: Build.Context)
-	local parent = Build.folder(ctx.geometry, "Aura Shrine")
-	local accent = Build.zone("aura_shrine").accent
-	local violet = Color3.fromRGB(165, 111, 255)
-	local center = Vector3.new(-207, 0, 0)
-	local pose = CFrame.lookAt(center, center + Vector3.xAxis)
-	local rng = Random.new(1641)
-	Build.region(ctx, "aura_shrine", Vector3.new(-211, 28, 0), Vector3.new(114, 85, 132))
-
-	for step = 1, 4 do
-		local height = step * 0.8
-		Masonry.deck(
-			parent,
-			"Shrine Terrace",
-			center + Vector3.new(0, height, 0),
-			64 - step * 4,
-			52 - step * 3,
-			0.81,
-			Enum.Material.Slate,
-			if step % 2 == 0 then Build.slate else Build.charcoal
-		)
-	end
-	local floor = center + Vector3.new(0, 3.28, 0)
-	Masonry.circle(parent, floor, 6.75, accent, "TitleShrine")
-	Build.anchor(
-		ctx.pads,
-		"TitleShrine",
-		Vector3.new(5, 0.24, 5),
-		CFrame.new(floor + Vector3.new(0, 0.13, 0))
-	)
-	for _, x in { -13, 13 } do
-		for _, z in { -12, 12 } do
-			local column = pose * CFrame.new(x, 3.2, z)
-			Props.pier(parent, column, 12.6, 1.87)
-			Build.part(
-				parent,
-				"Shrine Pilaster Inlay",
-				Vector3.new(0.14, 10.4, 0.16),
-				column * CFrame.new(0, 6.8, -1),
-				Enum.Material.Neon,
-				violet
-			)
-		end
-	end
-	roof(parent, pose * CFrame.new(0, 15.9, 0), 34, 33, 4.7, violet)
-	Build.part(
-		parent,
-		"Upper Loft",
-		Vector3.new(16, 3.2, 13),
-		pose * CFrame.new(0, 20.9, 0),
-		Enum.Material.Basalt,
-		Build.black
-	)
-	roof(parent, pose * CFrame.new(0, 22.3, 0), 24, 22, 4.05, accent)
-	Build.part(
-		parent,
-		"Shrine Cupola",
-		Vector3.new(9, 2, 9),
-		pose * CFrame.new(0, 26.1, 0),
-		Enum.Material.Slate,
-		Build.slate
-	)
-	roof(parent, pose * CFrame.new(0, 27.3, 0), 14, 14, 3.15, violet)
-	Props.shard(
-		parent,
-		center + Vector3.new(0, 30.4, 0),
-		3.8,
-		0.9,
-		CFrame.Angles(0, math.pi / 4, 0),
-		Enum.Material.Neon,
-		accent
-	)
-
-	for _, sign in { -1, 1 } do
-		local pedestal = pose:PointToWorldSpace(Vector3.new(sign * 11, 3.2, 5.5))
-		Build.disc(
-			parent,
-			"Aura Pedestal",
-			pedestal + Vector3.new(0, 0.63, 0),
-			2.35,
-			1.26,
-			Enum.Material.Basalt,
-			Build.black
-		)
-		Build.disc(
-			parent,
-			"Display Setting",
-			pedestal + Vector3.new(0, 1.29, 0),
-			2.58,
-			0.17,
-			Enum.Material.Neon,
-			if sign == 1 then accent else violet
-		)
-		Props.shard(
-			parent,
-			pedestal + Vector3.new(0, 2, 0),
-			2.1,
-			0.74,
-			CFrame.Angles(0.24, math.pi / 4, 0.26),
-			Enum.Material.Glacier,
-			Build.white
-		)
-		Props.lantern(parent, pose:PointToWorldSpace(Vector3.new(sign * 10, 0, -25)), accent, true)
-		Props.fence(
-			parent,
-			pose:PointToWorldSpace(Vector3.new(sign * 24, 0, 17)),
-			pose:PointToWorldSpace(Vector3.new(sign * 24, 0, -17))
-		)
-		for _, distance in { -27, -10, 17, 32 } do
-			local grove =
-				pose:PointToWorldSpace(Vector3.new(sign * rng:NextNumber(27, 37), 0, distance))
-			Props.crystalTree(parent, grove, rng:NextNumber(11, 20), rng)
-			Props.rock(parent, grove + Vector3.new(2, 0, -4), 1.1, rng)
-		end
-	end
-
-	Masonry.board(ctx, parent, "Titles", Vector3.new(-207, 0.25, -27), floor, accent)
 end
 
 return AuraShrine

@@ -4,40 +4,29 @@ local process = require("@lune/process")
 local Types = require("../../src/shared/Types")
 local Modules = require("../SharedModules")
 local Cosmos = require("./SpaceProgression")
+local Economy = require("./PrestigeProgression")
 
-type BigNum = Types.BigNum
-type Data = Types.PlayerData
-type Stats = Types.DerivedStats
-type Upgrade = Types.UpgradeDef
 type Rng = { NextNumber: (Rng) -> number }
 type Event = { minutes: number, text: string }
 type Report = { events: { Event }, times: { [string]: number }, purchases: { [string]: number } }
 
 local C, B, S = Modules.Config, Modules.BigNum, Modules.Stats
-local F = (Modules.Formulas :: unknown) :: {
-	upgradeCost: (Upgrade, number) -> BigNum,
-	rollRune: (number, Rng) -> string,
-	rollTitle: (number, Rng) -> string,
-	requirementProgress: (Data, Types.UnlockRequirement) -> (number, number, boolean),
-}
+local F = Modules.Formulas
+local rollRune = (F.rollRune :: unknown) :: (Types.RuneAltarId, number, Rng, number) -> string
+local rollTitle = (F.rollTitle :: unknown) :: (number, Rng) -> string
 
-local FIELD_HARVEST_SHARE = 0.70
 local COMBO_UPTIME = 0.60
 local TYPICAL_COMBO_MIN = 30
 local TYPICAL_COMBO_MAX = 150
 local RUNE_PAD_SHARE = 0.20
 local ENERGY_PAD_SHARE = 0.15
-local SWEEP_SECONDS = 4
-local MAX_PAYBACK_SECONDS = 360
 local LIMIT_SECONDS = 6 * 3600
 local RARE_CHANCE = 1000
+local TRANSCEND_TARGET = 3
+local ASCENSION_TARGETS = { 1, 2, 3, 5, 10 }
 local ESSENCE: Types.CurrencyId = "essence"
-local SHARDS: Types.CurrencyId = "shards"
 local ENERGY: Types.CurrencyId = "energy"
 local DUST: Types.CurrencyId = "runeDust"
-local AETHER: Types.CurrencyId = "aether"
-local SHARD_MULT: Types.StatId = "shardMult"
-local AETHER_MULT: Types.StatId = "aetherMult"
 
 -- Use a uniform spread of active streaks, limited by pickups since the last reset.
 local comboMultipliers: { [number]: number } = {}
@@ -74,165 +63,51 @@ local function random(seed: number): Rng
 	}
 end
 
-local function essenceRate(
-	stats: Stats,
-	fieldMultiplier: number,
-	fieldTime: number
-): (BigNum, number)
-	local coverage = stats.walkSpeed / C.BASE_WALK_SPEED * stats.collectRange / C.BASE_COLLECT_RANGE
-	local spawns = math.min(
-		stats.spawnAmount / stats.spawnInterval,
-		stats.fieldCapacity * coverage / SWEEP_SECONDS
-	)
-	local manual = spawns * (1 - (1 - FIELD_HARVEST_SHARE) / math.sqrt(coverage))
-	local magnet = if stats.magnetInterval then C.MAGNET_COLLECT_COUNT / stats.magnetInterval else 0
-	local collected = (manual + math.min(spawns - manual, magnet)) * fieldTime
-	return B.mulNum(stats.essenceValue, collected * fieldMultiplier), collected
-end
-
-local function timeTo(target: BigNum, balance: BigNum, rate: BigNum): number
-	if B.gte(balance, target) then
-		return 0
-	end
-	return B.toNumber(B.div(B.sub(target, balance), rate))
-end
-
-local function progressTargets(data: Data, stats: Stats, rate: BigNum): (number, boolean)
-	if data.ascensions >= C.TRANSCEND_MIN_ASCENSIONS then
-		local untilRequirement =
-			timeTo(B.new(C.TRANSCEND_ESSENCE_REQUIREMENT), data.essenceThisAscension, rate)
-		return math.min(MAX_PAYBACK_SECONDS, untilRequirement), false
-	end
-	local shardTarget = 2
-	local baseNeeded = math.ceil(shardTarget / stats.multipliers[SHARD_MULT])
-	local essenceTarget = math.max(
-		C.ASCEND_REQUIREMENT,
-		C.ASCEND_SHARD_DIVISOR * baseNeeded ^ (1 / C.ASCEND_SHARD_EXPONENT)
-	)
-	local untilAscend = timeTo(B.new(essenceTarget), data.essenceThisAscension, rate)
-	local ascend = stats.canAscend and B.gte(stats.shardGain, B.new(shardTarget))
-	return math.min(MAX_PAYBACK_SECONDS, untilAscend), ascend
-end
-
-local function gain(after: number, before: number): number
-	return after / before - 1
-end
-
-local function utility(old: Stats, new: Stats, oldRate: BigNum, newRate: BigNum, data: Data): number
-	local value = B.toNumber(B.div(newRate, oldRate)) - 1
-	if data.zones.rune_sanctum then
-		value += 0.6 * gain(new.runeBulk / new.runeInterval, old.runeBulk / old.runeInterval)
-		value += 0.25 * gain(new.runeLuck, old.runeLuck)
-		value += 0.5 * gain(new.runeDustMult, old.runeDustMult)
-	end
-	if data.zones.storm_spire then
-		value += 0.6 * (B.toNumber(B.div(new.energyPerSecond, old.energyPerSecond)) - 1)
-	end
-	if data.zones.aura_shrine then
-		value += 0.45 * gain(new.titleLuck, old.titleLuck)
-	end
-	value += 0.8 * gain(new.multipliers[SHARD_MULT], old.multipliers[SHARD_MULT])
-	value += 0.7 * gain(new.multipliers[AETHER_MULT], old.multipliers[AETHER_MULT])
-	if new.keepSpawnUpgrades and not old.keepSpawnUpgrades then
-		value += 0.75
-	end
-	if new.keepEssenceUpgrades and not old.keepEssenceUpgrades then
-		value += 1
-	end
-	if new.autoAscendUnlocked and not old.autoAscendUnlocked then
-		value += 0.30
-	end
-	return value
-end
-
-local function buy(
-	data: Data,
-	stats: Stats,
-	report: Report,
-	rate: BigNum,
-	fieldMultiplier: number,
-	fieldTime: number,
-	horizon: number
-)
-	local options: { [Types.CurrencyId]: { def: Upgrade, score: BigNum, cost: BigNum } } = {}
-	local paybackBudget = B.mulNum(rate, horizon)
-	for _, def in C.Upgrades do
-		local level = data.upgrades[def.id] or 0
-		if level >= def.maxLevel then
-			continue
-		end
-		local cost = F.upgradeCost(def, level)
-		if not B.gte(data.currencies[def.currency], cost) then
-			continue
-		end
-		local previous = data.upgrades[def.id]
-		data.upgrades[def.id] = level + 1
-		local nextStats = S.compute(data)
-		data.upgrades[def.id] = previous
-		local nextRate = essenceRate(nextStats, fieldMultiplier, fieldTime)
-		local benefit = utility(stats, nextStats, rate, nextRate, data)
-		if benefit <= 0 then
-			continue
-		end
-		if def.currency == ESSENCE and B.lt(B.mulNum(paybackBudget, benefit), cost) then
-			continue
-		end
-		local score = B.div(B.new(benefit), cost)
-		local current = options[def.currency]
-		if not current or B.gt(score, current.score) then
-			options[def.currency] = { def = def, score = score, cost = cost }
-		end
-	end
-	-- Each currency has its own budget, so take its best affordable marginal upgrade.
-	for _, currency in C.Currencies do
-		local option = options[currency.id]
-		if option then
-			local id = option.def.id
-			data.currencies[currency.id] = B.sub(data.currencies[currency.id], option.cost)
-			data.upgrades[id] = (data.upgrades[id] or 0) + 1
-			report.purchases[id] = (report.purchases[id] or 0) + 1
-		end
-	end
-end
-
-local function reset(data: Data, stats: Stats, transcend: boolean)
-	data.currencies[ESSENCE] = B.zero()
-	data.essenceThisAscension = B.zero()
-	if transcend then
-		data.ascensions = 0
-		data.transcendences += 1
-		data.currencies[SHARDS] = B.zero()
-		data.currencies[ENERGY] = B.zero()
-		data.currencies[AETHER] = B.add(data.currencies[AETHER], stats.aetherGain)
-	else
-		data.ascensions += 1
-		data.currencies[SHARDS] = B.add(data.currencies[SHARDS], stats.shardGain)
-	end
-	for _, def in C.Upgrades do
-		local kept = stats.keepEssenceUpgrades
-			or (stats.keepSpawnUpgrades and (def.id == "ess_spawn" or def.id == "ess_bulk"))
-		if
-			(def.board == "essence" and (transcend or not kept))
-			or (transcend and (def.board == "ascension" or def.board == "energy"))
-		then
-			data.upgrades[def.id] = nil
-		end
-	end
-end
-
 local function simulate(seed: number): Report
 	local data = Modules.ProfileSchema.new(0)
 	local cosmosClock = Cosmos.newClock()
 	local report: Report = { events = {}, times = {}, purchases = {} }
 	local runeRng, titleRng = random(seed), random(seed + 104729)
 	local lastTitleRoll = -math.huge
-	local runeCharge, runePadSeconds = 0, 0
+	local runeCharges: { [Types.RuneAltarId]: number } = {}
+	local runePadSeconds = 0
 	local comboPickups = 0
 	local function log(seconds: number, key: string, label: string)
 		report.times[key] = report.times[key] or seconds / 60
 		table.insert(report.events, { minutes = seconds / 60, text = label })
 	end
-	log(0, "pale_hollow", "The Pale Hollow")
+	local function unlocks(seconds: number)
+		for _, zone in C.Zones do
+			local _, _, met = F.requirementProgress(data, zone.requirement)
+			if met then
+				data.zones[zone.id] = true
+			end
+			if data.zones[zone.id] and not report.times[zone.id] then
+				log(seconds, zone.id, zone.name)
+				local key = `floor_{zone.floor}`
+				if not report.times[key] then
+					log(seconds, key, `Floor {zone.floor} first activity: {zone.name}`)
+				end
+			end
+		end
+		for _, altar in C.RuneAltars do
+			local key = `altar_{altar.id}`
+			if not report.times[key] and F.altarUnlocked(data, altar.id) then
+				log(seconds, key, `Altar unlocked: {altar.name}`)
+			end
+		end
+		for _, class in C.Classes do
+			if not data.classes[class.id] then
+				local _, _, met = F.requirementProgress(data, class.requirement)
+				if met then
+					data.classes[class.id] = true
+					log(seconds, `class_{class.id}`, `Class unlocked: {class.name}`)
+				end
+			end
+		end
+	end
+
+	unlocks(0)
 	for seconds = 1, LIMIT_SECONDS do
 		local stats = S.compute(data)
 		local fieldMultiplier = 1
@@ -241,11 +116,11 @@ local function simulate(seed: number): Report
 				fieldMultiplier = math.max(fieldMultiplier, field.valueMult)
 			end
 		end
-		local runeTime = if data.zones.rune_sanctum then RUNE_PAD_SHARE else 0
+		local runeTime = RUNE_PAD_SHARE
 		local energyTime = if data.zones.storm_spire then ENERGY_PAD_SHARE else 0
 		local fieldTime = 1 - runeTime - energyTime - Cosmos.earn(data, stats.space, cosmosClock)
 		local earningMultiplier = fieldMultiplier * comboMultipliers[math.floor(comboPickups)]
-		local rate, pickups = essenceRate(stats, earningMultiplier, fieldTime)
+		local rate, pickups = Economy.essenceRate(stats, earningMultiplier, fieldTime)
 		comboPickups = math.min(TYPICAL_COMBO_MAX, comboPickups + pickups)
 		data.currencies[ESSENCE] = B.add(data.currencies[ESSENCE], rate)
 		data.essenceThisAscension = B.add(data.essenceThisAscension, rate)
@@ -255,37 +130,43 @@ local function simulate(seed: number): Report
 				B.add(data.currencies[ENERGY], B.mulNum(stats.energyPerSecond, energyTime))
 		end
 		runePadSeconds += runeTime
-		runeCharge += runeTime / stats.runeInterval
-		local opened = math.floor(runeCharge) * stats.runeBulk
-		runeCharge %= 1
-		if opened > 0 then
-			for _ = 1, opened do
-				local id = F.rollRune(stats.runeLuck, runeRng)
-				data.runes[id] = (data.runes[id] or 0) + 1
-				local rune = runes[id]
-				if rune.chance >= RARE_CHANCE and not report.times.rare_rune then
-					report.times.rare_rune_altar = runePadSeconds / 60
-					log(
-						seconds,
-						"rare_rune",
-						`First 1-in-1,000+ rune: {rune.name} after {string.format(
-							"%.1f",
-							runePadSeconds / 60
-						)}m on the altar`
-					)
-				end
+		local eligible: { Types.RuneAltarId } = {}
+		for _, altar in C.RuneAltars do
+			if F.altarUnlocked(data, altar.id) then
+				table.insert(eligible, altar.id)
 			end
-			data.runesOpenedTotal += opened
+		end
+		-- Spend half of rune time at the newest altar and rotate through earlier pools.
+		local newest = #eligible
+		local altar = if newest == 1 or seconds % 2 == 0
+			then eligible[newest]
+			else eligible[math.floor(seconds / 2) % (newest - 1) + 1]
+		local altarStats = F.altarStats(data, altar, stats)
+		local progress = data.runeAltars[altar] or { opened = 0, seconds = 0 }
+		data.runeAltars[altar] = progress
+		progress.seconds += runeTime
+		local charge = (runeCharges[altar] or 0) + runeTime / altarStats.interval
+		local opened = math.floor(charge) * altarStats.bulk
+		runeCharges[altar] = charge % 1
+		for _ = 1, opened do
+			local id = rollRune(altar, altarStats.luck, runeRng, progress.opened)
+			data.runes[id] = (data.runes[id] or 0) + 1
+			local rune = runes[id]
+			if rune.chance >= RARE_CHANCE and not report.times.rare_rune then
+				report.times.rare_rune_altar = runePadSeconds / 60
+				log(seconds, "rare_rune", `First 1-in-1,000+ rune: {rune.name}`)
+			end
+		end
+		progress.opened += opened
+		data.runesOpenedTotal += opened
+		if opened > 0 then
 			data.currencies[DUST] = B.add(data.currencies[DUST], B.new(opened * stats.runeDustMult))
 		end
 		if data.zones.aura_shrine and seconds - lastTitleRoll >= stats.titleRollCooldown then
 			lastTitleRoll = seconds
-			local id = F.rollTitle(stats.titleLuck, titleRng)
+			local id = rollTitle(stats.titleLuck, titleRng)
 			local title = titles[id]
-			local equippedId = data.equippedTitle
-			if not equippedId or title.chance > titles[equippedId].chance then
-				data.equippedTitle = id
-			end
+			data.bestTitleRank = math.max(data.bestTitleRank, F.titleRank(id))
 			data.titleRolls += 1
 			data.titles[id] = (data.titles[id] or 0) + 1
 			if title.chance >= titles.emberheart.chance and not report.times.emberheart then
@@ -309,64 +190,52 @@ local function simulate(seed: number): Report
 		if seconds % 60 == 0 then
 			Cosmos.feed(data, S.compute(data).space, logNow)
 		end
-		for _, zone in C.Zones do
-			if not data.zones[zone.id] then
-				local _, _, met = F.requirementProgress(data, zone.requirement)
-				if met then
-					data.zones[zone.id] = true
-					logNow(zone.id, zone.name)
-				end
-			end
-		end
-		for _, class in C.Classes do
-			if not data.classes[class.id] then
-				local _, _, met = F.requirementProgress(data, class.requirement)
-				if met then
-					data.classes[class.id] = true
-				end
-			end
-		end
+		unlocks(seconds)
 		data.classId = if data.transcendences >= 2 and data.classes.celestial
 			then "celestial"
 			elseif data.classes.demon then "demon"
 			else "wanderer"
-		if report.times.galaxy_max and data.zones.void_singularity then
+		if report.times.galaxy_max and data.transcendences >= TRANSCEND_TARGET then
 			break
 		end
 
 		stats = S.compute(data)
-		if data.zones.rift and stats.canTranscend and data.transcendences < 2 then
+		if data.zones.rift and stats.canTranscend and data.transcendences < TRANSCEND_TARGET then
 			log(
 				seconds,
 				`transcendence_{data.transcendences + 1}`,
 				`Transcendence {data.transcendences + 1} (+{B.format(stats.aetherGain)} Aether)`
 			)
-			reset(data, stats, true)
+			Economy.reset(data, stats, true)
+			unlocks(seconds)
 			comboPickups = 0
 			log(seconds, "tier_reset", `Essence tier: {C.EssenceTiers[1].name}`)
 		else
-			local horizon, ascend = progressTargets(data, stats, rate)
-			if ascend and data.transcendences < 2 then
+			local horizon, ascend = Economy.progressTargets(data, stats, rate)
+			if ascend and data.transcendences < TRANSCEND_TARGET then
 				log(
 					seconds,
 					`ascension_{data.ascensions + 1}`,
 					`Ascension {data.ascensions + 1} (+{B.format(stats.shardGain)} Shards)`
 				)
-				reset(data, stats, false)
+				Economy.reset(data, stats, false)
+				unlocks(seconds)
 				comboPickups = 0
 				local tier = S.compute(data).essenceTier
 				if tier ~= stats.essenceTier then
 					log(seconds, `tier_{tier}`, `Essence tier: {C.EssenceTiers[tier].name}`)
 				end
 			else
-				buy(
+				Economy.buy(
 					data,
 					stats,
-					report,
-					essenceRate(stats, earningMultiplier, fieldTime),
+					report.purchases,
+					Economy.essenceRate(stats, earningMultiplier, fieldTime),
 					earningMultiplier,
 					fieldTime,
-					if data.transcendences >= 2 then MAX_PAYBACK_SECONDS else horizon
+					if data.transcendences >= TRANSCEND_TARGET
+						then Economy.maxPaybackSeconds
+						else horizon
 				)
 			end
 		end
@@ -398,38 +267,26 @@ for offset = 0, samples - 1 do
 		end
 	end
 end
-if samples > 1 then
+do
 	print(`\nPacing across {samples} seeds (median, range, reached)`)
-	for _, key in
-		{
-			"rune_sanctum",
-			"aura_shrine",
-			"emberheart",
-			"rare_rune",
-			"rare_rune_altar",
-			"ascension_1",
-			"storm_spire",
-			"twilight_field",
-			"rare_title",
-			"rift",
-			"transcendence_1",
-			"transcendence_2",
-			"astral_field",
-			"starfall_isle",
-			"lunar_crater",
-			"nebula_drift",
-			"comet_reach",
-			"solar_array",
-			"void_singularity",
-			"constellation_peak",
-			"galaxy_1",
-			"galaxy_2",
-			"galaxy_3",
-			"galaxy_4",
-			"galaxy_5",
-			"galaxy_max",
-		}
-	do
+	local keys = {}
+	for _, ascension in ASCENSION_TARGETS do
+		table.insert(keys, `ascension_{ascension}`)
+	end
+	for transcendence = 1, TRANSCEND_TARGET do
+		table.insert(keys, `transcendence_{transcendence}`)
+	end
+	for floor = 1, 3 do
+		table.insert(keys, `floor_{floor}`)
+	end
+	for _, altar in C.RuneAltars do
+		table.insert(keys, `altar_{altar.id}`)
+	end
+	for _, zone in C.Zones do
+		table.insert(keys, zone.id)
+	end
+	table.insert(keys, "galaxy_max")
+	for _, key in keys do
 		local times = {}
 		for _, report in reports do
 			local time = report.times[key]
@@ -470,6 +327,18 @@ for _, def in C.Trees do
 	end
 end
 for _, report in reports do
+	for _, ascension in ASCENSION_TARGETS do
+		assert(report.times[`ascension_{ascension}`], `Unreached ascension: {ascension}`)
+	end
+	for transcendence = 1, TRANSCEND_TARGET do
+		assert(
+			report.times[`transcendence_{transcendence}`],
+			`Unreached transcendence: {transcendence}`
+		)
+	end
+	for _, altar in C.RuneAltars do
+		assert(report.times[`altar_{altar.id}`], `Unreached altar: {altar.id}`)
+	end
 	for _, zone in C.Zones do
 		assert(not zone.island or report.times[zone.id], `Unreached island: {zone.id}`)
 	end

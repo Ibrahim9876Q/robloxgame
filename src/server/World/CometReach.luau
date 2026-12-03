@@ -32,7 +32,7 @@ function Comet.build(_ctx: Build.Context, world: Folder, island: Ground.Island)
 			"Frozen Impact Vein",
 			floor + Vector3.yAxis * 0.09,
 			6.45,
-			10,
+			6,
 			0.18,
 			0.07,
 			Enum.Material.Neon,
@@ -42,8 +42,8 @@ function Comet.build(_ctx: Build.Context, world: Folder, island: Ground.Island)
 	end
 
 	local rng = Random.new(5094)
-	for index = 1, 13 do
-		local z = -78 + index * 8.5
+	for index = 1, 8 do
+		local z = -78 + index * 14
 		local edge = math.sqrt(island.radius ^ 2 - z ^ 2)
 		local x = -edge + rng:NextNumber(7, 12)
 		local position = Ground.at(island, x, 0, z)

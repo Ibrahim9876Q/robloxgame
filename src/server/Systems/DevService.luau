@@ -4,8 +4,10 @@
 --   ServerStorage.DevCommand:Invoke("give", "essence", 2.5, 12)   -- +2.5e12 essence (first player)
 --   ServerStorage.DevCommand:Invoke("ascensions", 10)
 --   ServerStorage.DevCommand:Invoke("unlockAll")
---   ServerStorage.DevCommand:Invoke("teleport", "rune_sanctum")   -- to Workspace.World.Zones/<id>
+--   ServerStorage.DevCommand:Invoke("teleport", "rune_sanctum")   -- to Workspace.World.Spawns/<id>
 --   ServerStorage.DevCommand:Invoke("title", "starforged")        -- grant + equip
+--   ServerStorage.DevCommand:Invoke("titlerank", 8)              -- set the rarity board rank
+--   ServerStorage.DevCommand:Invoke("altar", "prime", 18000)     -- set opens at one altar
 --   ServerStorage.DevCommand:Invoke("galaxy", 3, 5)
 --   ServerStorage.DevCommand:Invoke("tree", "gal_core", 4)
 --   ServerStorage.DevCommand:Invoke("class", "celestial")         -- grant + select
@@ -18,6 +20,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
+local Formulas = require(Shared.Formulas)
 local ProfileSchema = require(Shared.ProfileSchema)
 
 local DevService = {}
@@ -69,8 +72,46 @@ commands.unlockAll = function(player)
 		for _, class in Config.Classes do
 			data.classes[class.id] = true
 		end
+		for _, altar in Config.RuneAltars do
+			local requirement = altar.requirement
+			if requirement.kind == "ascensions" then
+				data.ascensions = math.max(data.ascensions, requirement.amount)
+			elseif requirement.kind == "transcendences" then
+				data.transcendences = math.max(data.transcendences, requirement.amount)
+			end
+		end
 	end)
 	return "ok"
+end
+
+commands.altar = function(player, id: unknown, opened: unknown)
+	if type(opened) ~= "number" or not ProfileSchema.isWhole(opened) then
+		return "invalid altar open count"
+	end
+	local state = stateService()
+	local data = state.get(player)
+	if not data then
+		return "not loaded"
+	end
+	for _, altar in Config.RuneAltars do
+		if altar.id == id then
+			local previous = data.runeAltars[altar.id]
+			local newTotal = math.max(
+				0,
+				data.runesOpenedTotal - (if previous then previous.opened else 0)
+			) + opened
+			if not ProfileSchema.isWhole(newTotal) then
+				return "invalid lifetime open count"
+			end
+			state.mutate(player, function(profile)
+				profile.runeAltars[altar.id] =
+					{ opened = opened, seconds = if previous then previous.seconds else 0 }
+				profile.runesOpenedTotal = newTotal
+			end)
+			return "ok"
+		end
+	end
+	return "unknown altar"
 end
 
 commands.galaxy = function(player, stage: unknown, level: unknown)
@@ -127,9 +168,24 @@ commands.title = function(player, titleId: unknown)
 	if type(titleId) ~= "string" then
 		return "invalid title id"
 	end
+	local rank = Formulas.titleRank(titleId)
+	if rank == 0 then
+		return "unknown title"
+	end
 	stateService().mutate(player, function(data)
 		data.titles[titleId] = (data.titles[titleId] or 0) + 1
 		data.equippedTitle = titleId
+		data.bestTitleRank = math.max(data.bestTitleRank, rank)
+	end)
+	return "ok"
+end
+
+commands.titlerank = function(player, n: unknown)
+	if type(n) ~= "number" or not ProfileSchema.isWhole(n) or n > #Config.Titles then
+		return "invalid title rank"
+	end
+	stateService().mutate(player, function(data)
+		data.bestTitleRank = n
 	end)
 	return "ok"
 end
@@ -168,15 +224,8 @@ commands.teleport = function(player, zoneId: unknown)
 	if type(zoneId) ~= "string" then
 		return "invalid zone id"
 	end
-	local world = workspace:FindFirstChild("World")
-	local zones = world and world:FindFirstChild("Zones")
-	local region = zones and zones:FindFirstChild(zoneId)
-	local character = player.Character
-	if not (region and region:IsA("BasePart") and character) then
-		return "no such zone or character"
-	end
-	character:PivotTo(CFrame.new(region.Position + Vector3.new(0, 8, 0)))
-	return "ok"
+	local moved = require(script.Parent.TeleportService).teleport(player, zoneId)
+	return if moved then "ok" else "no such zone spawn or character"
 end
 
 commands.summary = function(player)

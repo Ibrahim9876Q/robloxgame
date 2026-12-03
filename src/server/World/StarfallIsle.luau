@@ -33,7 +33,7 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 		)
 	end
 	local rng = Random.new(4371)
-	for index = 1, 39 do
+	for index = 1, 17 do
 		local point = Ground.at(island, rng:NextNumber(-75, -17), 0.12, rng:NextNumber(-62, -21))
 		local size = if index % 5 == 0 then 0.48 else 0.21
 		Build.part(

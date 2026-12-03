@@ -4,7 +4,15 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Theme = require(script.Parent.Theme)
 
-export type PageId = "upgrades" | "runes" | "titles" | "classes" | "galaxy" | "stats" | "settings"
+export type PageId =
+	"upgrades"
+	| "runes"
+	| "titles"
+	| "classes"
+	| "galaxy"
+	| "teleport"
+	| "stats"
+	| "settings"
 export type Page = { id: PageId, title: string, accent: Color3, zone: Types.ZoneId? }
 
 local pages: { Page } = {
@@ -13,7 +21,6 @@ local pages: { Page } = {
 		id = "runes",
 		title = "RUNES",
 		accent = Theme.zones.rune_sanctum.accent,
-		zone = "rune_sanctum",
 	},
 	{
 		id = "titles",
@@ -28,6 +35,7 @@ local pages: { Page } = {
 		accent = Theme.zones.starfall_isle.accent,
 		zone = "starfall_isle",
 	},
+	{ id = "teleport", title = "TELEPORT", accent = Color3.fromRGB(91, 169, 255) },
 	{ id = "stats", title = "STATS", accent = Theme.currencies.energy.color },
 	{ id = "settings", title = "SETTINGS", accent = Theme.currencies.aether.color },
 }

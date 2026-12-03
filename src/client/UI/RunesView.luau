@@ -1,132 +1,233 @@
 --!strict
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Shared = ReplicatedStorage.Shared
+local Players = game:GetService("Players")
+local Shared = game:GetService("ReplicatedStorage").Shared
 local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Types = require(Shared.Types)
-
 local Gui = require(script.Parent.Components.Gui)
-local ProgressBar = require(script.Parent.Components.ProgressBar)
+local Button = require(script.Parent.Components.Button)
 local Theme = require(script.Parent.Theme)
 local Icons = require(script.Parent.Icons)
 local StatNames = require(script.Parent.StatNames)
-local CollectionIndex = require(script.Parent.CollectionIndex)
+local Catalog = require(script.Parent.RuneCatalog)
+local RequirementView = require(script.Parent.RequirementView)
+local Budget = require(script.Parent.WorldGuiBudget)
 
 local RunesView = {}
+type Draw = (Types.ClientState) -> ()
 
-function RunesView.new(parent: Instance, columns: number): (Types.ClientState) -> ()
-	local accent = Theme.zones.rune_sanctum.accent
-	local world = columns == 3
-	local indexBonus = Gui.left(
-		Gui.text(parent, "", UDim2.fromScale(0.94, 0.082), UDim2.fromScale(0.026, 0), 20, true)
+local function card(scroll: ScrollingFrame, def: Types.RuneDef, index: number)
+	local tint = Theme.readable(def.color)
+	local tier = Catalog.tiers[Catalog.tier(def)]
+	local panel = Gui.tintedSlab(
+		scroll,
+		def.id,
+		UDim2.fromScale(0.31, 0.91),
+		UDim2.fromScale(0, 0),
+		def.color,
+		true
 	)
-	indexBonus.TextColor3 = Theme.readable(accent)
-	local cards = Gui.scroll(parent, UDim2.fromScale(1, 0.445), UDim2.fromScale(0, 0.084))
-	Gui.padding(cards, 8, 8)
-	Gui.grid(cards, columns, if world then 125 else 100, 10)
-	local runeUpdates: { ({ [string]: number }) -> () } = {}
-	for _, rune in Config.Runes do
-		local card =
-			Gui.slab(cards, rune.id, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), rune.color)
-		card.LayoutOrder = rune.order
-		local gem = Icons.new(
-			card,
-			"runes",
-			UDim2.fromScale(0.18, 0.45),
-			UDim2.fromScale(0.02, 0.06),
-			rune.color
-		)
-		local name = Gui.left(
-			Gui.text(card, "", UDim2.fromScale(0.76, 0.3), UDim2.fromScale(0.21, 0.07), 19, true)
-		)
-		local odds = Gui.left(
-			Gui.text(card, "", UDim2.fromScale(0.76, 0.22), UDim2.fromScale(0.21, 0.40), 15)
-		)
-		odds.TextColor3 = Theme.muted
-		local boost = Gui.left(
-			Gui.text(card, "", UDim2.fromScale(0.92, 0.24), UDim2.fromScale(0.055, 0.68), 15, true)
-		)
-		local lastCount = -1
-		table.insert(runeUpdates, function(runes)
-			local count = runes[rune.id] or 0
-			if count == lastCount then
-				return
-			end
-			lastCount = count
-			local found = count > 0
-			local color = if found then Theme.readable(rune.color) else Theme.muted
-			gem.setColor(color)
-			name.TextColor3, boost.TextColor3 = color, color
-			name.Text = if found then rune.name else "???"
-			odds.Text = "1 / "
-				.. BigNum.format(rune.chance)
-				.. "   •   "
-				.. BigNum.format(count)
-				.. " found"
-			local additive = rune.stat == "runeBulk" or rune.stat == "collectRange"
-			boost.Text = (if additive then "+" else "×")
-				.. BigNum.format(Formulas.runeBoost(rune, count))
-				.. " "
-				.. StatNames[rune.stat]
-		end)
-	end
-
-	local heading = Gui.left(
-		Gui.text(parent, "", UDim2.fromScale(0.95, 0.09), UDim2.fromScale(0.026, 0.54), 22, true)
+	panel.LayoutOrder = index
+	Icons.new(panel, "runes", UDim2.fromScale(0.30, 0.20), UDim2.fromScale(0.35, 0.04), tint)
+	local max = 24
+	local name =
+		Gui.text(panel, "", UDim2.fromScale(0.92, 0.16), UDim2.fromScale(0.04, 0.23), max, true)
+	local rarity = Gui.text(
+		panel,
+		string.upper(tier.name),
+		UDim2.fromScale(0.90, 0.08),
+		UDim2.fromScale(0.05, 0.39),
+		max * 0.58,
+		true
 	)
-	heading.TextColor3 = accent
-	local milestones = Gui.scroll(parent, UDim2.fromScale(1, 0.36), UDim2.fromScale(0, 0.64))
-	Gui.padding(milestones, 8, 7)
-	Gui.list(milestones, 8)
-	local milestoneUpdates: { (number, boolean) -> () } = {}
-	for index, milestone in Config.RuneMilestones do
-		local row = Gui.slab(
-			milestones,
-			"Milestone",
-			UDim2.new(1, -9, 0, if world then 69 else 55),
-			UDim2.fromScale(0, 0),
-			accent
+	rarity.TextColor3 = tier.color
+	local owned =
+		Gui.text(panel, "", UDim2.fromScale(0.90, 0.08), UDim2.fromScale(0.05, 0.48), max * 0.66)
+	local holder =
+		Gui.frame(panel, "Boosts", UDim2.fromScale(0.90, 0.28), UDim2.fromScale(0.05, 0.58))
+	local boosts: { TextLabel } = {}
+	for order in def.boosts do
+		local label = Gui.text(
+			holder,
+			"",
+			UDim2.fromScale(1, 0.25),
+			UDim2.fromScale(0, (order - 1) * 0.25),
+			max * 0.63,
+			true
 		)
-		row.LayoutOrder = index
-		local label = Gui.left(
-			Gui.text(
-				row,
-				milestone.label,
-				UDim2.fromScale(0.43, 0.76),
-				UDim2.fromScale(0.045, 0.12),
-				17,
-				true
-			)
-		)
-		local progress =
-			ProgressBar.new(row, UDim2.fromScale(0.48, 0.57), UDim2.fromScale(0.48, 0.205))
-		local lastTotal = -1
-		table.insert(milestoneUpdates, function(total, reduced)
-			if lastTotal == total and not reduced then
-				return
-			end
-			lastTotal = total
-			local earned = total >= milestone.totalOpened
-			label.TextColor3 = if earned then Theme.success else Theme.text
-			progress.label.Text = if earned
-				then "COMPLETE"
-				else BigNum.format(total) .. " / " .. BigNum.format(milestone.totalOpened)
-			progress.set(total / milestone.totalOpened, accent, Theme.success, reduced)
-		end)
+		label.TextColor3 = if order == 1 then tint else Theme.text
+		boosts[order] = label
 	end
+	local chance =
+		Gui.text(panel, "", UDim2.fromScale(0.90, 0.10), UDim2.fromScale(0.05, 0.88), max, true)
+	chance.TextColor3 = tier.color
+	local lastCount = -1
+	local lastChance: number? = nil
+	local lastAvailable: boolean? = nil
+	return function(count: number, probability: number, available: boolean)
+		if count ~= lastCount or lastAvailable ~= available then
+			lastCount, lastAvailable = count, available
+			local discovered = count > 0
+			name.Text = if discovered then def.name else "???"
+			name.TextColor3 = if discovered then tint else Theme.muted
+			owned.Text = if not available and not discovered
+				then "Milestone rune"
+				else BigNum.format(count) .. " owned"
+			holder.Visible = discovered
+			if discovered then
+				for order, boost in def.boosts do
+					local magnitude = Formulas.runeBoost(def, boost, count)
+					local capped = Formulas.runeBoostCapped(def, boost, count)
+					boosts[order].Text = (if boost.kind == "add" then "+" else "x")
+						.. BigNum.format(magnitude)
+						.. " "
+						.. StatNames[boost.stat]
+						.. (if capped then " [MAX]" else "")
+				end
+			end
+		end
+		if lastChance ~= probability then
+			lastChance = probability
+			chance.Text = Catalog.chance(probability)
+		end
+	end
+end
 
+local function buildPool(parent: Frame, altar: Types.RuneAltarDef): Draw
+	local scroll = Gui.scroll(parent, UDim2.fromScale(1, 0.84), UDim2.fromScale(0, 0.16))
+	scroll.ScrollingDirection = Enum.ScrollingDirection.X
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.X
+	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.None
+	scroll.HorizontalScrollBarInset = Enum.ScrollBarInset.Always
+	scroll.ScrollBarImageColor3 = altar.color
+	Gui.padding(scroll, 9, 6)
+	Gui.list(scroll, 12, true)
+	local summary = Gui.left(
+		Gui.text(parent, "", UDim2.fromScale(0.92, 0.14), UDim2.fromScale(0.04, 0.01), 18, true)
+	)
+	summary.TextColor3 = Theme.readable(altar.color)
+	local pool = Catalog.pools[altar.id]
+	local draws: { (number, number, boolean) -> () } = {}
+	for index, def in pool do
+		draws[index] = card(scroll, def, index)
+	end
+	local lastLuck, lastOpened = -1, -1
+	local chances: { number } = {}
+	local indexStat: Types.StatId = "runeIndex"
 	return function(state)
-		local total = state.data.runesOpenedTotal
-		indexBonus.Text = "Rune Index: " .. CollectionIndex.detail(state, "runes")
-		heading.Text = "MILESTONES  •  " .. BigNum.format(total) .. " OPENED"
-		for _, draw in runeUpdates do
-			draw(state.data.runes)
+		local stats = Formulas.altarStats(state.data, altar.id, state.stats)
+		local progress = state.data.runeAltars[altar.id]
+		local opened = if progress then progress.opened else 0
+		if stats.luck ~= lastLuck or opened ~= lastOpened then
+			chances = Catalog.probabilities(altar.id, stats.luck, opened)
+			lastLuck, lastOpened = stats.luck, opened
 		end
-		for _, draw in milestoneUpdates do
-			draw(total, state.data.settings.reducedEffects)
+		local known = 0
+		for index, def in pool do
+			local count = state.data.runes[def.id] or 0
+			if count > 0 then
+				known += 1
+			end
+			draws[index](count, chances[index], Formulas.runeUnlocked(altar.id, def.id, opened))
+		end
+		local text = string.format(
+			"%d/%d discovered   ·   x%s Rune Index Essence",
+			known,
+			#pool,
+			BigNum.format(state.stats.multipliers[indexStat])
+		)
+		if summary.Text ~= text then
+			summary.Text = text
 		end
 	end
+end
+
+function RunesView.new(parent: Frame): Draw
+	local tabs = Gui.frame(parent, "Altars", UDim2.fromScale(1, 0.145))
+	local list = Gui.list(tabs, 0, true)
+	list.Padding = UDim.new(0.014, 0)
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	local body = Gui.frame(parent, "Altar", UDim2.fromScale(1, 0.83), UDim2.fromScale(0, 0.17))
+	local selected = Config.RuneAltars[1]
+	local active: Types.RuneAltarDef? = nil
+	local wasLocked: boolean? = nil
+	local update: Draw? = nil
+	local state: Types.ClientState? = nil
+	local buttons: { [string]: Button.Button } = {}
+
+	local function draw(nextState: Types.ClientState)
+		state = nextState
+		local altar = selected
+		local locked = not Formulas.altarUnlocked(nextState.data, altar.id)
+		if active ~= altar or wasLocked ~= locked then
+			active, wasLocked = altar, locked
+			body:ClearAllChildren()
+			for _, tab in Config.RuneAltars do
+				buttons[tab.id].setAccent(
+					if tab == altar then tab.color else tab.color:Lerp(Theme.line, 0.55)
+				)
+			end
+			if locked then
+				local plate = Gui.tintedSlab(
+					body,
+					altar.name,
+					UDim2.fromScale(0.86, 0.77),
+					UDim2.fromScale(0.07, 0.10),
+					altar.color,
+					true
+				)
+				Icons.new(
+					plate,
+					"locked",
+					UDim2.fromScale(0.2, 0.24),
+					UDim2.fromScale(0.4, 0.06),
+					altar.color
+				)
+				local box = Gui.frame(
+					plate,
+					"Requirement",
+					UDim2.fromScale(0.92, 0.62),
+					UDim2.fromScale(0.04, 0.32)
+				)
+				local requirement = RequirementView.new(box, altar.requirement, altar.color)
+				update = function(snapshot)
+					requirement(snapshot)
+				end
+			else
+				update = buildPool(body, altar)
+			end
+			local playerGui = parent:FindFirstAncestorWhichIsA("PlayerGui")
+			if playerGui then
+				Budget.fit(playerGui, Players.LocalPlayer)
+			end
+		end
+		if update then
+			update(nextState)
+		end
+	end
+
+	for _, altar in Config.RuneAltars do
+		local shortName = altar.name:gsub(" Rune$", "")
+		local button = Button.new(
+			tabs,
+			string.upper(shortName),
+			UDim2.fromScale(0.18, 0.90),
+			UDim2.fromScale(0, 0),
+			altar.color,
+			function()
+				if state and altar ~= selected then
+					selected = altar
+					draw(state)
+				end
+			end,
+			16,
+			true
+		)
+		button.root.LayoutOrder = altar.order
+		buttons[altar.id] = button
+	end
+	return draw
 end
 
 return RunesView

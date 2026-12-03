@@ -6,7 +6,7 @@
 local Types = require(script.Parent.Types)
 
 local Config = {
-	SCHEMA_VERSION = 3, -- phase 8 adds trees, galaxy, classes, counters (DataService migrates 1 -> 2)
+	SCHEMA_VERSION = 3, -- per-altar rune progress and best title rank
 	AUTOSAVE_INTERVAL = 60,
 
 	-- Studio-only chat cheats (Systems/DevChat) work for these user ids. Never active live.
@@ -27,9 +27,14 @@ local Config = {
 	MAGNET_COLLECT_COUNT = 8, -- essences grabbed per magnet pulse
 
 	-- ascension
-	ASCEND_REQUIREMENT = 5.8e8, -- essence earned this ascension
-	ASCEND_SHARD_DIVISOR = 1.8e7,
-	ASCEND_SHARD_EXPONENT = 0.45, -- shards = floor((essenceThisAscension / divisor)^exponent) * shardMult
+	ASCEND_REQUIREMENT = 1e8, -- first Ascension, Essence earned this run
+	ASCEND_REQUIREMENT_GROWTH = 13,
+	ASCEND_REQUIREMENT_EXPONENT = 1.37,
+	ASCEND_TWILIGHT_THRESHOLD = 3,
+	ASCEND_TWILIGHT_REQUIREMENT_MULT = 50, -- offsets the richer field and tier from Ascension 3
+	ASCEND_TRANSCENDENCE_GROWTH = 1e8, -- offsets permanent income and access to the Astral Field
+	ASCEND_SHARD_DIVISOR = 14,
+	ASCEND_SHARD_EXPONENT = 0.09, -- a shallow curve keeps shard income usable as Essence requirements grow
 
 	-- transcendence
 	TRANSCEND_MIN_ASCENSIONS = 10,

@@ -1,20 +1,23 @@
 --!strict
 local BigNum = require(script.Parent.Util.BigNum)
 local Config = require(script.Parent.Config)
-local Formulas = require(script.Parent.Formulas)
+local Progression = require(script.Parent.ProgressionFormulas)
+local RuneFormulas = require(script.Parent.RuneFormulas)
+local TitleRanks = require(script.Parent.TitleRanks)
 local Types = require(script.Parent.Types)
 
 local Stats = {}
 local Space = Config.Space
-local ASCEND_REQUIREMENT = table.freeze(BigNum.new(Config.ASCEND_REQUIREMENT))
 local TRANSCEND_REQUIREMENT = table.freeze(BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT))
-local titleMultipliers: { [string]: number } = {}
-for _, title in Config.Titles do
-	titleMultipliers[title.id] = title.essenceMult
-end
 local classBonuses: { [Types.ClassId]: Types.UpgradeEffect } = {}
 for _, class in Config.Classes do
 	classBonuses[class.id] = class.bonus
+end
+local globalRuneMilestones: { Types.RuneMilestoneDef } = {}
+for _, milestone in Config.RuneMilestones do
+	if milestone.stat and not RuneFormulas.isAltarStat(milestone.stat) then
+		table.insert(globalRuneMilestones, milestone)
+	end
 end
 
 local ESSENCE: Types.CurrencyId = "essence"
@@ -122,28 +125,32 @@ function Stats.compute(data: Types.PlayerData): Types.DerivedStats
 		end
 	end
 	applyEffect(values, classBonuses[data.classId], 1)
-	values.essenceMult *= 1 + Space.GALAXY_ESSENCE_BONUS_PER_LEVEL * Formulas.galaxyTotalLevel(
+	values.essenceMult *= 1 + Space.GALAXY_ESSENCE_BONUS_PER_LEVEL * Progression.galaxyTotalLevel(
 		data.galaxy
 	)
 
 	for _, def in Config.Runes do
 		local count = data.runes[def.id] or 0
 		if count > 0 then
-			local boost = Formulas.runeBoost(def, count)
-			if Formulas.isAdditiveRuneStat(def.stat) then
-				values[def.stat] += boost
-			else
-				values[def.stat] *= boost
+			for _, boost in def.boosts do
+				local amount = RuneFormulas.runeBoost(def, boost, count)
+				if boost.kind == "add" then
+					values[boost.stat] += amount
+				else
+					values[boost.stat] *= amount
+				end
 			end
 		end
 	end
 
-	for _, milestone in Config.RuneMilestones do
-		if data.runesOpenedTotal >= milestone.totalOpened then
+	for _, milestone in globalRuneMilestones do
+		local progress = data.runeAltars[milestone.altar]
+		local stat = milestone.stat
+		if stat and progress and progress.opened >= milestone.opened then
 			if milestone.kind == "mult" then
-				values[milestone.stat] *= milestone.amount
-			else
-				values[milestone.stat] += milestone.amount
+				values[stat] *= milestone.amount
+			elseif milestone.kind == "add" then
+				values[stat] += milestone.amount
 			end
 		end
 	end
@@ -152,11 +159,12 @@ function Stats.compute(data: Types.PlayerData): Types.DerivedStats
 	values.runeIndex = collectionMultiplier(data.runes, Config.RUNE_INDEX_BONUS)
 	values.essenceMult *= values.titleIndex * values.runeIndex
 
-	local tier = Formulas.essenceTier(data.ascensions)
-	local title = data.equippedTitle
+	local tier = Progression.essenceTier(data.ascensions)
+	local title = TitleRanks.at(data.bestTitleRank)
 	if title then
-		values.essenceMult *= titleMultipliers[title] or 1
+		values.essenceMult *= title.essenceMult
 	end
+	local ascendRequirement = Progression.ascendRequirement(data.ascensions, data.transcendences)
 	values.essenceMult *= Config.EssenceTiers[tier].valueMult
 	values.spawnAmount = math.max(Config.BASE_SPAWN_AMOUNT, math.floor(values.spawnAmount))
 	values.fieldCapacity = math.clamp(
@@ -193,10 +201,10 @@ function Stats.compute(data: Types.PlayerData): Types.DerivedStats
 		collectRange = values.collectRange,
 		walkSpeed = values.walkSpeed,
 		magnetInterval = magnetInterval,
-		shardGain = Formulas.shardGain(data, values.shardMult),
-		canAscend = BigNum.gte(data.essenceThisAscension, ASCEND_REQUIREMENT),
-		ascendRequirement = ASCEND_REQUIREMENT,
-		aetherGain = Formulas.aetherGain(data, values.aetherMult),
+		shardGain = Progression.shardGain(data, values.shardMult),
+		canAscend = BigNum.gte(data.essenceThisAscension, ascendRequirement),
+		ascendRequirement = ascendRequirement,
+		aetherGain = Progression.aetherGain(data, values.aetherMult),
 		canTranscend = data.ascensions >= Config.TRANSCEND_MIN_ASCENSIONS
 			and BigNum.gte(data.essenceThisAscension, TRANSCEND_REQUIREMENT),
 		energyPerSecond = BigNum.mulNum(
@@ -217,7 +225,7 @@ function Stats.compute(data: Types.PlayerData): Types.DerivedStats
 		autoAscendUnlocked = values.autoAscend > 0,
 		multipliers = (values :: unknown) :: { [Types.StatId]: number },
 		space = spaceStats(values, data.galaxy.stage),
-		auraPower = Formulas.auraPower(data.currencies[ESSENCE], values.auraPower),
+		auraPower = Progression.auraPower(data.currencies[ESSENCE], values.auraPower),
 	}
 end
 

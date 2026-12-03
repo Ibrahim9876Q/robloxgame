@@ -1,12 +1,27 @@
 --!strict
 local BigNum = require(script.Parent.Util.BigNum)
 local Config = require(script.Parent.Config)
+local Progression = require(script.Parent.ProgressionFormulas)
+local RuneFormulas = require(script.Parent.RuneFormulas)
+local Stats = require(script.Parent.Stats)
+local TitleRanks = require(script.Parent.TitleRanks)
 local Types = require(script.Parent.Types)
 
-local Formulas = {}
+local Formulas = {
+	ascendRequirement = Progression.ascendRequirement,
+	shardGain = Progression.shardGain,
+	aetherGain = Progression.aetherGain,
+	essenceTier = Progression.essenceTier,
+	galaxyTotalLevel = Progression.galaxyTotalLevel,
+	auraPower = Progression.auraPower,
+	runeBoost = RuneFormulas.runeBoost,
+	runeBoostCapped = RuneFormulas.runeBoostCapped,
+	rollRune = RuneFormulas.rollRune,
+	runeUnlocked = RuneFormulas.runeUnlocked,
+	titleRank = TitleRanks.rank,
+}
 local ZERO = BigNum.zero()
 local ONE = BigNum.one()
-local TRANSCEND_REQUIREMENT = BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT)
 local MAX_FINITE_NUMBER = 1.7976931348623157e308
 
 local function growthPower(growth: number, levels: number): Types.BigNum
@@ -17,14 +32,6 @@ end
 function Formulas.upgradeCost(def: Types.UpgradeDef, level: number): Types.BigNum
 	local base = BigNum.new(def.baseCost)
 	return BigNum.mul(base, growthPower(def.costGrowth, level))
-end
-
-function Formulas.galaxyTotalLevel(galaxy: Types.GalaxyState): number
-	local total = galaxy.level
-	for stage = 1, galaxy.stage - 1 do
-		total += Config.Space.GALAXY_STAGES[stage].maxLevel
-	end
-	return total
 end
 
 function Formulas.galaxyLevelXp(stage: number, level: number): Types.BigNum
@@ -75,18 +82,6 @@ function Formulas.requirementProgress(
 	return current, target, current >= target
 end
 
--- log(1 + x) loses small positive balances to rounding when computed via BigNum.add.
-local function logOnePlus(amount: Types.BigNum): number
-	if amount.m <= 0 then
-		return 0
-	elseif amount.e < 0 then
-		local value = BigNum.toNumber(amount)
-		local sum = 1 + value
-		return if sum == 1 then value / math.log(10) else math.log10(sum) * (value / (sum - 1))
-	end
-	return BigNum.log10(BigNum.add(ONE, amount))
-end
-
 function Formulas.voidFeedCounter(currency: Types.CurrencyId): string
 	return "voidFed_" .. currency
 end
@@ -105,14 +100,10 @@ function Formulas.voidGain(
 	-- Computing the added log separately preserves precision for small feeds into a large total.
 	local exponent = math.floor(previous)
 	local onePlusTotal = BigNum.fromParts(10 ^ (previous - exponent), exponent)
-	local updated = previous + logOnePlus(BigNum.div(amount, onePlusTotal))
+	local updated = previous + Progression.logOnePlus(BigNum.div(amount, onePlusTotal))
 	local before = BigNum.pow(BigNum.new(previous), Config.Space.VOID_EXPONENT)
 	local after = BigNum.pow(BigNum.new(updated), Config.Space.VOID_EXPONENT)
 	return BigNum.mulNum(BigNum.sub(after, before), voidMult), updated
-end
-
-function Formulas.auraPower(essence: Types.BigNum, bonus: number): number
-	return math.clamp(logOnePlus(essence) / Config.Space.AURA_POWER_LOG_CAP + bonus, 0, 1)
 end
 
 local function totalCost(first: Types.BigNum, growth: number, levels: number): Types.BigNum
@@ -194,92 +185,54 @@ function Formulas.maxAffordable(
 	return low, totalCost(first, growth, low)
 end
 
-function Formulas.shardGain(data: Types.PlayerData, multiplier: number?): Types.BigNum
-	local scaled = BigNum.divNum(data.essenceThisAscension, Config.ASCEND_SHARD_DIVISOR)
-	local base = BigNum.floor(BigNum.pow(scaled, Config.ASCEND_SHARD_EXPONENT))
-	return BigNum.mulNum(base, multiplier or 1)
+local altars: { [string]: Types.RuneAltarDef } = {}
+for _, def in Config.RuneAltars do
+	altars[def.id] = def
 end
 
-function Formulas.aetherGain(data: Types.PlayerData, multiplier: number?): Types.BigNum
-	local essence = data.essenceThisAscension
-	if
-		data.ascensions < Config.TRANSCEND_MIN_ASCENSIONS
-		or BigNum.lt(essence, TRANSCEND_REQUIREMENT)
-	then
-		return BigNum.zero()
+function Formulas.altarUnlocked(data: Types.PlayerData, altarId: string): boolean
+	local def = altars[altarId]
+	if not def then
+		return false
 	end
-	local ascensions = BigNum.divNum(BigNum.new(data.ascensions), Config.TRANSCEND_MIN_ASCENSIONS)
-	local base = BigNum.mulNum(
-		BigNum.pow(ascensions, Config.TRANSCEND_AETHER_EXPONENT),
-		BigNum.log10(BigNum.div(essence, TRANSCEND_REQUIREMENT)) + 1
-	)
-	return BigNum.mulNum(BigNum.floor(base), multiplier or 1)
+	local _, _, met = Formulas.requirementProgress(data, def.requirement)
+	return met
 end
 
-function Formulas.essenceTier(ascensions: number): number
-	local tiers = Config.EssenceTiers
-	for i = #tiers, 1, -1 do
-		if ascensions >= tiers[i].ascensionsRequired then
-			return tiers[i].index
-		end
-	end
-	return tiers[1].index
+-- A cached snapshot avoids recomputing base stats when updating multiple altars.
+function Formulas.altarStats(
+	data: Types.PlayerData,
+	altarId: Types.RuneAltarId,
+	stats: Types.DerivedStats?
+): RuneFormulas.AltarStats
+	return RuneFormulas.altarStats(data, altarId, (stats or Stats.compute(data)).multipliers)
 end
 
-local ADDITIVE_RUNE_STATS: { [Types.StatId]: boolean } = {
-	spawnAmount = true,
-	fieldCapacity = true,
-	collectRange = true,
-	walkSpeed = true,
-	magnetLevel = true,
-	runeBulk = true,
-	starCapacity = true,
-	siphonRange = true,
-	auraPower = true,
+function Formulas.rarityBoard(data: Types.PlayerData): {
+	current: Types.TitleDef?,
+	next: Types.TitleDef?,
+	currentRank: number,
+	nextRank: number?,
 }
-
-function Formulas.isAdditiveRuneStat(stat: Types.StatId): boolean
-	return ADDITIVE_RUNE_STATS[stat] == true
+	local rank = data.bestTitleRank
+	local nextTitle = TitleRanks.at(rank + 1)
+	return {
+		current = TitleRanks.at(rank),
+		next = nextTitle,
+		currentRank = rank,
+		nextRank = if nextTitle then rank + 1 else nil,
+	}
 end
 
-function Formulas.runeBoost(def: Types.RuneDef, count: number): number
-	local bonus = def.perStack * math.sqrt(math.max(count, 0))
-	return if Formulas.isAdditiveRuneStat(def.stat) then math.floor(bonus) else 1 + bonus
-end
-
-type RollEntry = { id: string, chance: number }
-
-local function rarer(a: RollEntry, b: RollEntry): boolean
-	return a.chance > b.chance
-end
-
-local runesByRarity: { RollEntry } = {}
-local titlesByRarity: { RollEntry } = {}
-for _, def in Config.Runes do
-	table.insert(runesByRarity, { id = def.id, chance = def.chance })
-end
-for _, def in Config.Titles do
-	table.insert(titlesByRarity, { id = def.id, chance = def.chance })
-end
-table.sort(runesByRarity, rarer)
-table.sort(titlesByRarity, rarer)
-
-local function roll(defs: { RollEntry }, luck: number, rng: Random): string
-	for _, def in defs do
+function Formulas.rollTitle(luck: number, rng: Random): string
+	for rank = #Config.Titles, 2, -1 do
+		local def = assert(TitleRanks.at(rank))
 		local probability = math.min(1, luck / def.chance)
 		if probability == 1 or rng:NextNumber() < probability then
 			return def.id
 		end
 	end
-	return defs[#defs].id
-end
-
-function Formulas.rollRune(luck: number, rng: Random): string
-	return roll(runesByRarity, luck, rng)
-end
-
-function Formulas.rollTitle(luck: number, rng: Random): string
-	return roll(titlesByRarity, luck, rng)
+	return assert(TitleRanks.at(1)).id
 end
 
 function Formulas.offlineEarnings(

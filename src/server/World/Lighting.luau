@@ -3,7 +3,6 @@
 local Lighting = game:GetService("Lighting")
 
 local Build = require(script.Parent.Build)
-local SkyEffects = require(script.Parent.SkyEffects)
 
 local WorldLighting = {}
 
@@ -159,22 +158,19 @@ function WorldLighting.apply(world: Folder): Model
 	end
 
 	local model = Build.model(world, "Atmosphere", Enum.ModelStreamingMode.Persistent)
-	for index = 1, 4 do
+	for index = 1, 3 do
 		local row = index - 1
 		ribbon(
 			model,
 			index,
-			Vector3.new(-425 + row * 17, 171 + row * 16, -262 - row * 29),
-			Vector3.new(433 - row * 11, 184 + row * 17, -201 - row * 33),
-			53 + row * 6
+			Vector3.new(-630 + row * 17, 515 + row * 23, -410 - row * 36),
+			Vector3.new(610 - row * 11, 529 + row * 17, -350 - row * 44),
+			58 + row * 8
 		)
 	end
-	ribbon(model, 5, Vector3.new(-399, 209, -603), Vector3.new(379, 232, -468), 92)
-	stardust(model, Vector3.new(-94, 78, -95))
-	stardust(model, Vector3.new(117, 119, -170))
-	stardust(model, Vector3.new(-53, 148, -288))
-	stardust(model, Vector3.new(81, 238, -439))
-	SkyEffects.build(model)
+	stardust(model, Vector3.new(-85, 66, -92))
+	stardust(model, Vector3.new(-34, 286, -38))
+	stardust(model, Vector3.new(5, 509, -74))
 	return model
 end
 

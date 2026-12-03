@@ -7,6 +7,7 @@ local Types = require(Shared.Types)
 
 local Theme = require(script.Parent.Theme)
 local Icons = require(script.Parent.Icons)
+local Milestone = require(script.Parent.Milestone)
 local Scope = require(script.Parent.Scope)
 local Gui = require(script.Parent.Components.Gui)
 
@@ -15,6 +16,7 @@ export type NodeState = {
 	level: number,
 	hidden: boolean,
 	locked: boolean,
+	zoneLocked: boolean,
 	buyable: boolean,
 	maxed: boolean,
 	prices: { Price },
@@ -47,10 +49,11 @@ function TreeTile.read(
 		hasParent = hasParent or (data.trees[id] or 0) > 0
 	end
 	local stage = def.galaxyStage or 1
-	local locked = not data.zones[zone] or not hasParent or data.galaxy.stage < stage
+	local zoneLocked = not data.zones[zone]
+	local locked = zoneLocked or not hasParent or data.galaxy.stage < stage
 	local maxed = level >= def.maxLevel
 	local prices: { Price } = {}
-	if hasParent and not maxed then
+	if not locked and not maxed then
 		prices = Formulas.treeNodeCost(def, level)
 	end
 	local totals: { [Types.CurrencyId]: Types.BigNum } = {}
@@ -60,9 +63,11 @@ function TreeTile.read(
 		totals[price.currency] = amount
 		affordable = affordable and BigNum.gte(data.currencies[price.currency], amount)
 	end
-	local status = if maxed
-		then "MAXED"
-		elseif not data.zones[zone] then "Zone locked"
+	local requirement = Theme.zones[zone].requirement
+	local _, progress, met = Milestone.read(data, requirement)
+	local status = if zoneLocked
+		then Milestone.label(requirement) .. (if met then "" else " · " .. progress)
+		elseif maxed then "MAXED"
 		elseif not hasParent then "Own a connected parent node"
 		elseif data.galaxy.stage < stage then "Requires " .. Config.Space.GALAXY_STAGES[stage].name
 		elseif not affordable then "Need more currency"
@@ -71,6 +76,7 @@ function TreeTile.read(
 		level = level,
 		hidden = not hasParent,
 		locked = locked,
+		zoneLocked = zoneLocked,
 		buyable = not locked and not maxed and affordable,
 		maxed = maxed,
 		prices = prices,
@@ -134,7 +140,6 @@ function TreeTile.slab(
 end
 
 function TreeTile.mount(
-	gui: PlayerGui,
 	slab: BasePart,
 	underlight: BasePart,
 	def: Types.TreeNodeDef,
@@ -152,7 +157,6 @@ function TreeTile.mount(
 	surface.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	surface.CanvasSize = Vector2.new(600, math.round(600 * slab.Size.Y / slab.Size.X))
 	surface.ResetOnSpawn = false
-	surface.Parent = gui
 
 	local hit = Instance.new("TextButton")
 	hit.Name = "Node"
@@ -286,15 +290,20 @@ function TreeTile.mount(
 				name.Position = UDim2.fromScale(0.04, if state.hidden then 0.035 else 0.096)
 				name.Size = UDim2.fromScale(0.73, if state.hidden then 0.25 else 0.19)
 			end
-			level.Visible = not state.hidden and not state.maxed
+			level.Visible = not state.locked and not state.maxed
 			level.Text = string.format("%d / %d", state.level, def.maxLevel)
 			effect.Text = if state.hidden then "Own a linked node" else def.description
-			lock.root.Visible = state.hidden
-			footer.Visible = state.hidden or state.maxed
-			footer.Text = if state.maxed
-				then string.format("MAXED   %d / %d", state.level, def.maxLevel)
-				else "LOCKED"
-			costs.Visible = not state.hidden and not state.maxed
+			lock.root.Visible = state.locked
+			footer.Visible = state.locked or state.maxed
+			footer.Text = if state.zoneLocked
+				then state.status
+				elseif state.maxed then string.format(
+					"MAXED   %d / %d",
+					state.level,
+					def.maxLevel
+				)
+				else state.status
+			costs.Visible = not state.locked and not state.maxed
 			for index, price in state.prices do
 				local color = Theme.currencyColor(price.currency, tier)
 				labels[index].Text = BigNum.format(price.amount)

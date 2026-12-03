@@ -6,6 +6,7 @@ local Air = require(script.Parent.AuraAir)
 local Fx = require(script.Parent.Primitives)
 local Motion = require(script.Parent.Motion)
 local Presets = require(script.Parent.AuraPresets)
+local RarestAura = require(script.Parent.RarestAura)
 local Shapes = require(script.Parent.AuraShapes)
 local Spectacle = require(script.Parent.AuraSpectacle)
 local Textures = require(script.Parent.Textures)
@@ -221,16 +222,30 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 	overhead(Fx.attach(pivot, Vector3.zero), title, simplified, altitude)
 
 	local steps: { (number) -> () } = {}
-	for i, layer in layers do
-		if i == 1 or not simplified then
-			mountLayer(pivot, title, layer, height, i, simplified, steps)
+	if title.order >= 10 then
+		local chest = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+		RarestAura.build(
+			pivot,
+			root,
+			if chest and chest:IsA("BasePart") then chest else root,
+			title,
+			steps,
+			simplified
+		)
+	else
+		for i, layer in layers do
+			if i == 1 or not simplified then
+				mountLayer(pivot, title, layer, height, i, simplified, steps)
+			end
+		end
+		if not reduced then
+			Spectacle.build(pivot, title, steps, distant)
 		end
 	end
-	if not reduced then
-		Spectacle.build(pivot, title, steps, distant)
-	end
 	if not simplified then
-		Shapes.build(pivot, title, height, steps)
+		if title.order < 10 then
+			Shapes.build(pivot, title, height, steps)
+		end
 		if title.order >= 5 then
 			local color = if title.id == "voidtouched" then title.secondary else title.primary
 			local softLight = title.order >= 10 or title.id == "duskweaver"
@@ -268,11 +283,11 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 
 	if #steps > 0 then
 		local start = os.clock()
-		Motion.watch(folder, 32, function(now)
+		Motion.watch(folder, 60, function(now)
 			for _, step in steps do
 				step(now - start)
 			end
-		end)
+		end, root)
 	end
 
 	local cleaned = false

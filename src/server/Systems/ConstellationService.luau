@@ -23,7 +23,6 @@ type Figure = {
 	name: string,
 	progress: number,
 	lastPad: number?,
-	lastRequest: number,
 }
 
 local ConstellationService = {}
@@ -49,7 +48,6 @@ local function newFigure(previousPad: number?): Figure
 		name = table.concat(order, "-"),
 		progress = 0,
 		lastPad = previousPad,
-		lastRequest = -math.huge,
 	}
 end
 
@@ -58,6 +56,7 @@ function ConstellationService.init() end
 function ConstellationService.start()
 	local state = require(script.Parent.StateService)
 	local energy = require(script.Parent.EnergyService)
+	local requirements = require(script.Parent.ActivityRequirements)
 	local world = Workspace:WaitForChild("World")
 	local constellation = world:WaitForChild("Constellation")
 	local region = world:WaitForChild("Zones"):WaitForChild(ZONE)
@@ -71,6 +70,7 @@ function ConstellationService.start()
 	end
 
 	local figures: { [Player]: Figure } = {}
+	local lastRequest: { [Player]: number } = {}
 	local changed = Net.event("ConstellationState")
 	local function send(player: Player, figure: Figure, completed: boolean)
 		changed:FireClient(player, {
@@ -83,19 +83,20 @@ function ConstellationService.start()
 
 	local step = Net.event("StepStar").OnServerEvent
 		:Connect(function(player, index: unknown, ...: unknown)
-			local figure = figures[player]
 			local now = os.clock()
-			if not figure or now - figure.lastRequest < CHECK_INTERVAL then
+			if
+				player.Parent ~= Players
+				or now - (lastRequest[player] or -math.huge) < CHECK_INTERVAL
+			then
 				return
 			end
-			figure.lastRequest = now
+			lastRequest[player] = now
 			if
 				select("#", ...) ~= 0
 				or typeof(index) ~= "number"
 				or index < 1
 				or index > PAD_COUNT
 				or index % 1 ~= 0
-				or index == figure.lastPad
 			then
 				return
 			end
@@ -105,13 +106,20 @@ function ConstellationService.start()
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if
 				not data
-				or not data.zones[ZONE]
 				or not stats
 				or not character
 				or not humanoid
 				or humanoid.FloorMaterial == Enum.Material.Air
 				or not energy.isStandingOnPad(character, pads[index])
 			then
+				return
+			end
+			if not data.zones[ZONE] then
+				requirements.notify(player, ZONE)
+				return
+			end
+			local figure = figures[player]
+			if not figure or index == figure.lastPad then
 				return
 			end
 
@@ -141,13 +149,13 @@ function ConstellationService.start()
 			})
 			send(player, figure, true)
 			local nextFigure = newFigure(index)
-			nextFigure.lastRequest = now
 			figures[player] = nextFigure
 			send(player, nextFigure, false)
 		end)
 
 	local leaving = Players.PlayerRemoving:Connect(function(player)
 		figures[player] = nil
+		lastRequest[player] = nil
 	end)
 	local running = true
 	script.Destroying:Once(function()
@@ -155,6 +163,7 @@ function ConstellationService.start()
 		leaving:Disconnect()
 		step:Disconnect()
 		table.clear(figures)
+		table.clear(lastRequest)
 	end)
 
 	while running do
@@ -177,12 +186,16 @@ function ConstellationService.start()
 			end
 			local data = state.get(player)
 			local root = character and energy.getRoot(character)
-			if
-				data
-				and data.zones[ZONE]
-				and root
-				and energy.isInsideRegion(root.Position, region)
-			then
+			if data and character and root and energy.isInsideRegion(root.Position, region) then
+				if not data.zones[ZONE] then
+					for _, pad in pads do
+						if energy.isStandingOnPad(character, pad) then
+							requirements.notify(player, ZONE)
+							break
+						end
+					end
+					continue
+				end
 				local initial = newFigure(nil)
 				figures[player] = initial
 				send(player, initial, false)

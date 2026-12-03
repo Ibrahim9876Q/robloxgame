@@ -3,6 +3,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
+local ModelKit = require(script.Parent.ModelKit)
 local Props = require(script.Parent.Props)
 
 local Ground = {}
@@ -55,7 +56,7 @@ function Ground.activityRing(island: Island, name: string, center: Vector3, radi
 		name,
 		center + Vector3.yAxis * 0.08,
 		radius,
-		24,
+		14,
 		0.42,
 		0.13,
 		Enum.Material.Neon,
@@ -100,8 +101,8 @@ function Ground.crater(island: Island, center: Vector3, radius: number, rim: Col
 		Enum.Material.Rock,
 		island.stone:Lerp(Build.black, 0.46)
 	)
-	for index = 0, 11 do
-		local angle = index * math.pi / 6
+	for index = 0, 4 do
+		local angle = index * math.pi * 2 / 5
 		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local edge = center + radial * radius
 		local height = radius * (0.22 + (index % 3) * 0.075)
@@ -153,8 +154,7 @@ function Ground.pad(
 	return anchor
 end
 
-local function underside(island: Island, rng: Random)
-	local model = island.geometry
+local function underside(island: Island, model: Model, rng: Random)
 	local radius = island.radius
 	local dark = island.stone:Lerp(Build.black, 0.65)
 	Build.disc(
@@ -170,13 +170,13 @@ local function underside(island: Island, rng: Random)
 		model,
 		"Lower Stratum",
 		Ground.at(island, 0, -20, 0),
-		radius * 0.57,
+		radius * 0.68,
 		11,
 		Enum.Material.Basalt,
 		dark
 	)
-	for index = 1, 15 do
-		local angle = index * 2 * math.pi / 15 + rng:NextNumber(-0.08, 0.08)
+	for index = 1, 7 do
+		local angle = index * 2 * math.pi / 7 + rng:NextNumber(-0.08, 0.08)
 		local edge = radius * rng:NextNumber(0.7, 0.83)
 		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local base = island.frame:PointToWorldSpace(radial * edge)
@@ -199,28 +199,30 @@ local function underside(island: Island, rng: Random)
 			Enum.Material.Rock,
 			dark:Lerp(island.stone, rng:NextNumber(0.08, 0.52))
 		)
-		if index % 2 == 0 then
-			Ground.crystal(
-				island,
-				base + island.frame:VectorToWorldSpace(radial) * 8,
-				rng:NextNumber(17, 35),
-				rng:NextNumber(3, 6),
-				rotation
-			)
-		end
 	end
+	local cluster =
+		ModelKit.place("IslandUnderside", island.frame * CFrame.new(0, -17, 0), radius / 38)
+	if cluster then
+		cluster.Parent = model
+	end
+	Build.disc(
+		model,
+		"Exposed Luminous Stratum",
+		Ground.at(island, 0, -15.95, 0),
+		radius * 0.835,
+		0.28,
+		Enum.Material.Neon,
+		island.accent
+	)
 end
 
 local function debris(island: Island, rng: Random)
 	local parent = Build.folder(island.geometry, "Orbit Debris")
-	local highOrbitAngles = { 0.03, -0.88, -2.45 }
-	for index = 1, 7 + #highOrbitAngles do
-		local high = if index > 7 then highOrbitAngles[index - 7] else nil
-		local angle = high or (index * 2 * math.pi / 7 + rng:NextNumber(-0.18, 0.18))
-		local radius = island.radius
-			+ (if high then rng:NextNumber(9, 13) else rng:NextNumber(8, 17))
-		local height = if high then rng:NextNumber(10, 28) else rng:NextNumber(-22, -9)
-		local scale = if high then rng:NextNumber(1.22, 1.52) else rng:NextNumber(0.52, 1.12)
+	for index = 1, 2 do
+		local angle = index * math.pi + rng:NextNumber(-0.18, 0.18)
+		local radius = island.radius + rng:NextNumber(8, 17)
+		local height = rng:NextNumber(-22, -9)
+		local scale = rng:NextNumber(0.65, 1.28)
 		local base = Ground.at(island, math.cos(angle) * radius, height, math.sin(angle) * radius)
 		local chunk = Build.model(parent, "Debris" .. index, Enum.ModelStreamingMode.Atomic)
 		local rock = Build.wedge(
@@ -248,8 +250,10 @@ end
 
 function Ground.build(island: Island, seed: number)
 	local rng = Random.new(seed)
+	local shell =
+		Build.model(island.geometry, "Island Silhouette", Enum.ModelStreamingMode.Persistent)
 	Build.disc(
-		island.geometry,
+		shell,
 		"Island Surface",
 		Ground.at(island, 0, -4, 0),
 		island.radius,
@@ -258,7 +262,7 @@ function Ground.build(island: Island, seed: number)
 		island.stone,
 		true
 	)
-	underside(island, rng)
+	underside(island, shell, rng)
 	debris(island, rng)
 end
 

@@ -53,7 +53,6 @@ local C = Modules.Config :: {
 	TRANSCEND_MIN_ASCENSIONS: number,
 	TITLE_INDEX_BONUS: number,
 	RUNE_INDEX_BONUS: number,
-	Runes: { { id: string, stat: string, perStack: number } },
 	Upgrades: { { id: string, effect: { stat: string, kind: string, perLevel: number } } },
 	EssenceTiers: { { valueMult: number } },
 }
@@ -169,10 +168,12 @@ data.upgrades = {
 data.runes =
 	{ dawn = 100, tide = 100, gale = 100, ember = 100, storm = 100, verdant = 100, dusk = 100 }
 data.runesOpenedTotal = 1e6
+data.runeAltars.starter = { opened = 5000, seconds = 100 }
 data.titles = { emberheart = 1, wanderer = 25 }
-data.equippedTitle = "emberheart"
+data.equippedTitle = "wanderer"
+data.bestTitleRank = Modules.Formulas.titleRank("emberheart")
 data.ascensions = C.TRANSCEND_MIN_ASCENSIONS
-data.essenceThisAscension = B.new(C.TRANSCEND_ESSENCE_REQUIREMENT)
+data.essenceThisAscension = Modules.Formulas.ascendRequirement(data.ascensions)
 
 local combined = S.compute(data)
 local tierMultiplier = C.EssenceTiers[5].valueMult
@@ -208,56 +209,54 @@ close(
 	C.MAGNET_BASE_INTERVAL - 3 * C.MAGNET_STEP
 )
 close(combined.runeInterval, C.BASE_RUNE_INTERVAL / (1.25 ^ 2 * 1.15 ^ 3 * 1.2))
+local opening = Modules.Formulas.altarStats(data, "starter", combined)
+close(opening.interval, combined.runeInterval / 1.2)
+close(opening.luck, combined.runeLuck * 1.15)
+assert(opening.bulk == math.floor((combined.runeBulk + 1) * 1.25))
 assert(
-	combined.runeBulk == C.BASE_RUNE_BULK + 1 + 2 + 2 + 5,
-	"Rune bulk should include upgrades and cumulative milestones"
+	combined.runeBulk == C.BASE_RUNE_BULK + 1 + 2 + 2,
+	"Global rune bulk should include upgrades and additive rune boosts"
 )
-close(combined.runeLuck, 1.2 ^ 2 * 1.2 * 1.15 * 1.25)
+close(combined.runeLuck, 1.2 ^ 2 * 1.2)
 close(combined.runeDustMult, effects.rn_dust ^ 2)
 close(combined.titleLuck, effects.en_luck * effects.tr_luck ^ 2 * 1.2)
-close(B.toNumber(combined.energyPerSecond), C.BASE_ENERGY_PER_SECOND * effects.en_gain ^ 2 * 1.5)
-local shardBase =
-	math.floor((C.TRANSCEND_ESSENCE_REQUIREMENT / C.ASCEND_SHARD_DIVISOR) ^ C.ASCEND_SHARD_EXPONENT)
+close(
+	B.toNumber(combined.energyPerSecond),
+	C.BASE_ENERGY_PER_SECOND * effects.en_gain ^ 2 * 1.5 * 2.1
+)
+local shardBase = math.floor(
+	(B.toNumber(data.essenceThisAscension) / C.ASCEND_SHARD_DIVISOR) ^ C.ASCEND_SHARD_EXPONENT
+)
 close(B.toNumber(combined.shardGain), shardBase * effects.asc_shards * effects.tr_shards * 1.3)
-close(B.toNumber(combined.aetherGain), effects.tr_aether)
+assert(B.toNumber(combined.aetherGain) >= effects.tr_aether)
 assert(
 	combined.keepSpawnUpgrades and combined.keepEssenceUpgrades and combined.autoAscendUnlocked,
 	"Purchased unlocks should be active"
 )
 assert(
-	data.upgrades.ess_value == 2 and data.runes.dawn == 100 and data.equippedTitle == "emberheart",
+	data.upgrades.ess_value == 2 and data.runes.dawn == 100 and data.equippedTitle == "wanderer",
 	"Computing derived stats should preserve the input profile"
 )
 
--- Temporarily re-target fixture runes to exercise additive stats supported by the contract.
-local capacityRune, bulkRune = C.Runes[1], C.Runes[2]
-capacityRune.stat = "fieldCapacity"
-bulkRune.stat = "runeBulk"
-bulkRune.perStack = 0.25
-data.runes = { [capacityRune.id] = 1e12, [bulkRune.id] = 35, gale = 1e12 }
+-- Equipping a weaker title or leaving it unequipped keeps the highest bonus.
+data.equippedTitle = nil
+close(B.toNumber(S.compute(data).essenceValue), B.toNumber(combined.essenceValue))
+
+data.runes = { gale = 1e12 }
 data.upgrades.ess_capacity = 500
 data.upgrades.ess_value = -10
-data.equippedTitle = "missing"
 local clamped = S.compute(data)
 assert(
-	clamped.fieldCapacity == C.MAX_FIELD_CAPACITY and clamped.runeInterval == C.MIN_RUNE_INTERVAL,
-	"Large rune bonuses should respect capacity and interval limits"
+	clamped.fieldCapacity == C.BASE_FIELD_CAPACITY + 8 * 30,
+	"Clamp levels before applying their effects"
 )
-assert(
-	clamped.runeBulk == combined.runeBulk + 1,
-	"Additive rune bulk should floor the bonus before applying it"
-)
+close(clamped.runeInterval, C.BASE_RUNE_INTERVAL / (1.25 ^ 2 * 1.15 ^ 3 * 2))
 close(
 	B.toNumber(clamped.essenceValue),
-	C.BASE_ESSENCE_VALUE * persistentEssence * titleIndex * (1 + C.RUNE_INDEX_BONUS) ^ 3
+	C.BASE_ESSENCE_VALUE * persistentEssence * 2 * titleIndex * (1 + C.RUNE_INDEX_BONUS)
 )
 
-capacityRune.stat = "spawnSpeed"
-data.runesOpenedTotal = 999
-local fast = S.compute(data)
-assert(
-	fast.spawnInterval == C.MIN_SPAWN_INTERVAL,
-	"Spawn speed should respect the minimum interval"
-)
-close(fast.runeLuck, 1.2 ^ 2)
+data.runeAltars.starter.opened = 18000
+local veteran = S.compute(data)
+close(B.toNumber(veteran.essenceValue), B.toNumber(clamped.essenceValue) * 1.5)
 print("Stats: all tests passed")

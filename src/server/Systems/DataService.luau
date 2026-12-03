@@ -239,7 +239,8 @@ local function join(player: Player, callbacks: Lifecycle)
 		end
 	end
 	if session.memoryOnly then
-		session.data = memoryProfiles[userId] or ProfileSchema.new(os.time())
+		local saved = memoryProfiles[userId]
+		session.data = if saved then ProfileSchema.migrate(saved) else ProfileSchema.new(os.time())
 	end
 	local data = session.data
 	if data and not session.closing and not shuttingDown and player.Parent == Players then

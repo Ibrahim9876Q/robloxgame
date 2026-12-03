@@ -4,21 +4,14 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local World = script.Parent.Parent.World
-local Ambience = require(World.Ambience)
-local AstralField = require(World.AstralField)
-local AuraShrine = require(World.AuraShrine)
+local Budget = require(World.Budget)
 local Build = require(World.Build)
 local Cosmos = require(World.Cosmos)
+local FloorPlazas = require(World.FloorPlazas)
 local Lighting = require(World.Lighting)
 local PaleHollow = require(World.PaleHollow)
-local Rift = require(World.Rift)
-local Routes = require(World.Routes)
-local RuneSanctum = require(World.RuneSanctum)
 local SpawnMonument = require(World.SpawnMonument)
-local StormSpire = require(World.StormSpire)
 local Surfaces = require(World.Surfaces)
-local Terrain = require(World.Terrain)
-local TwilightField = require(World.TwilightField)
 
 local WorldBuilder = {}
 local built = false
@@ -30,32 +23,36 @@ function WorldBuilder.init()
 
 	local world = Instance.new("Folder")
 	world.Name = "World"
+	local persistent = Enum.ModelStreamingMode.Persistent
 	local context: Build.Context = {
 		geometry = Build.folder(world, "Geometry"),
-		fields = Build.model(world, "Fields", Enum.ModelStreamingMode.Persistent),
+		fields = Build.model(world, "Fields", persistent),
 		boards = Build.folder(world, "Boards"),
-		pads = Build.model(world, "Pads", Enum.ModelStreamingMode.Persistent),
+		pads = Build.model(world, "Pads", persistent),
 		gates = Build.folder(world, "Gates"),
-		zones = Build.model(world, "Zones", Enum.ModelStreamingMode.Persistent),
+		zones = Build.model(world, "Zones", persistent),
+		infoBoards = Build.folder(world, "InfoBoards"),
+		runeAltars = Build.model(world, "RuneAltars", persistent),
+		spawns = Build.model(world, "Spawns", persistent),
+		lifts = Build.model(world, "Lifts", persistent),
 	}
 
-	Terrain.build()
-	Routes.build(context)
+	local floors: { Folder } = {}
+	for index, level in FloorPlazas.levels do
+		local geometry = Build.folder(context.geometry, "Floor" .. index)
+		geometry:SetAttribute("Floor", index)
+		floors[index] = geometry
+		FloorPlazas.build(context, geometry, index, level)
+	end
+	FloorPlazas.lift(context, floors, 1, 52, 137)
+	FloorPlazas.lift(context, floors, 2, 163, -23)
 	PaleHollow.build(context, world)
-	RuneSanctum.build(context)
-	AuraShrine.build(context)
-	StormSpire.build(context)
-	TwilightField.build(context)
+	Cosmos.build(context, world, floors)
 	local atmosphere = Lighting.apply(world)
-	Rift.build(context, atmosphere)
-	AstralField.build(context, atmosphere)
-	SpawnMonument.build(context.geometry, atmosphere)
-	-- The existing cliff ambience only applies to the original zone gates.
-	Ambience.build(context, atmosphere)
-	Cosmos.build(context, world)
+	SpawnMonument.build(floors[1], atmosphere)
 	Surfaces.clearTerrain()
 
-	-- The Baseplate template's floor and extra spawn would otherwise survive a Rojo sync.
+	-- Remove the default template's competing floor and spawn point.
 	local baseplate = Workspace:FindFirstChild("Baseplate")
 	if
 		baseplate
@@ -68,6 +65,9 @@ function WorldBuilder.init()
 	local templateSpawn = Workspace:FindFirstChild("SpawnLocation")
 	if templateSpawn and templateSpawn:IsA("SpawnLocation") then
 		templateSpawn.Enabled = false
+	end
+	if RunService:IsStudio() then
+		Budget.audit(world)
 	end
 	world.Parent = Workspace
 	built = true

@@ -24,8 +24,8 @@ local function observatory(island: Ground.Island, center: Vector3)
 		local radial =
 			island.frame:VectorToWorldSpace(Vector3.new(math.cos(angle), 0, math.sin(angle)))
 		local from = center + radial * radius
-		for section = 1, 8 do
-			local latitude = section * math.pi / 16
+		for section = 1, 5 do
+			local latitude = section * math.pi / 10
 			local to = center
 				+ radial * (math.cos(latitude) * radius)
 				+ Vector3.yAxis * (math.sin(latitude) * radius)
@@ -123,7 +123,7 @@ function Constellation.build(_ctx: Build.Context, world: Folder, island: Ground.
 			"Pad Setting",
 			at + Vector3.yAxis * 0.14,
 			4.3,
-			8,
+			6,
 			0.21,
 			0.08,
 			Enum.Material.Neon,

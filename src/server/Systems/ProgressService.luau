@@ -9,9 +9,15 @@ local Types = require(Shared.Types)
 local ProgressService = {}
 local SELECT_INTERVAL = 0.4
 local selectedAt: { [Player]: number } = {}
+local previouslyUnlocked: { [Player]: number } = {}
 local classes: { [string]: Types.ClassDef } = {}
 for _, def in Config.Classes do
 	classes[def.id] = def
+end
+
+function ProgressService.altarUnlocked(player: Player, altarId: string): boolean
+	local data = require(script.Parent.StateService).get(player)
+	return data ~= nil and Formulas.altarUnlocked(data, altarId)
 end
 
 function ProgressService.init()
@@ -20,11 +26,31 @@ function ProgressService.init()
 	local classChanged = Net.event("ClassChanged")
 	local notify = Net.event("Notify")
 
+	local function checkAltars(player: Player, data: Types.PlayerData)
+		local previous = previouslyUnlocked[player]
+		local current = 0
+		for _, def in Config.RuneAltars do
+			local _, _, met = Formulas.requirementProgress(data, def.requirement)
+			if met then
+				local flag = bit32.lshift(1, def.order - 1)
+				current = bit32.bor(current, flag)
+				if previous and bit32.band(previous, flag) == 0 then
+					notify:FireClient(
+						player,
+						{ text = `{def.name} altar unlocked.`, kind = "rare", color = def.color }
+					)
+				end
+			end
+		end
+		previouslyUnlocked[player] = current
+	end
+
 	local function check(player: Player)
 		local data = state.get(player)
 		if not data or player.Parent ~= Players then
 			return
 		end
+		checkAltars(player, data)
 
 		local zonesReady: { Types.ZoneDef }? = nil
 		local classesReady: { Types.ClassDef }? = nil
@@ -113,6 +139,7 @@ function ProgressService.init()
 	local selecting = Net.event("SelectClass").OnServerEvent:Connect(selectClass)
 	local leaving = Players.PlayerRemoving:Connect(function(player)
 		selectedAt[player] = nil
+		previouslyUnlocked[player] = nil
 	end)
 	game:BindToClose(function()
 		loaded:Disconnect()

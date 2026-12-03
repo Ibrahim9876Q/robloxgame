@@ -1,0 +1,120 @@
+--!strict
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+
+export type AltarStats = {
+	rps: number,
+	luck: number,
+	bulk: number,
+	speed: number,
+	interval: number,
+}
+
+local RuneFormulas = {}
+local pools: { [Types.RuneAltarId]: { Types.RuneDef } } = {}
+local milestones: { [Types.RuneAltarId]: { Types.RuneMilestoneDef } } = {}
+local hiddenAt: { [Types.RuneAltarId]: { [string]: number } } = {}
+local LUCK: Types.StatId = "runeLuck"
+local BULK: Types.StatId = "runeBulk"
+local SPEED: Types.StatId = "runeSpeed"
+
+for _, altar in Config.RuneAltars do
+	pools[altar.id] = {}
+	milestones[altar.id] = {}
+	hiddenAt[altar.id] = {}
+end
+for _, rune in Config.Runes do
+	table.insert(pools[rune.altar], rune)
+	hiddenAt[rune.altar][rune.id] = 0
+end
+for _, def in Config.RuneMilestones do
+	if def.kind == "unlockRune" and def.runeId then
+		hiddenAt[def.altar][def.runeId] = def.opened
+	end
+end
+for _, pool in pools do
+	table.sort(pool, function(a, b)
+		return if a.chance == b.chance then a.order > b.order else a.chance > b.chance
+	end)
+end
+
+function RuneFormulas.isAltarStat(stat: Types.StatId): boolean
+	return stat == LUCK or stat == BULK or stat == SPEED
+end
+
+for _, def in Config.RuneMilestones do
+	if def.stat and RuneFormulas.isAltarStat(def.stat) then
+		table.insert(milestones[def.altar], def)
+	end
+end
+
+local function uncapped(boost: Types.RuneBoost, count: number): number
+	local bonus = boost.perStack * math.sqrt(math.max(0, count))
+	return if boost.kind == "add" then math.floor(bonus) else 1 + bonus
+end
+
+function RuneFormulas.runeBoost(_def: Types.RuneDef, boost: Types.RuneBoost, count: number): number
+	return math.min(boost.cap, uncapped(boost, count))
+end
+
+function RuneFormulas.runeBoostCapped(
+	_def: Types.RuneDef,
+	boost: Types.RuneBoost,
+	count: number
+): boolean
+	return uncapped(boost, count) >= boost.cap
+end
+
+function RuneFormulas.runeUnlocked(
+	altarId: Types.RuneAltarId,
+	runeId: string,
+	opened: number
+): boolean
+	local requirement = hiddenAt[altarId][runeId]
+	return requirement ~= nil and opened >= requirement
+end
+
+function RuneFormulas.rollRune(
+	altarId: Types.RuneAltarId,
+	luck: number,
+	rng: Random,
+	opened: number?
+): string
+	local pool = pools[altarId]
+	for index = 1, #pool - 1 do
+		local def = pool[index]
+		if RuneFormulas.runeUnlocked(altarId, def.id, opened or 0) then
+			local probability = math.min(1, luck / def.chance)
+			if probability == 1 or (probability > 0 and rng:NextNumber() < probability) then
+				return def.id
+			end
+		end
+	end
+	return pool[#pool].id
+end
+
+function RuneFormulas.altarStats(
+	data: Types.PlayerData,
+	altarId: Types.RuneAltarId,
+	base: { [Types.StatId]: number }
+): AltarStats
+	local progress = data.runeAltars[altarId]
+	local opened = if progress then progress.opened else 0
+	local luck, bulk, speed = base[LUCK], base[BULK], base[SPEED]
+	for _, def in milestones[altarId] do
+		if opened >= def.opened then
+			if def.stat == "runeLuck" then
+				luck = if def.kind == "mult" then luck * def.amount else luck + def.amount
+			elseif def.stat == "runeBulk" then
+				bulk = if def.kind == "mult" then bulk * def.amount else bulk + def.amount
+			elseif def.stat == "runeSpeed" then
+				speed = if def.kind == "mult" then speed * def.amount else speed + def.amount
+			end
+		end
+	end
+	bulk = math.max(Config.BASE_RUNE_BULK, math.floor(bulk))
+	local interval = math.max(Config.MIN_RUNE_INTERVAL, Config.BASE_RUNE_INTERVAL / speed)
+	return { rps = bulk / interval, luck = luck, bulk = bulk, speed = speed, interval = interval }
+end
+
+return RuneFormulas

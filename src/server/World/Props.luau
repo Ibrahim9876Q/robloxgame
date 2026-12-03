@@ -3,6 +3,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
+local ModelKit = require(script.Parent.ModelKit)
 
 local Props = {}
 local FROST_GLASS = Color3.fromRGB(158, 195, 227)
@@ -10,6 +11,15 @@ local PALE_CRYSTAL = Color3.fromRGB(192, 210, 228)
 local FAINT_ICE = Color3.fromRGB(161, 211, 245)
 
 function Props.rock(parent: Instance, position: Vector3, scale: number, rng: Random)
+	local packed = ModelKit.place(
+		"Rock",
+		CFrame.new(position) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0),
+		scale
+	)
+	if packed then
+		packed.Parent = parent
+		return
+	end
 	for index = 1, 3 do
 		local offset = Vector3.new(
 			rng:NextNumber(-1.5, 1.5),
@@ -46,7 +56,7 @@ function Props.shard(
 	frame: CFrame,
 	material: Enum.Material,
 	color: Color3
-)
+): (Part, WedgePart)
 	local pose = CFrame.new(position) * frame
 	local tip = pose * CFrame.new(0, height * 0.77, 0)
 	local prism = Build.part(
@@ -57,8 +67,7 @@ function Props.shard(
 		material,
 		color
 	)
-	prism.CastShadow = height >= 8 and material ~= Enum.Material.Neon
-	Build.wedge(
+	local facet = Build.wedge(
 		parent,
 		"Crystal Facet",
 		Vector3.new(width, height * 0.26, width),
@@ -66,6 +75,7 @@ function Props.shard(
 		material,
 		color
 	)
+	return prism, facet
 end
 
 local function crystalLeaf(
@@ -107,10 +117,15 @@ function Props.crystalTree(parent: Instance, base: Vector3, height: number, rng:
 		rng:NextNumber(-0.18, 0.18)
 	)
 	local trunk = CFrame.new(base) * leaning
+	local packed = ModelKit.place("CrystalTree", trunk, height / 11)
+	if packed then
+		packed.Parent = parent
+		return
+	end
 	Props.shard(parent, base, height, height * 0.11, leaning, Enum.Material.Marble, Build.bone)
 
-	for index = 1, 5 do
-		local azimuth = 2 * math.pi * index / 5 + rng:NextNumber(-0.25, 0.25)
+	for index = 1, 3 do
+		local azimuth = 2 * math.pi * index / 3 + rng:NextNumber(-0.25, 0.25)
 		local radial = Vector3.new(math.cos(azimuth), 0, math.sin(azimuth))
 		local rootTip = base + radial * height * 0.2 + Vector3.new(0, 0.18, 0)
 		Build.stroke(
@@ -139,30 +154,32 @@ function Props.crystalTree(parent: Instance, base: Vector3, height: number, rng:
 			Enum.Material.Marble,
 			Build.bone
 		)
-		for leaf = 1, 3 do
-			local spin = azimuth + leaf * math.pi / 2.7
-			local crown = branchEnd
-				+ Vector3.new(math.cos(spin), 0, math.sin(spin)) * height * 0.051
-			local length = height * rng:NextNumber(0.1, 0.23)
-			local width = height * 0.043
-			local pose = CFrame.new(crown) * CFrame.Angles(0.62, spin, 0.29 * leaf)
-			crystalLeaf(parent, pose, length, width, leaf ~= 2)
-			if leaf == 1 and index % 2 == 1 then
-				iceTip(parent, pose, length, width)
-			end
-		end
+		local length = height * rng:NextNumber(0.21, 0.32)
+		local width = height * 0.064
+		local pose = CFrame.new(branchEnd) * CFrame.Angles(0.62, azimuth, 0.28)
+		crystalLeaf(parent, pose, length, width, index ~= 2)
+		iceTip(parent, pose, length, width)
 	end
 	local crownPose = trunk * CFrame.new(0, height * 0.83, 0)
-	local crown = crystalLeaf(parent, crownPose, height * 0.22, height * 0.055, true)
+	crystalLeaf(parent, crownPose, height * 0.22, height * 0.055, true)
 	iceTip(parent, crownPose, height * 0.22, height * 0.055)
-	local light = Build.pointLight(crown, FAINT_ICE, math.clamp(height * 0.66, 9, 17), 0.55)
-	light.Name = "Soft Crystal Crown"
 end
 
 function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boolean?)
 	local frame = CFrame.new(base)
 	local spread = math.max(accent.R, accent.G, accent.B) - math.min(accent.R, accent.G, accent.B)
 	local glow = if spread < 0.14 then Color3.fromRGB(255, 218, 157) else accent
+	local packed = ModelKit.place("Lantern", frame)
+	if packed then
+		ModelKit.tint(packed, glow, accent)
+		if lit then
+			local mount =
+				Build.anchor(packed, "Lamp Socket", Vector3.one, frame * CFrame.new(0, 3, 0))
+			Build.pointLight(mount, glow, 21, 1.7)
+		end
+		packed.Parent = parent
+		return
+	end
 	Build.part(
 		parent,
 		"Lantern Foot",
@@ -196,19 +213,15 @@ function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boo
 		glow
 	)
 	CollectionService:AddTag(glass, "FxLantern")
-	for _, x in { -0.5, 0.5 } do
-		for _, z in { -0.5, 0.5 } do
-			if lit or x == z then
-				Build.part(
-					parent,
-					"Lantern Cage",
-					Vector3.new(0.12, 1.15, 0.12),
-					frame * CFrame.new(x, 3, z),
-					Enum.Material.Metal,
-					Build.slate
-				)
-			end
-		end
+	for _, side in { -1, 1 } do
+		Build.part(
+			parent,
+			"Lantern Cage",
+			Vector3.new(0.12, 1.15, 0.12),
+			frame * CFrame.new(side * 0.48, 3, side * 0.48),
+			Enum.Material.Metal,
+			Build.slate
+		)
 	end
 	Build.part(
 		parent,

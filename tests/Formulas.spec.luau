@@ -5,7 +5,12 @@ type Big = { m: number, e: number }
 type Upgrade = { id: string, baseCost: number, costGrowth: number, maxLevel: number }
 type Roll = { id: string, chance: number }
 type TestRng = { NextNumber: (TestRng) -> number }
-type Profile = { ascensions: number, essenceThisAscension: Big, zones: { [string]: boolean } }
+type Profile = {
+	ascensions: number,
+	transcendences: number,
+	essenceThisAscension: Big,
+	zones: { [string]: boolean },
+}
 type OfflineStats = {
 	essenceValue: Big,
 	spawnInterval: number,
@@ -30,14 +35,12 @@ local F = (Modules.Formulas :: unknown) :: {
 	shardGain: (Profile, number?) -> Big,
 	aetherGain: (Profile, number?) -> Big,
 	essenceTier: (number) -> number,
-	runeBoost: ({ stat: string, perStack: number }, number) -> number,
-	rollRune: (number, TestRng) -> string,
+	ascendRequirement: (number, number?) -> Big,
 	rollTitle: (number, TestRng) -> string,
 	offlineEarnings: (Profile, OfflineStats, number) -> Big,
 }
 local C = (Modules.Config :: unknown) :: {
 	Upgrades: { Upgrade },
-	Runes: { Roll },
 	Titles: { Roll },
 	EssenceTiers: { { index: number, ascensionsRequired: number } },
 	ASCEND_REQUIREMENT: number,
@@ -124,8 +127,12 @@ for _, def in C.Upgrades do
 	end
 end
 
-local data: Profile =
-	{ ascensions = 0, essenceThisAscension = B.new(0), zones = { pale_hollow = true } }
+local data: Profile = {
+	ascensions = 0,
+	transcendences = 0,
+	essenceThisAscension = B.new(0),
+	zones = { pale_hollow = true },
+}
 close(F.shardGain(data), B.new(0))
 data.essenceThisAscension = B.new(C.ASCEND_REQUIREMENT)
 local thresholdShards =
@@ -160,22 +167,19 @@ for i, tier in C.EssenceTiers do
 		)
 	end
 end
-assert(
-	F.runeBoost({ stat = "runeBulk", perStack = 0.25 }, 35) == 1,
-	"Rune bulk should floor the bonus"
-)
-assert(
-	F.runeBoost({ stat = "collectRange", perStack = 0.25 }, 64) == 2,
-	"Collect range should gain an additive bonus"
-)
-assert(
-	F.runeBoost({ stat = "essenceMult", perStack = 0.25 }, 64) == 3,
-	"Essence multiplier should include its base of one"
-)
-assert(
-	F.runeBoost({ stat = "essenceMult", perStack = 0.25 }, 0) == 1,
-	"Unowned runes should leave multipliers unchanged"
-)
+close(F.ascendRequirement(0), B.new(C.ASCEND_REQUIREMENT))
+local lastCost, lastRatio = B.log10(F.ascendRequirement(0)), 0
+for ascensions = 1, 30 do
+	local cost = B.log10(F.ascendRequirement(ascensions))
+	assert(cost > lastCost)
+	if ascensions ~= 4 then
+		assert(cost - lastCost > lastRatio, `Ascension growth slowed at {ascensions}`)
+	end
+	lastRatio = cost - lastCost
+	lastCost = cost
+end
+assert(B.log10(F.ascendRequirement(200)) > 308)
+assert(B.lt(F.ascendRequirement(0), F.ascendRequirement(0, 1)))
 
 local function rng(values: { number }): TestRng
 	local index = 0
@@ -203,7 +207,6 @@ local function checkRolls(list: { Roll }, roll: (number, TestRng) -> string)
 		"A probability of one should guarantee the rarest result"
 	)
 end
-checkRolls(C.Runes, F.rollRune)
 checkRolls(C.Titles, F.rollTitle)
 
 local stats = { essenceValue = B.new(4), spawnInterval = 2, spawnAmount = 3, fieldCapacity = 2 }

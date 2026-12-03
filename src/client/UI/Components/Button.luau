@@ -44,7 +44,8 @@ function Button.new(
 	position: UDim2,
 	accent: Color3,
 	activate: () -> (),
-	maxText: number?
+	maxText: number?,
+	dockStyle: boolean?
 ): Button
 	local root = Instance.new("TextButton")
 	root.Name = "Action"
@@ -88,14 +89,15 @@ function Button.new(
 	local hovered = false
 	local pressing = false
 	local motion: Tween? = nil
+	local tilt: Tween? = nil
 	local sweep: Tween? = nil
 	local currentAccent = accent
 
 	local function paint()
 		local tint = if enabled then Theme.vivid(currentAccent) else Theme.line
 		gradient.Color = ColorSequence.new(
-			tint:Lerp(Theme.raised, if enabled then 0.55 else 0.86),
-			tint:Lerp(Theme.ink, if enabled then 0.84 else 0.94)
+			tint:Lerp(Theme.raised, if not enabled then 0.86 elseif dockStyle then 0.16 else 0.55),
+			tint:Lerp(Theme.ink, if not enabled then 0.94 elseif dockStyle then 0.64 else 0.84)
 		)
 		stroke.Color = tint:Lerp(WHITE, 0.18)
 		stroke.Transparency = if enabled then (if hovered then 0.02 else 0.24) else 0.63
@@ -106,12 +108,23 @@ function Button.new(
 		if motion then
 			motion:Cancel()
 		end
+		if tilt then
+			tilt:Cancel()
+		end
 		if Theme.reduced() then
 			scale.Scale = 1
+			root.Rotation = 0
 			return
 		end
 		local goal = if not enabled then 1 elseif down then 0.93 elseif hovered then 1.045 else 1
 		motion = Theme.tween(scale, if down then Theme.quick else Theme.pop, { Scale = goal })
+		if dockStyle then
+			tilt = Theme.tween(
+				root,
+				Theme.quick,
+				{ Rotation = if enabled and hovered and not down then -5 else 0 }
+			)
+		end
 	end
 
 	local function shine()
@@ -176,6 +189,11 @@ function Button.new(
 		end
 		if sweep then
 			sweep:Cancel()
+		end
+	end)
+	scope.onDestroy(function()
+		if tilt then
+			tilt:Cancel()
 		end
 	end)
 

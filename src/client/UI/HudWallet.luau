@@ -31,15 +31,15 @@ function HudWallet.mount(root: Frame): (Types.ClientState, Types.ZoneId?) -> ()
 	local wallet = Gui.frame(
 		root,
 		"LocalCurrencies",
-		UDim2.fromScale(0.25, 0.54),
-		UDim2.fromScale(0.015, 0.21)
+		UDim2.fromScale(0.27, 0.46),
+		UDim2.fromScale(0.015, 0.029)
 	)
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(250, 10000)
+	limit.MaxSize = Vector2.new(232, 10000)
 	limit.Parent = wallet
 	local list = Gui.list(wallet, 6)
 	list.VerticalAlignment = Enum.VerticalAlignment.Top
-	local pills: { [Types.CurrencyId]: Pill.Pill } = {}
+	local pills: { [Types.CurrencyId]: Pill.Pill? } = {}
 	local allPills: { [Types.CurrencyId]: Pill.Pill } = {}
 	local group = Instance.new("CanvasGroup")
 	group.Name = "CurrencyDrawer"
@@ -75,11 +75,6 @@ function HudWallet.mount(root: Frame): (Types.ClientState, Types.ZoneId?) -> ()
 	Gui.list(scroll, 7)
 
 	for _, def in Config.Currencies do
-		local localPill = Pill.new(wallet, def)
-		localPill.root.Size = UDim2.fromScale(1, 0.36)
-		Gui.aspect(localPill.root, 4.35)
-		localPill.root.Visible = def.id == "essence"
-		pills[def.id] = localPill
 		local fullPill = Pill.new(scroll, def)
 		allPills[def.id] = fullPill
 	end
@@ -100,7 +95,18 @@ function HudWallet.mount(root: Frame): (Types.ClientState, Types.ZoneId?) -> ()
 			local id: Types.CurrencyId = def.id
 			local pill = pills[id]
 			local show = id == "essence" or (visible ~= nil and table.find(visible, id) ~= nil)
-			pill.root.Visible = show
+			if show and not pill then
+				local created = Pill.new(wallet, def)
+				created.root.Size = UDim2.fromScale(1, 0.36)
+				created.root.LayoutOrder = if id == "essence" then 0 else def.order
+				Gui.aspect(created.root, 4.35)
+				pills[id] = created
+				pill = created
+			elseif pill and not show then
+				pill.root:Destroy()
+				pills[id] = nil
+				pill = nil
+			end
 			if show or opened then
 				local balance = data.currencies[id]
 				local accent = Theme.currencyColor(id, stats.essenceTier)
@@ -115,7 +121,7 @@ function HudWallet.mount(root: Frame): (Types.ClientState, Types.ZoneId?) -> ()
 						)
 						.. "/s"
 				end
-				if show then
+				if pill then
 					pill.set(balance, accent, rateText, data.settings.reducedEffects)
 				end
 				if opened then
@@ -126,7 +132,7 @@ function HudWallet.mount(root: Frame): (Types.ClientState, Types.ZoneId?) -> ()
 	end
 
 	local function drawerPosition(offset: number): UDim2
-		return UDim2.new(0.015, wallet.AbsoluteSize.X + 9 + offset, 0.20, 0)
+		return UDim2.new(0.015, wallet.AbsoluteSize.X + 9 + offset, 0.15, 0)
 	end
 
 	local plus: Icons.Icon? = nil

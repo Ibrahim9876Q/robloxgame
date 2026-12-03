@@ -15,7 +15,7 @@ local Space = {
 	-- needs xpBase * xpGrowth^level. At maxLevel the stage can Evolve: level -> 0, stage + 1,
 	-- grants quasarCores and opens the next ring of the galaxy tree.
 	GALAXY_STAGES = table.freeze({
-		{ name = "Dust Cloud", maxLevel = 10, xpBase = 16, xpGrowth = 1.28, quasar = 1 },
+		{ name = "Dust Cloud", maxLevel = 10, xpBase = 55, xpGrowth = 1.37, quasar = 1 },
 		{ name = "Protostar Nebula", maxLevel = 15, xpBase = 300, xpGrowth = 1.22, quasar = 3 },
 		{ name = "Spiral Galaxy", maxLevel = 20, xpBase = 9e4, xpGrowth = 1.22, quasar = 8 },
 		{ name = "Quasar Heart", maxLevel = 25, xpBase = 1.5e6, xpGrowth = 1.20, quasar = 20 },

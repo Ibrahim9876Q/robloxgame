@@ -1,157 +1,235 @@
 --!strict
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Types = require(ReplicatedStorage.Shared.Types)
+local Types = require(game:GetService("ReplicatedStorage").Shared.Types)
+local Astral = require(script.Parent.AstralField)
+local Aura = require(script.Parent.AuraShrine)
 local Build = require(script.Parent.Build)
-local Bridges = require(script.Parent.CosmosBridges)
-local Ground = require(script.Parent.CosmosGround)
-local Courts = require(script.Parent.CosmosCourts)
-local IslandLighting = require(script.Parent.CosmosLighting)
-local Scenery = require(script.Parent.CosmosScenery)
 local Comet = require(script.Parent.CometReach)
 local Constellation = require(script.Parent.ConstellationPeak)
+local Courts = require(script.Parent.CosmosCourts)
+local FloorPlazas = require(script.Parent.FloorPlazas)
+local Ground = require(script.Parent.CosmosGround)
 local Lunar = require(script.Parent.LunarCrater)
 local Nebula = require(script.Parent.NebulaDrift)
+local Rift = require(script.Parent.Rift)
+local Routes = require(script.Parent.Routes)
+local RuneSanctum = require(script.Parent.RuneSanctum)
+local Scenery = require(script.Parent.CosmosScenery)
 local Solar = require(script.Parent.SolarArray)
 local Starfall = require(script.Parent.StarfallIsle)
+local Storm = require(script.Parent.StormSpire)
+local Twilight = require(script.Parent.TwilightField)
 local Void = require(script.Parent.VoidSingularity)
 
 type Site = {
-	zone: Types.ZoneId,
-	tree: Types.TreeId,
+	id: Build.ZoneId,
+	build: (Build.Context, Folder, Ground.Island) -> (),
+	tree: Types.TreeId?,
 	angle: number,
 	distance: number,
-	height: number,
 	radius: number,
-	regionTurn: number?,
-	stone: Color3,
-	material: Enum.Material,
-	lightScale: number?,
-	build: (Build.Context, Folder, Ground.Island) -> (),
+	spawn: Vector2,
+	target: Vector2,
+	info: { { id: string, x: number, z: number, targetX: number, targetZ: number } }?,
 }
 
 local Cosmos = {}
 
--- Bearings fan out through the gaps between the four gated roads. The north gap
--- between Starfall and Constellation keeps the Rift and Astral stair entirely clear.
-local SITES: { Site } = {
+local sites: { Site } = {
 	{
-		zone = "starfall_isle",
-		tree = "galaxy",
-		angle = -60,
-		distance = 438,
-		height = 56,
-		radius = 111,
-		stone = Color3.fromRGB(126, 118, 105),
-		material = Enum.Material.Slate,
-		lightScale = 0.55,
+		id = "rune_sanctum",
+		build = RuneSanctum.build,
+		angle = -90,
+		distance = 220,
+		radius = 71,
+		spawn = Vector2.new(0, 43),
+		target = Vector2.new(-15, -5),
+	},
+	{
+		id = "aura_shrine",
+		build = Aura.build,
+		angle = 180,
+		distance = 212,
+		radius = 66,
+		spawn = Vector2.new(0, 35),
+		target = Vector2.zero,
+	},
+	{
+		id = "storm_spire",
+		build = Storm.build,
+		angle = -12,
+		distance = 260,
+		radius = 70,
+		spawn = Vector2.new(0, 36),
+		target = Vector2.new(0, 5),
+	},
+	{
+		id = "starfall_isle",
 		build = Starfall.build,
+		tree = "galaxy",
+		angle = -72,
+		distance = 304,
+		radius = 114,
+		spawn = Vector2.new(-14, 67),
+		target = Vector2.new(-43, 8),
+		info = {
+			{ id = "galaxy", x = -72, z = 17, targetX = -44, targetZ = 18 },
+			{ id = "stars", x = -26, z = -23, targetX = -18, targetZ = -12 },
+		},
 	},
 	{
-		zone = "lunar_crater",
-		tree = "lunar",
-		angle = -24,
-		distance = 448,
-		height = 76,
-		radius = 109,
-		stone = Color3.fromRGB(150, 157, 172),
-		material = Enum.Material.Sandstone,
-		lightScale = 0.68,
+		id = "twilight_field",
+		build = Twilight.build,
+		angle = -132,
+		distance = 261,
+		radius = 77,
+		spawn = Vector2.new(0, 49),
+		target = Vector2.new(0, -8),
+	},
+	{
+		id = "lunar_crater",
 		build = Lunar.build,
-	},
-	{
-		zone = "nebula_drift",
-		tree = "nebula",
-		angle = 28,
-		distance = 440,
-		height = 96,
-		radius = 114,
-		regionTurn = 18,
-		stone = Color3.fromRGB(157, 119, 170),
-		material = Enum.Material.Limestone,
-		build = Nebula.build,
-	},
-	{
-		zone = "comet_reach",
-		tree = "comet",
-		angle = 64,
-		distance = 450,
-		height = 115,
+		tree = "lunar",
+		angle = 168,
+		distance = 300,
 		radius = 112,
-		stone = Color3.fromRGB(143, 181, 213),
-		material = Enum.Material.Glacier,
+		spawn = Vector2.new(-14, 62),
+		target = Vector2.new(-49, 18),
+		info = { { id = "moon", x = -38, z = 42, targetX = -20, targetZ = 53 } },
+	},
+	{
+		id = "comet_reach",
 		build = Comet.build,
-	},
-	{
-		zone = "solar_array",
-		tree = "solar",
-		angle = 116,
-		distance = 443,
-		height = 134,
-		radius = 115,
-		regionTurn = 18,
-		stone = Color3.fromRGB(181, 143, 103),
-		material = Enum.Material.Sandstone,
-		build = Solar.build,
-	},
-	{
-		zone = "void_singularity",
-		tree = "void",
-		angle = 153,
-		distance = 448,
-		height = 105,
-		radius = 113,
-		stone = Color3.fromRGB(136, 121, 162),
-		material = Enum.Material.Limestone,
-		build = Void.build,
-	},
-	{
-		zone = "constellation_peak",
-		tree = "constellation",
-		angle = 219,
-		distance = 445,
-		height = 138,
+		tree = "comet",
+		angle = 108,
+		distance = 302,
 		radius = 114,
-		stone = Color3.fromRGB(136, 167, 190),
-		material = Enum.Material.Marble,
+		spawn = Vector2.new(-12, 64),
+		target = Vector2.new(-52, 18),
+		info = { { id = "comets", x = -49, z = 51, targetX = -22, targetZ = 62 } },
+	},
+	{
+		id = "rift",
+		build = Rift.build,
+		angle = 48,
+		distance = 258,
+		radius = 68,
+		spawn = Vector2.new(0, 39),
+		target = Vector2.new(0, -20),
+	},
+	{
+		id = "astral_field",
+		build = Astral.build,
+		angle = -163,
+		distance = 247,
+		radius = 88,
+		spawn = Vector2.new(-11, 62),
+		target = Vector2.new(0, 19),
+	},
+	{
+		id = "solar_array",
+		build = Solar.build,
+		tree = "solar",
+		angle = -91,
+		distance = 282,
+		radius = 116,
+		spawn = Vector2.new(-14, 62),
+		target = Vector2.new(-48, -13),
+		info = { { id = "solar", x = -36, z = 27, targetX = -21, targetZ = 49 } },
+	},
+	{
+		id = "nebula_drift",
+		build = Nebula.build,
+		tree = "nebula",
+		angle = -19,
+		distance = 283,
+		radius = 115,
+		spawn = Vector2.new(-14, 62),
+		target = Vector2.new(-45, -14),
+		info = { { id = "nebula", x = -38, z = 41, targetX = -18, targetZ = 56 } },
+	},
+	{
+		id = "void_singularity",
+		build = Void.build,
+		tree = "void",
+		angle = 53,
+		distance = 275,
+		radius = 114,
+		spawn = Vector2.new(-14, 62),
+		target = Vector2.new(-42, 2),
+		info = { { id = "void", x = -33, z = 22, targetX = -26, targetZ = 40 } },
+	},
+	{
+		id = "constellation_peak",
 		build = Constellation.build,
+		tree = "constellation",
+		angle = 125,
+		distance = 280,
+		radius = 114,
+		spawn = Vector2.new(-14, 68),
+		target = Vector2.new(-46, -13),
+		info = { { id = "constellation", x = -12, z = 17, targetX = -14, targetZ = 38 } },
 	},
 }
 
-function Cosmos.build(ctx: Build.Context, world: Folder)
-	local islands = Build.folder(ctx.geometry, "Space Islands")
-	local bridges = Build.folder(ctx.geometry, "Light Bridges")
+function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 	local trees = Build.model(world, "Trees", Enum.ModelStreamingMode.Persistent)
-	for index, site in SITES do
+	for index, site in sites do
+		local zone = Build.zone(site.id)
+		local level = FloorPlazas.levels[zone.floor]
+		local parent = floors[zone.floor]
 		local angle = math.rad(site.angle)
 		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local center = direction * site.distance + Vector3.yAxis * site.height
-		local frame = CFrame.lookAt(center, center + direction)
-		local definition = Build.zone(site.zone)
+		local center = level.center + direction * site.distance
 		local island: Ground.Island = {
-			geometry = Build.model(islands, site.zone, Enum.ModelStreamingMode.Default),
-			frame = frame,
-			accent = definition.accent,
-			stone = site.stone,
-			material = site.material,
+			geometry = Build.model(parent, site.id, Enum.ModelStreamingMode.Default),
+			frame = CFrame.lookAt(center, center + direction),
+			accent = zone.accent,
+			stone = level.stone:Lerp(zone.accent, 0.14),
+			material = if zone.floor == 2 then Enum.Material.Slate else Enum.Material.Marble,
 			radius = site.radius,
 		}
-		-- Align the region's corners away from the nearest neighboring island.
-		local regionFrame = frame * CFrame.Angles(0, -math.rad(site.regionTurn or 0), 0)
-		Build.anchor(
-			ctx.zones,
-			site.zone,
-			Vector3.new(site.radius * 2, 62, site.radius * 2),
-			regionFrame * CFrame.new(0, 27, 0)
+		island.geometry:SetAttribute("Floor", zone.floor)
+		local frame = island.frame
+		Build.region(
+			ctx,
+			site.id,
+			frame * CFrame.new(0, 27, 0),
+			Vector3.new(site.radius * 2, 62, site.radius * 2)
 		)
-		local seed = 6029 + index * 1327
-		Ground.build(island, seed)
-		Courts.build(island, trees, site.tree, definition.name)
-		Scenery.build(island, site.tree, seed)
-		IslandLighting.build(island, site.lightScale or 1)
+		Build.spawn(
+			ctx,
+			site.id,
+			Ground.at(island, site.spawn.X, 0.12, site.spawn.Y),
+			Ground.at(island, site.target.X, 0, site.target.Y)
+		)
+		Ground.build(island, 6029 + index * 1327)
+		if site.tree then
+			Courts.build(island, trees, site.tree, zone.name)
+			local tree = trees:FindFirstChild(site.tree)
+			if tree then
+				tree:SetAttribute("Floor", zone.floor)
+			end
+		end
 		site.build(ctx, world, island)
-		Bridges.build(ctx, bridges, island, definition)
+		if site.id == "starfall_isle" then
+			RuneSanctum.altar(ctx, island, "prime", -34, 49, -64)
+		elseif site.id == "constellation_peak" then
+			RuneSanctum.altar(ctx, island, "celestial", -50, 43, -74)
+		end
+		if site.info then
+			for _, board in site.info do
+				Build.info(
+					ctx,
+					board.id,
+					Ground.at(island, board.x, 0, board.z),
+					Ground.at(island, board.targetX, 0, board.targetZ),
+					island.accent
+				)
+			end
+		end
+		Scenery.build(island, zone.floor, index)
+		Routes.connect(ctx, parent, level.center, level.radius, island, site.id, level.color)
 	end
 end
 

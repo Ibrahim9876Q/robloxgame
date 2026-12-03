@@ -1,0 +1,131 @@
+--!strict
+local RunService = game:GetService("RunService")
+local Scope = require(script.Parent.Scope)
+local WorldContext = require(script.Parent.WorldContext)
+
+local WorldGuiBudget = {
+	ENABLE_RANGE = 120,
+	DESTROY_RANGE = 180,
+	REFRESH = 0.2,
+}
+
+local LIMIT = 3000
+local WORLD_LIMIT = 1500 -- Leave space for the active menu, HUD, toasts and effects.
+local EFFECT_HEADROOM = 200
+local REPLACE_MARGIN = 24
+type Allocation = { cost: number, anchor: BasePart }
+local allocations: { [LayerCollector]: Allocation } = {}
+local mountedCost = 0
+local available = WORLD_LIMIT
+
+local function release(gui: LayerCollector)
+	local allocation = allocations[gui]
+	if allocation then
+		mountedCost -= allocation.cost
+		allocations[gui] = nil
+	end
+end
+
+local function makeRoom(cost: number, cutoff: number, position: Vector3): boolean
+	local distant: { { gui: LayerCollector, distance: number } } = {}
+	local recoverable = 0
+	for other, allocation in allocations do
+		local origin = allocation.anchor
+		local distance = if origin:IsDescendantOf(workspace)
+			then (origin.Position - position).Magnitude
+			else math.huge
+		if distance > cutoff then
+			table.insert(distant, { gui = other, distance = distance })
+			recoverable += allocation.cost
+		end
+	end
+	if mountedCost + cost - recoverable > available then
+		return false
+	end
+	table.sort(distant, function(a, b)
+		return a.distance > b.distance
+	end)
+	for _, other in distant do
+		release(other.gui)
+		other.gui:Destroy()
+		if mountedCost + cost <= available then
+			break
+		end
+	end
+	return true
+end
+
+function WorldGuiBudget.attach(
+	gui: LayerCollector,
+	playerGui: PlayerGui,
+	anchor: BasePart,
+	position: Vector3
+): boolean
+	local cost = 1 + #gui:GetDescendants()
+	if mountedCost + cost > available then
+		local cutoff = math.min(
+			(anchor.Position - position).Magnitude + REPLACE_MARGIN,
+			WorldGuiBudget.ENABLE_RANGE
+		)
+		if not makeRoom(cost, cutoff, position) then
+			return false
+		end
+	end
+	mountedCost += cost
+	allocations[gui] = { cost = cost, anchor = anchor }
+	gui.Destroying:Once(function()
+		release(gui)
+	end)
+	gui.Parent = playerGui
+	return true
+end
+
+function WorldGuiBudget.detach(gui: LayerCollector)
+	release(gui)
+	gui:Destroy()
+end
+
+function WorldGuiBudget.fit(playerGui: PlayerGui, player: Player)
+	local screenCost = math.max(0, #playerGui:GetDescendants() - mountedCost)
+	available = math.clamp(LIMIT - EFFECT_HEADROOM - screenCost, 0, WORLD_LIMIT)
+	if mountedCost > available then
+		makeRoom(0, -1, WorldContext.position(player) or Vector3.zero)
+	end
+end
+
+function WorldGuiBudget.observe(playerGui: PlayerGui, player: Player)
+	if not RunService:IsStudio() then
+		return
+	end
+	local scope = Scope.new(playerGui)
+	local peaks: { [number]: number } = {}
+	local elapsed = 0
+	local peak = 0
+	local overBudget = false
+	scope.add(RunService.Heartbeat:Connect(function(delta)
+		elapsed += delta
+		if elapsed < 1 then
+			return
+		end
+		elapsed = 0
+		local count = #playerGui:GetDescendants()
+		local position = WorldContext.position(player)
+		local zone = if position then WorldContext.zoneAt(position) else nil
+		local over = count > LIMIT
+		playerGui:SetAttribute("Phase9GuiCount", count)
+		if count > peak then
+			peak = count
+			playerGui:SetAttribute("Phase9GuiPeak", peak)
+		end
+		if zone and count > (peaks[zone.floor] or 0) then
+			peaks[zone.floor] = count
+			playerGui:SetAttribute("Phase9GuiFloor" .. zone.floor .. "Peak", count)
+		end
+		if over and not overBudget then
+			warn(string.format("[Phase 9 GUI] %d PlayerGui descendants, budget %d", count, LIMIT))
+		end
+		overBudget = over
+	end))
+end
+
+return WorldGuiBudget

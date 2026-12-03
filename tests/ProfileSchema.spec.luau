@@ -22,9 +22,9 @@ local legacy = {
 	ascensions = 12,
 	transcendences = 3,
 	zones = { pale_hollow = true, astral_field = true, aura_shrine = true },
-	runes = { dawn = 17654, storm = 12 },
-	runesOpenedTotal = 17666,
-	titles = { emberheart = 2 },
+	runes = { dawn = 17654, storm = 12, void = 3, astral = 2, primordial = 1 },
+	runesOpenedTotal = 17672,
+	titles = { emberheart = 2, starforged = 1, primordial = 0, retired = 31 },
 	equippedTitle = "emberheart",
 	titleRolls = 265,
 	settings = { autoRoll = true, reducedEffects = true, hideOtherAuras = false, autoAscend = true },
@@ -56,7 +56,9 @@ local function same(expected: unknown, actual: unknown)
 end
 
 local migrated = assert(Schema.migrate(legacy), "The actual v1 save shape should migrate")
-assert(migrated.schemaVersion == 2 and legacy.schemaVersion == 1)
+assert(migrated.schemaVersion == 3 and legacy.schemaVersion == 1)
+assert(next(migrated.runeAltars) == nil)
+assert(migrated.bestTitleRank == Modules.Formulas.titleRank("starforged"))
 for key, value in legacy :: { [string]: unknown } do
 	if key ~= "schemaVersion" then
 		same(value, ((migrated :: unknown) :: { [string]: unknown })[key])
@@ -85,24 +87,41 @@ migrated.counters.starsCollected = 25
 migrated.galaxy = { stage = 2, level = 3, xp = B.new(15) }
 assert(next(second.trees) == nil and second.classId == "wanderer" and next(second.counters) == nil)
 
+local version2 = (table.clone(migrated) :: unknown) :: { [string]: unknown }
+version2.schemaVersion = 2
+version2.runeAltars = nil
+version2.bestTitleRank = nil
+local upgraded = assert(Schema.migrate(version2), "A Phase 8 profile should load")
+assert(upgraded.schemaVersion == 3 and next(upgraded.runeAltars) == nil)
+assert(upgraded.bestTitleRank == migrated.bestTitleRank)
+for key, value in version2 do
+	if key ~= "schemaVersion" then
+		same(value, ((upgraded :: unknown) :: { [string]: unknown })[key])
+	end
+end
+
+migrated.runeAltars.starter = { opened = 31, seconds = 2.75 }
 local saved = Schema.snapshot(migrated, legacy.lastOnline + 1)
 assert(saved.lastOnline == legacy.lastOnline + 1 and saved.galaxy.xp ~= migrated.galaxy.xp)
 migrated.galaxy.level = 4
 migrated.trees.gal_core = 4
 migrated.classes.celestial = false
 migrated.counters.starsCollected += 1
+migrated.runeAltars.starter.opened += 1
 assert(saved.galaxy.level == 3 and saved.trees.gal_core == 3)
 assert(saved.classes.celestial and saved.counters.starsCollected == 25)
-assert(Schema.migrate(saved), "The snapshot should load with all new progress")
+assert(saved.runeAltars.starter.opened == 31 and saved.runeAltars.starter.seconds == 2.75)
+same(saved, assert(Schema.migrate(saved), "The snapshot should load with all new progress"))
 
 local future = table.clone(saved)
-future.schemaVersion = 3
+future.schemaVersion = 4
 assert(Schema.migrate(future) == nil, "Future saves must never be overwritten")
 local malformed = table.clone(legacy)
 malformed.currencies = table.clone(legacy.currencies)
 malformed.currencies.essence = { m = 0, e = 10 }
 assert(Schema.migrate(malformed) == nil, "A corrupt v1 balance must not be replaced with defaults")
 local corruptV2 = table.clone(saved)
+corruptV2.schemaVersion = 2
 corruptV2.galaxy = { stage = 1, level = 0, xp = { m = 0, e = 10 } }
 assert(Schema.migrate(corruptV2) == nil, "A corrupt v2 XP value must not be replaced")
 
@@ -110,6 +129,27 @@ type RawProfile = { [string]: unknown }
 local function cloneSaved(): RawProfile
 	return table.clone((saved :: unknown) :: RawProfile)
 end
+
+local phase9 = cloneSaved()
+phase9.runeAltars = {
+	starter = { opened = 31.75, seconds = 2.5 },
+	advanced = { opened = 1 / 0, seconds = -5 },
+	prime = { opened = 1500 },
+	ancient = { seconds = 2.25 },
+	celestial = false,
+}
+phase9.bestTitleRank = math.huge
+local fixed = assert(Schema.migrate(phase9))
+assert(fixed.bestTitleRank == migrated.bestTitleRank)
+same({ opened = 31, seconds = 2.5 }, fixed.runeAltars.starter)
+same({ opened = 0, seconds = 0 }, fixed.runeAltars.advanced)
+same({ opened = 1500, seconds = 0 }, fixed.runeAltars.prime)
+same({ opened = 0, seconds = 2.25 }, fixed.runeAltars.ancient)
+assert(fixed.runeAltars.celestial == nil)
+phase9.runeAltars = "bad map"
+phase9.bestTitleRank = #C.Titles
+local repairedPhase9 = assert(Schema.migrate(phase9))
+assert(next(repairedPhase9.runeAltars) == nil and repairedPhase9.bestTitleRank == #C.Titles)
 
 local outgrown = cloneSaved()
 outgrown.galaxy = { stage = 2, level = 999, xp = B.new(15) }

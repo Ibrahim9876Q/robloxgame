@@ -19,6 +19,7 @@ local StateController = require(script.Parent.StateController)
 local Announcement = require(UI.Announcement)
 local HudWallet = require(UI.HudWallet)
 local WorldContext = require(UI.WorldContext)
+local RuneGainFeed = require(UI.RuneGainFeed)
 local ProgressBar = require(UI.Components.ProgressBar)
 
 local Hud = {}
@@ -36,19 +37,8 @@ local function buildProgress(root: Frame, scope: Scope.Scope): (Frame, (Types.Cl
 	local cap = Instance.new("UISizeConstraint")
 	cap.MaxSize = Vector2.new(520, 84)
 	cap.Parent = panel
-	Gui.left(
-		Gui.text(
-			panel,
-			"PROGRESS TO ASCENSION",
-			UDim2.fromScale(0.57, 0.32),
-			UDim2.fromScale(0.04, 0.085),
-			21,
-			true
-		)
-	)
-	local tier =
-		Gui.text(panel, "", UDim2.fromScale(0.34, 0.30), UDim2.fromScale(0.62, 0.095), 19, true)
-	tier.TextXAlignment = Enum.TextXAlignment.Right
+	local heading =
+		Gui.text(panel, "", UDim2.fromScale(0.94, 0.36), UDim2.fromScale(0.03, 0.07), 24, true)
 	local bar = ProgressBar.new(panel, UDim2.fromScale(0.92, 0.40), UDim2.fromScale(0.04, 0.47))
 	local pulse: Tween? = nil
 	local pulsing = false
@@ -67,18 +57,19 @@ local function buildProgress(root: Frame, scope: Scope.Scope): (Frame, (Types.Cl
 				lastTier = stats.essenceTier
 				tint(essenceTier.accent)
 			end
-			tier.Text = string.upper(essenceTier.name) .. " TIER"
-			tier.TextColor3 = Theme.readable(essenceTier.color)
+			local fraction = Theme.fraction(data.essenceThisAscension, stats.ascendRequirement)
+			heading.Text = string.format(
+				"Progress to Ascension %d: %.0f%%",
+				data.ascensions + 1,
+				math.floor(fraction * 100)
+			)
+			heading.TextColor3 = Theme.readable(essenceTier.color)
 			local amount = BigNum.format(data.essenceThisAscension)
 				.. " / "
 				.. BigNum.format(stats.ascendRequirement)
+				.. " Essence"
 			bar.label.Text = if stats.canAscend then "ASCEND READY   •   " .. amount else amount
-			bar.set(
-				Theme.fraction(data.essenceThisAscension, stats.ascendRequirement),
-				essenceTier.color,
-				essenceTier.accent,
-				data.settings.reducedEffects
-			)
+			bar.set(fraction, essenceTier.color, essenceTier.accent, data.settings.reducedEffects)
 			local animate = stats.canAscend and not data.settings.reducedEffects
 			if animate ~= pulsing then
 				pulsing = animate
@@ -106,17 +97,12 @@ local function buildProgress(root: Frame, scope: Scope.Scope): (Frame, (Types.Cl
 end
 
 local function buildDock(root: Frame): (Frame, (Types.ClientState) -> ())
-	local dock = Gui.slab(
-		root,
-		"MenuDock",
-		UDim2.fromScale(0.58, 0.19),
-		UDim2.fromScale(0.5, 0.985),
-		Theme.rare
-	)
+	local dock =
+		Gui.frame(root, "MenuDock", UDim2.fromScale(0.63, 0.19), UDim2.fromScale(0.5, 0.985))
 	dock.AnchorPoint = Vector2.new(0.5, 1)
-	Gui.aspect(dock, 7.6)
+	Gui.aspect(dock, 8.35)
 	local cap = Instance.new("UISizeConstraint")
-	cap.MaxSize = Vector2.new(590, 77)
+	cap.MaxSize = Vector2.new(730, 88)
 	cap.Parent = dock
 	local controls =
 		Gui.frame(dock, "Controls", UDim2.fromScale(0.97, 0.87), UDim2.fromScale(0.015, 0.055))
@@ -129,22 +115,24 @@ local function buildDock(root: Frame): (Frame, (Types.ClientState) -> ())
 		local button = Button.new(
 			controls,
 			"",
-			UDim2.fromScale(0.125, 0.99),
+			UDim2.fromScale(0.111, 0.99),
 			UDim2.fromScale(0, 0),
 			page.accent,
 			function()
 				Navigation.open:Fire(page.id)
-			end
+			end,
+			15,
+			true
 		)
 		Gui.square(button.root)
 		button.root.Name = page.title
 		button.root.LayoutOrder = index
 		button.label.Text = page.title
-		button.label.Size = UDim2.fromScale(0.95, 0.27)
+		button.label.Size = UDim2.fromScale(0.95, 0.26)
 		button.label.Position = UDim2.fromScale(0.025, 0.68)
 		local textCap = button.label:FindFirstChildOfClass("UITextSizeConstraint")
 		if textCap then
-			textCap.MaxTextSize = 13
+			textCap.MaxTextSize = 15
 		end
 		local icon = Icons.new(
 			button.face,
@@ -188,6 +176,8 @@ function Hud.start()
 	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	local screen, root = Gui.screen(playerGui, "EssenceHUD", 10)
 	local scope = Scope.new(screen)
+	local RuneController = require(script.Parent.RuneController)
+	RuneGainFeed.mount(root, RuneController.feed)
 	local drawWallet = HudWallet.mount(root)
 	local progress, drawProgress = buildProgress(root, scope)
 	local dock, drawDock = buildDock(root)
@@ -206,7 +196,7 @@ function Hud.start()
 		combo.Position = UDim2.new(0.5, 0, 0.024, progress.AbsoluteSize.Y + 8)
 		local portraitTouch = UserInputService.TouchEnabled and view.X < view.Y
 		dock.Position = UDim2.fromScale(0.5, if portraitTouch then 0.85 else 0.979)
-		dock.Size = UDim2.fromScale(if view.X < view.Y then 0.94 else 0.58, 0.19)
+		dock.Size = UDim2.fromScale(if view.X < view.Y then 0.96 else 0.66, 0.19)
 	end
 	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	scope.add(progress:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))

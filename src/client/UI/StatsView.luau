@@ -154,7 +154,9 @@ local rows: { Row } = {
 
 local multiplierIds: { Types.StatId } = {}
 for id in StatNames do
-	table.insert(multiplierIds, id :: Types.StatId)
+	if id ~= "titleIndex" and id ~= "runeIndex" then
+		table.insert(multiplierIds, id :: Types.StatId)
+	end
 end
 table.sort(multiplierIds, function(a, b)
 	return StatNames[a] < StatNames[b]
@@ -167,7 +169,9 @@ local function append(
 	breakdown: boolean
 ): TextLabel
 	local accent = if breakdown then Theme.currencies.energy.color else Theme.muted
-	local plate = Gui.slab(scroll, name, UDim2.new(1, -10, 0, 43), UDim2.fromScale(0, 0), accent)
+	local plate = Gui.frame(scroll, name, UDim2.new(1, -10, 0, 40))
+	plate.BackgroundColor3 = Theme.surface:Lerp(accent, if order % 2 == 0 then 0.13 else 0.06)
+	Gui.corner(plate, 9)
 	plate.LayoutOrder = order
 	Gui.left(
 		Gui.text(plate, name, UDim2.fromScale(0.51, 0.82), UDim2.fromScale(0.04, 0.08), 18, true)
@@ -236,6 +240,9 @@ function StatsView.new(parent: Frame): (Types.ClientState) -> ()
 					or id == "walkSpeed"
 					or id == "magnetLevel"
 					or id == "runeBulk"
+					or id == "starCapacity"
+					or id == "siphonRange"
+					or id == "auraPower"
 				then
 					return BigNum.format(amount or 0)
 				end

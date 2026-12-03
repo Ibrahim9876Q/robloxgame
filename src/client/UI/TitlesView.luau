@@ -33,8 +33,11 @@ local function collection(parent: Instance): (Types.ClientState) -> ()
 	Gui.list(scroll, 9)
 	local rows: { (Types.ClientState) -> () } = {}
 	for index, def in rarity do
-		local row, _, wash, border =
-			Gui.slab(scroll, def.id, UDim2.new(1, -9, 0, 61), UDim2.fromScale(0, 0), Theme.line)
+		local row = Gui.frame(scroll, def.id, UDim2.new(1, -9, 0, 61))
+		row.BackgroundColor3 = Theme.text
+		Gui.corner(row, 11)
+		local wash = Gui.gradient(row, Theme.raised, Theme.ink, 12)
+		local border = Gui.stroke(row, Theme.line, 1.25, 0.28)
 		row.LayoutOrder = index
 		local name = Gui.left(
 			Gui.text(row, "", UDim2.fromScale(0.65, 0.45), UDim2.fromScale(0.035, 0.06), 20, true)
@@ -43,18 +46,6 @@ local function collection(parent: Instance): (Types.ClientState) -> ()
 			Gui.text(row, "", UDim2.fromScale(0.68, 0.34), UDim2.fromScale(0.035, 0.55), 14)
 		)
 		detail.TextColor3 = Theme.muted
-		local lock =
-			Gui.frame(row, "Locked", UDim2.fromScale(0.235, 0.64), UDim2.fromScale(0.735, 0.18))
-		Icons.new(
-			lock,
-			"locked",
-			UDim2.fromScale(0.27, 0.80),
-			UDim2.fromScale(0.02, 0.10),
-			Theme.muted
-		)
-		Gui.text(lock, "LOCKED", UDim2.fromScale(0.70, 0.80), UDim2.fromScale(0.30, 0.10), 13, true).TextColor3 =
-			Theme.muted
-
 		local equipped = false
 		local owned = false
 		local equip = Button.new(
@@ -70,7 +61,6 @@ local function collection(parent: Instance): (Types.ClientState) -> ()
 			end,
 			15
 		)
-		equip.root.Visible = false
 		equip.setEnabled(false)
 		local lastOwned = -1
 		local odds = "1 in " .. BigNum.format(def.chance)
@@ -78,10 +68,8 @@ local function collection(parent: Instance): (Types.ClientState) -> ()
 			local count = state.data.titles[def.id] or 0
 			owned = count > 0
 			equipped = owned and state.data.equippedTitle == def.id
-			equip.root.Visible = owned
 			equip.setEnabled(owned)
-			lock.Visible = not owned
-			equip.label.Text = if equipped then "UNEQUIP" else "EQUIP"
+			equip.label.Text = if equipped then "UNEQUIP" elseif owned then "EQUIP" else "LOCKED"
 			if lastOwned ~= count then
 				lastOwned = count
 				local tint = if owned then def.primary else Theme.line
@@ -232,14 +220,16 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 		end)
 	end
 
-	scope.add(Session.changed:Connect(function()
-		scheduledDraw(Session.get())
-	end))
-	scope.onDestroy(function()
-		if settle then
-			task.cancel(settle)
-		end
-	end)
+	if not world then
+		scope.add(Session.changed:Connect(function()
+			scheduledDraw(Session.get())
+		end))
+		scope.onDestroy(function()
+			if settle then
+				task.cancel(settle)
+			end
+		end)
+	end
 	drawRoll(Session.get())
 
 	return function(state)
@@ -249,7 +239,11 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 		if drawCollection then
 			drawCollection(state)
 		end
-		scheduledDraw(Session.get())
+		if world then
+			drawRoll(Session.get())
+		else
+			scheduledDraw(Session.get())
+		end
 	end
 end
 

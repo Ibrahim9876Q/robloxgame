@@ -54,6 +54,7 @@ function EnergyService.init() end
 
 function EnergyService.start()
 	local state = require(script.Parent.StateService)
+	local requirements = require(script.Parent.ActivityRequirements)
 	local pad = Workspace:WaitForChild("World"):WaitForChild("Pads"):WaitForChild("EnergyPad")
 	assert(pad:IsA("BasePart"), "World.Pads.EnergyPad must be a BasePart")
 	local occupants: { [Player]: Model } = {}
@@ -72,13 +73,12 @@ function EnergyService.start()
 			local data = state.get(player)
 			local stats = state.getStats(player)
 			local character = player.Character
-			if
-				data
-				and data.zones.storm_spire
-				and stats
-				and character
-				and EnergyService.isStandingOnPad(character, pad)
-			then
+			if data and stats and character and EnergyService.isStandingOnPad(character, pad) then
+				if not data.zones.storm_spire then
+					occupants[player] = nil
+					requirements.notify(player, "storm_spire")
+					continue
+				end
 				if occupants[player] == character then
 					state.addCurrency(
 						player,

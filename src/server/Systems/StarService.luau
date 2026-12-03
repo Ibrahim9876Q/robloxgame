@@ -6,9 +6,9 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
-local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
+local GalaxyFeeding = require(script.Parent.GalaxyFeeding)
 
 local STARDUST: Types.CurrencyId = "stardust"
 local QUASAR_CORES: Types.CurrencyId = "quasarCores"
@@ -76,43 +76,6 @@ local function validBatch(payload: unknown, maxId: number): { number }?
 	return if count == length then entries :: { number } else nil
 end
 
-local function feedXp(galaxy: Types.GalaxyState, xp: Types.BigNum)
-	local maxLevel = Space.GALAXY_STAGES[galaxy.stage].maxLevel
-	local remaining = BigNum.add(galaxy.xp, xp)
-	while galaxy.level < maxLevel do
-		local cost = Formulas.galaxyLevelXp(galaxy.stage, galaxy.level)
-		if BigNum.lt(remaining, cost) then
-			galaxy.xp = remaining
-			return
-		end
-		remaining = BigNum.sub(remaining, cost)
-		galaxy.level += 1
-	end
-	galaxy.xp = BigNum.zero()
-end
-
-local function feedStardust(
-	galaxy: Types.GalaxyState,
-	balance: Types.BigNum,
-	multiplier: number
-): Types.BigNum
-	local maxLevel = Space.GALAXY_STAGES[galaxy.stage].maxLevel
-	local needed = BigNum.zero()
-	for level = galaxy.level, maxLevel - 1 do
-		needed = BigNum.add(needed, Formulas.galaxyLevelXp(galaxy.stage, level))
-	end
-	needed = BigNum.max(BigNum.sub(needed, galaxy.xp), BigNum.zero())
-	-- ceil(x) = -floor(-x), keeping the spend in BigNum throughout.
-	local cost = BigNum.neg(BigNum.floor(BigNum.neg(BigNum.divNum(needed, multiplier))))
-	if BigNum.gte(balance, cost) then
-		galaxy.level = maxLevel
-		galaxy.xp = BigNum.zero()
-		return cost
-	end
-	feedXp(galaxy, BigNum.mulNum(balance, multiplier))
-	return balance
-end
-
 local function landingPosition(field: BasePart, near: Vector3?, collectRange: number): Vector3
 	local frame = field.CFrame
 	local half = field.Size * 0.5
@@ -167,6 +130,7 @@ function StarService.init() end
 function StarService.start()
 	local state = require(script.Parent.StateService)
 	local energy = require(script.Parent.EnergyService)
+	local requirements = require(script.Parent.ActivityRequirements)
 	local world = Workspace:WaitForChild("World")
 	local field = world:WaitForChild("Fields"):WaitForChild("star_field")
 	local pad = world:WaitForChild("Pads"):WaitForChild("GalaxyFeed")
@@ -196,11 +160,14 @@ function StarService.start()
 			if
 				not requested
 				or not data
-				or not data.zones[ZONE]
 				or not stats
 				or not root
 				or not energy.isInsideRegion(root.Position, region)
 			then
+				return
+			end
+			if not data.zones[ZONE] then
+				requirements.notify(player, ZONE)
 				return
 			end
 
@@ -251,11 +218,18 @@ function StarService.start()
 		if
 			select("#", ...) ~= 0
 			or not data
-			or not data.zones[ZONE]
 			or not stats
 			or not character
 			or not energy.isStandingOnPad(character, pad)
-			or data.currencies[STARDUST].m <= 0
+		then
+			return
+		end
+		if not data.zones[ZONE] then
+			requirements.notify(player, ZONE, "galaxy")
+			return
+		end
+		if
+			data.currencies[STARDUST].m <= 0
 			or data.galaxy.level >= Space.GALAXY_STAGES[data.galaxy.stage].maxLevel
 		then
 			return
@@ -263,7 +237,7 @@ function StarService.start()
 		local spent: Types.BigNum? = nil
 		state.mutate(player, function(profile)
 			local balance = profile.currencies[STARDUST]
-			local cost = feedStardust(profile.galaxy, balance, stats.space.galaxyFeedMult)
+			local cost = GalaxyFeeding.feed(profile.galaxy, balance, stats.space.galaxyFeedMult)
 			profile.currencies[STARDUST] = BigNum.sub(balance, cost)
 			spent = cost
 		end)
@@ -286,11 +260,18 @@ function StarService.start()
 		if
 			select("#", ...) ~= 0
 			or not data
-			or not data.zones[ZONE]
 			or not stats
 			or not root
 			or not energy.isInsideRegion(root.Position, region)
-			or data.galaxy.stage >= #Space.GALAXY_STAGES
+		then
+			return
+		end
+		if not data.zones[ZONE] then
+			requirements.notify(player, ZONE, "galaxy")
+			return
+		end
+		if
+			data.galaxy.stage >= #Space.GALAXY_STAGES
 			or data.galaxy.level ~= Space.GALAXY_STAGES[data.galaxy.stage].maxLevel
 		then
 			return
@@ -333,7 +314,17 @@ function StarService.start()
 		for _, player in Players:GetPlayers() do
 			local data = state.get(player)
 			local stats = state.getStats(player)
-			if not data or not data.zones[ZONE] or not stats then
+			if not data or not stats then
+				continue
+			end
+			local character = player.Character
+			local root = character and energy.getRoot(character)
+			if not data.zones[ZONE] then
+				if character and energy.isStandingOnPad(character, pad) then
+					requirements.notify(player, ZONE, "galaxy")
+				elseif root and energy.isInsideRegion(root.Position, region) then
+					requirements.notify(player, ZONE)
+				end
 				continue
 			end
 			local stars = fields[player]
@@ -343,8 +334,6 @@ function StarService.start()
 			end
 			local interval = stats.space.starSpawnInterval
 			local capacity = stats.space.starCapacity
-			local character = player.Character
-			local root = character and energy.getRoot(character)
 			if not root or not energy.isInsideRegion(root.Position, region) then
 				if stars.count >= capacity then
 					stars.spawnedAt = now

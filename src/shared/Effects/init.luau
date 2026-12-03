@@ -7,4 +7,5 @@ return {
 	Ring = require(script.Ring),
 	Space = require(script.Space),
 	ClassAura = require(script.ClassAura),
+	Runes = require(script.Runes),
 }

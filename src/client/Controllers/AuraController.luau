@@ -1,7 +1,6 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Aura = require(ReplicatedStorage.Shared.Effects.Aura)
@@ -9,7 +8,7 @@ local ClassAura = require(ReplicatedStorage.Shared.Effects.ClassAura)
 local Motion = require(ReplicatedStorage.Shared.Effects.Motion)
 
 local AuraController = {}
-local MAX_FULL_REMOTE_AURAS = 3
+local MAX_FULL_REMOTE_AURAS = 1
 local fullRemoteAuras = 0
 
 type Record = {
@@ -69,12 +68,17 @@ function AuraController.start()
 		local visible = player == localPlayer
 		local distant = false
 		if not visible and not hideOthers and root and camera then
+			local localCharacter = localPlayer.Character
+			local localRoot = localCharacter and localCharacter.PrimaryPart
 			local cutoff = if record.cleanup then 152 else 132
 			local offset = camera.CFrame.Position - root.Position
 			local distance = offset:Dot(offset)
 			local fullDetail = if record.distant == false then 52 else 40
-			visible = distance < cutoff * cutoff
-			distant = distance > fullDetail * fullDetail
+			local sameFloor = not localRoot
+				or Motion.floor(root.Position.Y) == Motion.floor(localRoot.Position.Y)
+			visible = sameFloor and distance < cutoff * cutoff
+			distant = reduced
+				or distance > fullDetail * fullDetail
 				or (not record.fullRemote and fullRemoteAuras >= MAX_FULL_REMOTE_AURAS)
 		end
 		if not character or not root or character.Parent == nil or not visible then
@@ -140,6 +144,8 @@ function AuraController.start()
 				if
 					instance.Name == "HumanoidRootPart"
 					or instance.Name == "Head"
+					or instance.Name == "UpperTorso"
+					or instance.Name == "Torso"
 					or instance:IsA("Humanoid")
 				then
 					clear(record)
@@ -214,13 +220,7 @@ function AuraController.start()
 		handlePlayer(player)
 	end
 
-	local elapsed = 0
-	local heartbeat = RunService.Heartbeat:Connect(function(dt)
-		elapsed += dt
-		if elapsed < 0.24 then
-			return
-		end
-		elapsed = 0
+	Motion.watch(script, 4, function()
 		for player, record in records do
 			if player ~= localPlayer then
 				refresh(player, record)
@@ -232,7 +232,7 @@ function AuraController.start()
 		changed:Disconnect()
 		added:Disconnect()
 		removing:Disconnect()
-		heartbeat:Disconnect()
+		Motion.unwatch(script)
 		for player in records do
 			untrack(player)
 		end

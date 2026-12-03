@@ -8,10 +8,10 @@ local Scope = require(script.Parent.Scope)
 local Theme = require(script.Parent.Theme)
 local Gui = require(script.Parent.Components.Gui)
 
-local BASE_WIDTH = 208
+local BASE_WIDTH = 158
 local ComboMeter = {
-	HEIGHT = 62,
-	MAX_WIDTH = 286,
+	HEIGHT = 45,
+	MAX_WIDTH = 230,
 }
 local DEFAULT_RANK = Config.COMBO_RANKS[1].rank
 local DRAIN = TweenInfo.new(Config.COMBO_TIMEOUT, Enum.EasingStyle.Linear)
@@ -27,7 +27,7 @@ local palette = {
 } :: { [string]: Color3 }
 
 function ComboMeter.scale(progressScale: number): number
-	return math.clamp(progressScale, 0.84, 1.05)
+	return math.clamp(progressScale, 0.68, 1.08)
 end
 
 local function fixedLabel(
@@ -59,15 +59,15 @@ function ComboMeter.new(parent: Frame, player: Player): Frame
 	local zoom = Gui.scale(panel)
 
 	local caption =
-		Gui.left(fixedLabel(panel, "COMBO", UDim2.fromOffset(106, 15), UDim2.fromOffset(12, 4), 12))
+		Gui.left(fixedLabel(panel, "COMBO", UDim2.fromOffset(82, 12), UDim2.fromOffset(12, 3), 10))
 	caption.Name = "Caption"
 	local score =
-		Gui.left(fixedLabel(panel, "", UDim2.new(1, -113, 0, 38), UDim2.fromOffset(12, 16), 34))
+		Gui.left(fixedLabel(panel, "", UDim2.new(1, -79, 0, 24), UDim2.fromOffset(12, 13), 24))
 	score.Name = "Count"
 	score.TextTruncate = Enum.TextTruncate.AtEnd
 
 	local rank =
-		fixedLabel(panel, DEFAULT_RANK, UDim2.fromOffset(93, 45), UDim2.new(1, -8, 0, 5), 40)
+		fixedLabel(panel, DEFAULT_RANK, UDim2.fromOffset(62, 32), UDim2.new(1, -8, 0, 3), 30)
 	rank.Name = "Rank"
 	rank.AnchorPoint = Vector2.new(1, 0)
 	rank.TextStrokeTransparency = 1
@@ -77,7 +77,7 @@ function ComboMeter.new(parent: Frame, player: Player): Frame
 	outline.Thickness = 2.5
 	outline.Parent = rank
 
-	local track = Gui.frame(panel, "Timer", UDim2.new(1, -24, 0, 4), UDim2.fromOffset(12, 55))
+	local track = Gui.frame(panel, "Timer", UDim2.new(1, -24, 0, 4), UDim2.fromOffset(12, 38))
 	track.BackgroundColor3 = Theme.ink
 	Gui.corner(track, 2)
 	local fill = Gui.frame(track, "Remaining", UDim2.fromScale(1, 1))

@@ -20,7 +20,6 @@ for i = 1, 16 do
 end
 
 local live: { BasePart } = {}
-local shakeName = "EssenceBurstShake"
 
 local function holder(name: string, position: Vector3, parent: Instance, lifetime: number): Part
 	if #live >= 8 then
@@ -90,11 +89,10 @@ local function shake(character: Model, strength: number)
 	end
 	local start = os.clock()
 	local duration = 0.32
-	RunService:UnbindFromRenderStep(shakeName)
-	RunService:BindToRenderStep(shakeName, Enum.RenderPriority.Camera.Value + 1, function()
-		local t = os.clock() - start
+	Motion.watch(script, 0, function(now)
+		local t = now - start
 		if t >= duration or player.Character ~= character then
-			RunService:UnbindFromRenderStep(shakeName)
+			Motion.unwatch(script)
 			return
 		end
 		local camera = Workspace.CurrentCamera

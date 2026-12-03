@@ -18,6 +18,23 @@ local names: { [string]: string } = {
 	aetherMult = "Aether",
 	keepEssenceUpgrades = "Keep Essence Upgrades",
 	autoAscend = "Auto Ascend",
+	titleIndex = "Title Index",
+	runeIndex = "Rune Index",
+	stardustMult = "Stardust",
+	starSpawnSpeed = "Star Spawn Speed",
+	starCapacity = "Star Capacity",
+	galaxyFeedMult = "Galaxy Feed",
+	moonstoneMult = "Moonstone",
+	mineSpeed = "Mining Speed",
+	nebulaMult = "Nebula Gas",
+	siphonRange = "Siphon Range",
+	cometMult = "Comet Shards",
+	cometFrequency = "Comet Frequency",
+	solarMult = "Solar Flux",
+	voidMult = "Void Matter",
+	starlightMult = "Starlight",
+	quasarMult = "Quasar Cores",
+	auraPower = "Aura Power",
 }
 
 return table.freeze(names)

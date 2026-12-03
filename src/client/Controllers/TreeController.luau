@@ -1,7 +1,6 @@
 --!strict
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
@@ -13,19 +12,17 @@ local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
 local Scope = require(UI.Scope)
 local Gui = require(UI.Components.Gui)
-local Button = require(UI.Components.Button)
 local TreeTile = require(UI.TreeTile)
 local TreeLinks = require(UI.TreeLinks)
 local TreeTooltip = require(UI.TreeTooltip)
 local WorldContext = require(UI.WorldContext)
+local TreeInput = require(UI.TreeInput)
+local Budget = require(UI.WorldGuiBudget)
 
 local Tree = {}
-local HOLD_SECONDS = 0.46
-local REACH = 10
 local DETAIL_MARGIN = 0.70
 local DETAIL_HEIGHT = 4.5
 local DETAIL_CAMERA_RANGE = 36
-local VIEW_RANGE = 145
 local MOTION_RANGE = 82
 local spacing, size = Config.Space.TREE_TILE_SPACING, Config.Space.TREE_TILE_SIZE
 
@@ -47,13 +44,14 @@ end
 
 type Node = {
 	def: Types.TreeNodeDef,
-	tile: TreeTile.Tile,
-	prompt: ProximityPrompt,
+	tile: TreeTile.Tile?,
+	prompt: ProximityPrompt?,
 	part: BasePart,
 	underlight: BasePart,
 	view: TreeTooltip.View?,
 	confirmedLevel: number,
 	confirmedUntil: number,
+	retryAt: number,
 }
 type Branch = { parent: Node, child: Node, link: TreeLinks.Link }
 type Court = {
@@ -86,110 +84,31 @@ local function detailDistance(
 	return offset.X * offset.X + offset.Y * offset.Y
 end
 
-local function makeNode(
-	court: Court,
-	playerGui: PlayerGui,
-	def: Types.TreeNodeDef,
-	remote: RemoteEvent
-): Node
+local function makeNode(court: Court, def: Types.TreeNodeDef): Node
 	local anchor = court.anchor
 	local offset = Vector3.new(def.grid.X * spacing.X, anchor.Size.Y * 0.5, -def.grid.Y * spacing.Y)
 	local part, underlight =
 		TreeTile.slab(court.folder, anchor.CFrame * CFrame.new(offset), size, def.id, court.accent)
-	local tile = TreeTile.mount(playerGui, part, underlight, def, court.accent)
-
-	local attachment = Instance.new("Attachment")
-	attachment.Position = Vector3.new(0, 0, -1.05)
-	attachment.Parent = part
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "BuyUpgrade"
-	prompt.ObjectText = def.name
-	prompt.ActionText = "Buy"
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-	prompt.ClickablePrompt = true
-	prompt.RequiresLineOfSight = false
-	prompt.MaxActivationDistance = REACH
-	prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
-	prompt.Enabled = false
-	prompt.Parent = attachment
-
 	local node: Node = {
 		def = def,
-		tile = tile,
-		prompt = prompt,
+		tile = nil,
+		prompt = nil,
 		part = part,
 		underlight = underlight,
 		view = nil,
 		confirmedLevel = 0,
 		confirmedUntil = 0,
+		retryAt = 0,
 	}
-	local scope = Scope.new(part)
-	local nextRequest = 0
-	local function purchase(started: number)
-		local view = node.view
-		local position = WorldContext.position(Players.LocalPlayer)
-		local now = os.clock()
-		if
-			not view
-			or not view.state.buyable
-			or not position
-			or (position - attachment.WorldPosition).Magnitude > REACH
-			or now < nextRequest
-		then
-			return
+	Scope.new(part).onDestroy(function()
+		if node.tile then
+			Budget.detach(node.tile.surface)
 		end
-		nextRequest = now + 0.18
-		local max = now - started >= HOLD_SECONDS
-			or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
-			or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
-		tile.pop(false, Theme.reduced())
-		Button.playClick()
-		remote:FireServer(def.id, if max then "max" else "one")
-	end
-
-	local clickStarted: number? = nil
-	scope.add(tile.input.InputBegan:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
-			clickStarted = os.clock()
-		end
-	end))
-	scope.add(tile.input.Activated:Connect(function()
-		purchase(clickStarted or os.clock())
-		clickStarted = nil
-	end))
-
-	local promptStarted: number? = nil
-	scope.add(prompt.Triggered:Connect(function(player)
-		if player == Players.LocalPlayer then
-			promptStarted = os.clock()
-		end
-	end))
-	scope.add(prompt.TriggerEnded:Connect(function(player)
-		if player == Players.LocalPlayer and promptStarted then
-			purchase(promptStarted)
-			promptStarted = nil
-		end
-	end))
-	scope.add(prompt.PromptHidden:Connect(function()
-		promptStarted = nil
-	end))
-	scope.onDestroy(function()
-		tile.surface:Destroy()
 	end)
 	return node
 end
 
-local function mount(
-	courts: Folder,
-	playerGui: PlayerGui,
-	anchor: BasePart,
-	zone: Types.ZoneId,
-	remote: RemoteEvent
-): Court
+local function mount(courts: Folder, anchor: BasePart, zone: Types.ZoneId): Court
 	local folder = Instance.new("Folder")
 	folder.Name = anchor.Name
 	folder.Parent = courts
@@ -205,7 +124,7 @@ local function mount(
 	local nodes = definitions[anchor.Name]
 	if nodes then
 		for _, def in nodes do
-			court.nodes[def.id] = makeNode(court, playerGui, def, remote)
+			court.nodes[def.id] = makeNode(court, def)
 		end
 	end
 	local phase = 0
@@ -233,34 +152,76 @@ local function renderCourt(
 	court: Court,
 	state: Types.ClientState,
 	position: Vector3?,
-	cameraPosition: Vector3?
+	cameraPosition: Vector3?,
+	playerGui: PlayerGui,
+	remote: RemoteEvent,
+	notice: (string) -> ()
 ): (Node?, number)
 	-- Include the full depth of the court when the player is near the anchor's far end.
 	local near = position ~= nil
-		and (position - court.anchor.Position).Magnitude <= VIEW_RANGE + court.anchor.Size.Z
+		and (position - court.anchor.Position).Magnitude
+			<= Budget.DESTROY_RANGE + court.anchor.Size.Z
 	local motion = not state.data.settings.reducedEffects
 	local redraw = near and court.rendered ~= state
 	local closest: Node? = nil
 	local nearestDistance = math.huge
+	local now = os.clock()
 	for _, node in court.nodes do
 		local distance = if near and position
 			then (position - node.part.Position).Magnitude
 			else math.huge
-		local visible = distance < VIEW_RANGE
+		local visible = distance <= Budget.ENABLE_RANGE
 		local animate = motion and distance < MOTION_RANGE
-		if redraw then
+		local tile = node.tile
+		local mounted = false
+		if tile and (distance > Budget.DESTROY_RANGE or tile.surface.Parent ~= playerGui) then
+			Budget.detach(tile.surface)
+			node.tile, node.prompt, node.view = nil, nil, nil
+			tile = nil
+		end
+		if not tile and visible and position and now >= node.retryAt then
+			local nextTile = TreeTile.mount(node.part, node.underlight, node.def, court.accent)
+			if Budget.attach(nextTile.surface, playerGui, node.part, position) then
+				tile, node.tile = nextTile, nextTile
+				node.prompt = TreeInput.mount(
+					nextTile,
+					node.part,
+					node.def.id,
+					node.def.name,
+					function()
+						local view = node.view
+						return if view then view.state else nil
+					end,
+					remote,
+					notice
+				)
+				mounted = true
+			else
+				nextTile.surface:Destroy()
+				node.retryAt = now + 1
+			end
+		end
+		if tile and visible and (redraw or mounted or not tile.surface.Enabled) then
 			local view = TreeTile.read(node.def, state.data, court.zone)
 			node.view = { def = node.def, state = view, accent = court.accent }
-			node.tile.render(view, state.stats.essenceTier, animate)
-		else
-			node.tile.animate(animate)
+			tile.render(view, state.stats.essenceTier, animate)
+		elseif tile then
+			tile.animate(animate)
 		end
-		node.tile.surface.Enabled = visible
+		if tile then
+			tile.surface.Enabled = visible
+		end
 		node.part.LocalTransparencyModifier = if visible then 0 else 1
 		node.underlight.LocalTransparencyModifier = node.part.LocalTransparencyModifier
-		node.part.CanQuery = visible
+		node.part.CanQuery = visible and tile ~= nil
 		local view = node.view
-		node.prompt.Enabled = visible and view ~= nil and view.state.buyable
+		local prompt = node.prompt
+		if prompt then
+			prompt.Enabled = visible
+				and view ~= nil
+				and (view.state.buyable or view.state.zoneLocked)
+			prompt.ActionText = if view and view.state.zoneLocked then "View Requirement" else "Buy"
+		end
 		if view and position and cameraPosition and distance <= 16 then
 			local detail = detailDistance(node.part, position, cameraPosition)
 			if detail and detail < nearestDistance then
@@ -278,7 +239,7 @@ local function renderCourt(
 			else math.huge
 		branch.link.render(
 			(state.data.trees[parent.def.id] or 0) > 0,
-			distance < VIEW_RANGE,
+			distance < Budget.ENABLE_RANGE,
 			motion and distance < MOTION_RANGE
 		)
 	end
@@ -298,6 +259,7 @@ function Tree.start()
 	rendered.Parent = Workspace
 	local courts: { [string]: Court? } = {}
 	local remote = Net.event("BuyTreeNode")
+	local notice = require(script.Parent.NotifyController).showRequirement
 
 	scope.onDestroy(function()
 		rendered:Destroy()
@@ -310,35 +272,24 @@ function Tree.start()
 					if node then
 						node.confirmedLevel = payload.newLevel
 						node.confirmedUntil = os.clock() + 1.35
-						node.tile.pop(true, Theme.reduced())
+						if node.tile then
+							node.tile.pop(true, Theme.reduced())
+						end
 						break
 					end
 				end
 			end)
 	)
 
-	local focused: Node? = nil
-	local elapsed = 0.12
+	local elapsed = 0
 	scope.add(RunService.Heartbeat:Connect(function(delta)
-		local camera = Workspace.CurrentCamera
-		local cameraPosition = if camera then camera.CFrame.Position else nil
-		if focused then
-			local position = WorldContext.position(player)
-			if
-				not focused.part.Parent
-				or not position
-				or not cameraPosition
-				or not detailDistance(focused.part, position, cameraPosition)
-			then
-				focused = nil
-				tooltip(nil, 1, true)
-			end
-		end
 		elapsed += delta
-		if elapsed < 0.12 then
+		if elapsed < Budget.REFRESH then
 			return
 		end
 		elapsed = 0
+		local camera = Workspace.CurrentCamera
+		local cameraPosition = if camera then camera.CFrame.Position else nil
 		local state = StateController.get()
 		local folder = WorldContext.folder("Trees")
 		local position = WorldContext.position(player)
@@ -348,23 +299,36 @@ function Tree.start()
 			local zone: Types.ZoneId = zoneId :: Types.ZoneId
 			local candidate = if folder then folder:FindFirstChild(treeId) else nil
 			local court: Court? = courts[treeId]
-			if court and court.anchor ~= candidate then
+			local distance = if position
+					and candidate
+					and candidate:IsA("BasePart")
+				then (position - candidate.Position).Magnitude
+				else math.huge
+			local margin = if candidate and candidate:IsA("BasePart") then candidate.Size.Z else 0
+			if
+				court and (court.anchor ~= candidate or distance > Budget.DESTROY_RANGE + margin)
+			then
 				court.folder:Destroy()
 				courts[treeId] = nil
 				court = nil
 			end
-			if not court and candidate and candidate:IsA("BasePart") then
-				court = mount(rendered, playerGui, candidate, zone, remote)
+			if
+				not court
+				and candidate
+				and candidate:IsA("BasePart")
+				and distance <= Budget.ENABLE_RANGE + margin
+			then
+				court = mount(rendered, candidate, zone)
 				courts[treeId] = court
 			end
 			if court and state then
-				local node, distance = renderCourt(court, state, position, cameraPosition)
-				if node and distance < nearestDistance then
-					closest, nearestDistance = node, distance
+				local node, tileDistance =
+					renderCourt(court, state, position, cameraPosition, playerGui, remote, notice)
+				if node and tileDistance < nearestDistance then
+					closest, nearestDistance = node, tileDistance
 				end
 			end
 		end
-		focused = closest
 		if closest and state then
 			local confirmation = if os.clock() < closest.confirmedUntil
 				then string.format("PURCHASED · LEVEL %d", closest.confirmedLevel)

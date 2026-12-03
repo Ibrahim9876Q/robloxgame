@@ -1,5 +1,6 @@
 --!strict
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(script.Parent.Parent.Config)
@@ -282,9 +283,15 @@ function Galaxy.create(anchor: BasePart)
 	Motion.watch(pivot, 30, function(t)
 		if t >= nextLod then
 			nextLod = t + 0.35
-			local lod = if Cosmos.near(anchor.Position, 200) and not Motion.isReduced()
+			local character = Players.LocalPlayer.Character
+			local root = character and character.PrimaryPart
+			local sameFloor = root ~= nil
+				and Motion.floor(root.Position.Y) == Motion.floor(anchor.Position.Y)
+			local lod = if sameFloor
+					and Cosmos.near(anchor.Position, 155)
+					and not Motion.isReduced()
 				then 2
-				elseif Cosmos.near(anchor.Position, 610) then 1
+				elseif sameFloor and Cosmos.near(anchor.Position, 210) then 1
 				else 0
 			dirty = dirty or lod ~= detail
 			detail = lod

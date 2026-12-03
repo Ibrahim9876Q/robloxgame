@@ -10,183 +10,301 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
+local RuneSampling = require(script.Parent.RuneSampling)
 
 type StateApi = typeof(require(script.Parent.StateService))
-type PadCheck = (Model, BasePart) -> boolean
-type AltarSession = {
+type Counts = { [string]: number }
+type Altar = {
+	def: Types.RuneAltarDef,
+	part: BasePart,
+	range: number,
+	runes: { Types.RuneDef },
+	unlockAt: { number },
+}
+type Session = {
 	character: Model?,
+	altar: Altar?,
 	elapsed: number,
-	pending: { [string]: number },
+	seconds: number,
+	counts: Counts,
+	pending: { [string]: Counts },
+	rareDiscovery: Types.RuneDef?,
 }
 
-local MAX_REAL_ROLLS = 500
-local RARE_CHANCE = 1000
+local CHECK_INTERVAL = 0.2
 local REPORT_INTERVAL = 1
-local CHECK_INTERVAL = Config.MIN_RUNE_INTERVAL / 2
-local DUST_CURRENCY: Types.CurrencyId = "runeDust"
+local RADIUS_TOLERANCE = 3
+local EXACT_ROLL_LIMIT = 32
+local RARE_CHANCE = 1000
+local DUST: Types.CurrencyId = "runeDust"
 local rng = Random.new()
 
 local RuneService = {}
-local sessions: { [Player]: AltarSession } = {}
-local runes = table.clone(Config.Runes)
-table.sort(runes, function(a: Types.RuneDef, b: Types.RuneDef): boolean
-	return a.chance > b.chance
-end)
 
-local function rollCounts(bulk: number, luck: number): { [string]: number }
-	local counts: { [string]: number } = {}
-	local realRolls = math.min(bulk, MAX_REAL_ROLLS)
-	for _ = 1, realRolls do
-		local id = Formulas.rollRune(luck, rng)
-		counts[id] = (counts[id] or 0) + 1
-	end
-	local overflow = bulk - realRolls
-	if overflow > 0 then
-		-- Round cumulative expectations with one random offset to preserve the total.
-		local roundingOffset = rng:NextNumber()
-		local survival = 1
-		local assigned = 0
-		for index, rune in runes do
-			survival *= 1 - math.min(1, luck / rune.chance)
-			local boundary = if index == #runes
-				then overflow
-				else math.min(overflow, math.floor(overflow * (1 - survival) + roundingOffset))
-			local count = boundary - assigned
-			if count > 0 then
-				counts[rune.id] = (counts[rune.id] or 0) + count
-			end
-			assigned = boundary
-		end
-	end
-	return counts
+local function randomUnit(): number
+	return rng:NextNumber()
 end
 
-local function openRunes(
-	player: Player,
-	session: AltarSession,
-	state: StateApi,
-	stats: Types.DerivedStats
-)
-	local bulk = math.floor(stats.runeBulk)
-	if bulk <= 0 then
+local function rollCounts(altar: Altar, counts: Counts, total: number, luck: number, opened: number)
+	if total <= EXACT_ROLL_LIMIT then
+		for _ = 1, total do
+			local id = Formulas.rollRune(altar.def.id, luck, rng, opened)
+			counts[id] = (counts[id] or 0) + 1
+		end
 		return
 	end
-	local counts = rollCounts(bulk, stats.runeLuck)
-	local dust = BigNum.mulNum(BigNum.new(bulk), stats.runeDustMult)
-	local discovered: { Types.RuneDef } = {}
-	state.mutate(player, function(data)
-		for _, rune in runes do
-			local count = counts[rune.id]
-			if count then
-				local owned = data.runes[rune.id] or 0
-				if owned == 0 then
-					table.insert(discovered, rune)
-				end
-				data.runes[rune.id] = owned + count
+
+	-- Each rarity sees the trials that missed every rarer entry. The common
+	-- fallback gets every remaining trial, preserving the total exactly.
+	local remaining = total
+	for index, rune in altar.runes do
+		local amount = 0
+		if index == #altar.runes then
+			amount = remaining
+		elseif Formulas.runeUnlocked(altar.def.id, rune.id, opened) then
+			amount = RuneSampling.binomial(remaining, luck / rune.chance, randomUnit)
+		end
+		if amount > 0 then
+			counts[rune.id] = (counts[rune.id] or 0) + amount
+			remaining -= amount
+			if remaining == 0 then
+				break
 			end
 		end
-		data.runesOpenedTotal += bulk
-		local balance = data.currencies[DUST_CURRENCY]
-		data.currencies[DUST_CURRENCY] = BigNum.add(balance, dust)
-	end)
-	for id, count in counts do
-		session.pending[id] = (session.pending[id] or 0) + count
 	end
-	for _, rune in discovered do
-		Net.event("Notify"):FireClient(player, {
-			text = `Discovered {rune.name}!`,
-			kind = if rune.chance >= RARE_CHANCE then "rare" else "success",
-			color = rune.color,
+end
+
+local function record(
+	player: Player,
+	session: Session,
+	altar: Altar,
+	state: StateApi,
+	total: number,
+	luck: number,
+	dustMult: number
+)
+	local id = altar.def.id
+	local seconds = session.seconds
+	session.seconds = 0
+	state.mutate(player, function(data)
+		local progress = data.runeAltars[id]
+		if not progress then
+			progress = { opened = 0, seconds = 0 }
+			data.runeAltars[id] = progress
+		end
+		progress.seconds += seconds
+		if total == 0 then
+			return
+		end
+
+		local counts = session.counts
+		local opened = progress.opened
+		local remaining = total
+		-- Split only at hidden-rune milestones. Once the threshold is reached,
+		-- the newly eligible rune joins the pool for the rest of the batch.
+		for _, threshold in altar.unlockAt do
+			if threshold > opened and threshold - opened < remaining then
+				local beforeUnlock = threshold - opened
+				rollCounts(altar, counts, beforeUnlock, luck, opened)
+				remaining -= beforeUnlock
+				opened = threshold
+			end
+		end
+		rollCounts(altar, counts, remaining, luck, opened)
+		progress.opened += total
+		data.runesOpenedTotal += total
+		data.currencies[DUST] =
+			BigNum.add(data.currencies[DUST], BigNum.mulNum(BigNum.new(total), dustMult))
+
+		local pending = session.pending[id]
+		if not pending then
+			pending = {}
+			session.pending[id] = pending
+		end
+		for _, rune in altar.runes do
+			local amount = counts[rune.id]
+			if amount then
+				local owned = data.runes[rune.id] or 0
+				local rare = session.rareDiscovery
+				if
+					owned == 0
+					and rune.chance >= RARE_CHANCE
+					and (not rare or rune.chance > rare.chance)
+				then
+					session.rareDiscovery = rune
+				end
+				data.runes[rune.id] = owned + amount
+				pending[rune.id] = (pending[rune.id] or 0) + amount
+			end
+		end
+		table.clear(counts)
+	end)
+end
+
+local function getAltars(folder: Instance): { Altar }
+	local altars: { Altar } = {}
+	for _, def in Config.RuneAltars do
+		local part = folder:FindFirstChild(def.id)
+		local radius = part and part:GetAttribute("Radius")
+		if not part or not part:IsA("BasePart") or typeof(radius) ~= "number" or radius <= 0 then
+			warn("Missing rune altar Part or Radius at World.RuneAltars." .. def.id)
+			continue
+		end
+		local runes: { Types.RuneDef } = {}
+		for _, rune in Config.Runes do
+			if rune.altar == def.id then
+				table.insert(runes, rune)
+			end
+		end
+		if #runes == 0 then
+			warn("Missing rune pool for " .. def.id)
+			continue
+		end
+		table.sort(runes, function(a, b)
+			return if a.chance == b.chance then a.order > b.order else a.chance > b.chance
+		end)
+		local unlockAt: { number } = {}
+		for _, milestone in Config.RuneMilestones do
+			if milestone.altar == def.id and milestone.kind == "unlockRune" then
+				table.insert(unlockAt, milestone.opened)
+			end
+		end
+		table.sort(unlockAt)
+		table.insert(altars, {
+			def = def,
+			part = part,
+			range = radius + RADIUS_TOLERANCE,
+			runes = runes,
+			unlockAt = unlockAt,
 		})
 	end
+	return altars
 end
 
-local function updatePlayer(
-	player: Player,
-	pad: BasePart,
-	isStandingOn: PadCheck,
-	state: StateApi,
-	dt: number
-)
-	local data = state.get(player)
-	local stats = state.getStats(player)
-	local character = player.Character
-	local session = sessions[player]
-	if
-		not data
-		or not data.zones.rune_sanctum
-		or not stats
-		or not character
-		or not isStandingOn(character, pad)
-	then
-		if session then
-			session.character = nil
-			session.elapsed = 0
-		end
-		return
-	end
-	if not session then
-		session = { character = character, elapsed = 0, pending = {} }
-		sessions[player] = session
-	elseif session.character ~= character then
-		session.character = character
-		session.elapsed = 0
-	else
-		session.elapsed += dt
-		if session.elapsed >= stats.runeInterval then
-			session.elapsed %= stats.runeInterval
-			openRunes(player, session, state, stats)
+local function altarAt(altars: { Altar }, position: Vector3): Altar?
+	local nearest: Altar? = nil
+	local best = math.huge
+	for _, altar in altars do
+		local distance = (position - altar.part.Position).Magnitude
+		if distance <= altar.range and distance < best then
+			nearest, best = altar, distance
 		end
 	end
+	return nearest
 end
 
 function RuneService.init() end
 
 function RuneService.start()
 	local state = require(script.Parent.StateService)
-	local energyService = require(script.Parent.EnergyService)
-	local pad = Workspace:WaitForChild("World"):WaitForChild("Pads"):WaitForChild("RuneAltar")
-	assert(pad:IsA("BasePart"), "World.Pads.RuneAltar must be a BasePart")
-	local players: { [Player]: boolean } = {}
-	local joined = Players.PlayerAdded:Connect(function(player)
-		players[player] = true
-	end)
+	local energy = require(script.Parent.EnergyService)
+	local requirements = require(script.Parent.ActivityRequirements)
+	local altars = getAltars(Workspace:WaitForChild("World"):WaitForChild("RuneAltars"))
+	local opened = Net.event("RunesOpened")
+	local notify = Net.event("Notify")
+	local sessions: { [Player]: Session } = {}
 	local leaving = Players.PlayerRemoving:Connect(function(player)
-		players[player] = nil
 		sessions[player] = nil
 	end)
-	for _, player in Players:GetPlayers() do
-		players[player] = true
+
+	local function updatePlayer(player: Player, duration: number)
+		local data = state.get(player)
+		local character = player.Character
+		local root = character and energy.getRoot(character)
+		local altar = if data and root then altarAt(altars, root.Position) else nil
+		if data and altar then
+			local _, _, met = Formulas.requirementProgress(data, altar.def.requirement)
+			if not met then
+				requirements.notify(player, altar.def.id)
+				altar = nil
+			end
+		end
+
+		local session = sessions[player]
+		if not session then
+			if altar then
+				sessions[player] = {
+					character = character,
+					altar = altar,
+					elapsed = 0,
+					seconds = 0,
+					counts = {},
+					pending = {},
+				}
+			end
+			return
+		end
+		local previous = session.altar
+		if previous ~= altar or session.character ~= character then
+			if previous and session.seconds > 0 then
+				record(player, session, previous, state, 0, 0, 0)
+			end
+			session.character = character
+			session.altar = altar
+			session.elapsed = 0
+			return
+		end
+		local stats = state.getStats(player)
+		if not altar or not data or not stats then
+			return
+		end
+		local opening = Formulas.altarStats(data, altar.def.id, stats)
+		session.elapsed += duration
+		session.seconds += duration
+		local cycles = math.floor(session.elapsed / opening.interval)
+		if cycles > 0 then
+			session.elapsed -= cycles * opening.interval
+			record(
+				player,
+				session,
+				altar,
+				state,
+				cycles * opening.bulk,
+				opening.luck,
+				stats.runeDustMult
+			)
+		elseif session.seconds >= REPORT_INTERVAL then
+			record(player, session, altar, state, 0, 0, 0)
+		end
 	end
+
 	local elapsed, reportElapsed = 0, 0
 	local heartbeat = RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
 		reportElapsed += dt
 		if elapsed >= CHECK_INTERVAL then
-			for player in players do
-				updatePlayer(player, pad, energyService.isStandingOnPad, state, elapsed)
+			for _, player in Players:GetPlayers() do
+				updatePlayer(player, elapsed)
 			end
 			elapsed = 0
 		end
-		if reportElapsed >= REPORT_INTERVAL then
-			reportElapsed %= REPORT_INTERVAL
-			local opened = Net.event("RunesOpened")
-			for player, session in sessions do
-				if next(session.pending) ~= nil then
-					opened:FireClient(player, session.pending)
-					table.clear(session.pending)
+		if reportElapsed < REPORT_INTERVAL then
+			return
+		end
+		reportElapsed = 0
+		for player, session in sessions do
+			for altar, counts in session.pending do
+				if next(counts) then
+					opened:FireClient(player, { altar = altar, counts = counts })
+					table.clear(counts)
 				end
-				if not session.character then
-					sessions[player] = nil
-				end
+			end
+			local rare = session.rareDiscovery
+			if rare then
+				notify:FireClient(
+					player,
+					{ text = "Discovered " .. rare.name .. "!", kind = "rare", color = rare.color }
+				)
+				session.rareDiscovery = nil
+			end
+			if not session.altar then
+				sessions[player] = nil
 			end
 		end
 	end)
 	script.Destroying:Once(function()
-		joined:Disconnect()
 		leaving:Disconnect()
 		heartbeat:Disconnect()
-		table.clear(players)
 		table.clear(sessions)
 	end)
 end

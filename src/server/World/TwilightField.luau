@@ -1,89 +1,22 @@
 --!strict
 
 local Build = require(script.Parent.Build)
+local Ground = require(script.Parent.CosmosGround)
 local Masonry = require(script.Parent.Masonry)
-local Props = require(script.Parent.Props)
 
 local TwilightField = {}
 
-function TwilightField.build(ctx: Build.Context)
-	local parent = Build.folder(ctx.geometry, "Twilight Field")
-	local center = Vector3.new(0, 0, 216)
-	local accent = Build.zone("twilight_field").accent
-	local purple = Color3.fromRGB(174, 98, 246)
-	local rng = Random.new(1146)
-	Build.region(ctx, "twilight_field", Vector3.new(0, 24, 217), Vector3.new(128, 74, 118))
-	Masonry.field(ctx, parent, "twilight_field", center, 80, accent)
-	Build.ring(
-		parent,
-		"Dusk Inlay",
-		center + Vector3.new(0, 0.07, 0),
-		7.3,
-		12,
-		0.25,
-		0.09,
-		Enum.Material.Neon,
-		purple
+function TwilightField.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
+	local field = Build.folder(ctx.geometry, "Twilight Field Plot")
+	field:SetAttribute("Floor", 2)
+	Masonry.field(ctx, field, "twilight_field", Ground.at(island, 0, 0.18, -8), 82, island.accent)
+	Build.info(
+		ctx,
+		"twilight_field",
+		Ground.at(island, -31, 0, 39),
+		Ground.at(island, -7, 0, 47),
+		island.accent
 	)
-
-	for _, side in { -1, 1 } do
-		Props.fence(parent, Vector3.new(side * 46, 0.04, 186), Vector3.new(side * 46, 0.04, 246))
-		for _, z in { 179, 202, 229, 252 } do
-			local x = side * rng:NextNumber(42, 48)
-			Props.lantern(
-				parent,
-				Vector3.new(x, 0, z),
-				if z % 2 == 0 then accent else purple,
-				z == 179 or z == 252
-			)
-			local patch = Vector3.new(x + side * 5, 0, z + 4)
-			Props.rock(parent, patch, rng:NextNumber(0.95, 2.4), rng)
-			Props.crystalTree(parent, patch + Vector3.new(1, 0, 0), rng:NextNumber(12, 20), rng)
-		end
-		Props.pier(
-			parent,
-			CFrame.new(side * 20, 0, 256) * CFrame.Angles(0, side * 0.18, 0),
-			7.6,
-			2.05,
-			true
-		)
-	end
-
-	local arch = CFrame.lookAt(Vector3.new(0, 0, 260), Vector3.new(0, 0, 216))
-	Props.arch(parent, arch, 10, 7, 2.4, purple)
-	Build.ring(
-		parent,
-		"Dusk Dais",
-		Vector3.new(0, 0.12, 261),
-		10,
-		8,
-		0.25,
-		0.12,
-		Enum.Material.Metal,
-		Build.ash
-	)
-	Build.disc(
-		parent,
-		"Dusk Reliquary",
-		Vector3.new(0, 0.23, 264),
-		3,
-		0.46,
-		Enum.Material.Basalt,
-		Build.black
-	)
-	for index = 1, 5 do
-		local spin = index * math.pi / 2.5
-		local shard = Vector3.new(math.cos(spin) * 2, 0.4, 264 + math.sin(spin) * 2)
-		Props.shard(
-			parent,
-			shard,
-			rng:NextNumber(2.4, 6.3),
-			0.62,
-			CFrame.Angles(0.23, spin, 0.27),
-			Enum.Material.Neon,
-			if index % 2 == 0 then purple else accent
-		)
-	end
 end
 
 return TwilightField

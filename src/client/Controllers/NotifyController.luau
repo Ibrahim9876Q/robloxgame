@@ -26,6 +26,13 @@ type Transcendence = { transcendences: number, aether: Types.BigNum }
 type ActivityGain = { currency: Types.CurrencyId, amount: Types.BigNum, position: Vector3? }
 
 local Notify = {}
+local localNotice: ((string, Toast.Kind, Color3?, boolean?) -> ())? = nil
+
+function Notify.showRequirement(text: string)
+	if localNotice then
+		localNotice(text, "info", nil, Theme.reduced())
+	end
+end
 
 function Notify.init() end
 
@@ -48,6 +55,10 @@ function Notify.start()
 	resize()
 
 	local push = Toast.stack(stack)
+	localNotice = push
+	scope.onDestroy(function()
+		localNotice = nil
+	end)
 	local announce = Announcement.new(root)
 	local pickedUp = PickupNumbers.new(playerGui, player, scope)
 	local function isReduced(): boolean

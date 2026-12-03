@@ -22,8 +22,11 @@ export type Key =
 	| "ray"
 	| "flame"
 	| "lightning"
+	| "lightningFlipbook"
+	| "flameFlipbook"
 type Definition = { image: string, fallback: string }
 local definitions: { [string]: Definition } = {
+	-- Creator Store decal 12820082517, Soft Glow by GunsForGuns34.
 	glow = { image = "rbxassetid://12820082481", fallback = soft },
 	star = { image = "rbxassetid://6490035152", fallback = flare },
 	vortex = { image = "rbxassetid://6700005265", fallback = ring },
@@ -35,6 +38,10 @@ local definitions: { [string]: Definition } = {
 	ray = { image = "rbxassetid://2382169232", fallback = soft },
 	flame = { image = "rbxassetid://410256160", fallback = fire },
 	lightning = { image = "rbxassetid://243098098", fallback = flare },
+	-- Creator Store decal 10713705401, Stravants lightning runes by kirbyzaz, 4 × 4.
+	lightningFlipbook = { image = "rbxassetid://10713705343", fallback = flare },
+	-- Creator Store decal 12360899489, Flame burst by kirbyzaz, 4 × 4.
+	flameFlipbook = { image = "rbxassetid://12360899465", fallback = fire },
 }
 
 type Target = ImageLabel | ParticleEmitter | Beam | Trail
@@ -44,13 +51,19 @@ setmetatable(pending, { __mode = "k" })
 local started = false
 local finished = false
 
-local function assign(target: Instance, image: string)
+local function assign(target: Instance, image: string, key: string)
 	if target:IsA("ImageLabel") then
 		target.Image = image
 		return
 	end
 	if target:IsA("ParticleEmitter") then
 		target.Texture = image
+		if key == "lightningFlipbook" or key == "flameFlipbook" then
+			target.FlipbookLayout = if image == definitions[key].image
+				then Enum.ParticleFlipbookLayout.Grid4x4
+				else Enum.ParticleFlipbookLayout.None
+			target.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+		end
 		return
 	end
 	if target:IsA("Beam") then
@@ -84,7 +97,7 @@ local function preload()
 	finished = true
 	for target, key in pairs(pending) do
 		if target.Parent then
-			assign(target, resolved[key])
+			assign(target, resolved[key], key)
 		end
 		pending[target] = nil
 	end
@@ -94,7 +107,7 @@ local Textures = {}
 
 function Textures.bind(target: Target, key: Key)
 	local entry = definitions[key]
-	assign(target, if finished then resolved[key] else entry.fallback)
+	assign(target, if finished then resolved[key] else entry.fallback, key)
 	if not finished and RunService:IsClient() then
 		pending[target] = key
 		if not started then

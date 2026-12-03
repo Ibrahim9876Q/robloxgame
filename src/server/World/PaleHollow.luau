@@ -3,16 +3,20 @@
 local Build = require(script.Parent.Build)
 local Masonry = require(script.Parent.Masonry)
 local Props = require(script.Parent.Props)
+local Routes = require(script.Parent.Routes)
 
 local PaleHollow = {}
 
 function PaleHollow.build(ctx: Build.Context, world: Folder)
 	local parent = Build.folder(ctx.geometry, "Pale Hollow")
+	parent:SetAttribute("Floor", 1)
 	local accent = Build.zone("pale_hollow").accent
 	local rng = Random.new(207)
 	local origin = Vector3.zero
-	Masonry.field(ctx, parent, "pale_field", origin, 92, accent)
-	Build.region(ctx, "pale_hollow", Vector3.new(0, 28, 3), Vector3.new(214, 90, 208))
+	Masonry.field(ctx, parent, "pale_field", origin + Vector3.yAxis * 0.18, 92, accent)
+	Build.region(ctx, "pale_hollow", CFrame.new(0, 27, 0), Vector3.new(238, 62, 238))
+	Build.spawn(ctx, "pale_hollow", Vector3.new(0, 0.35, 63), origin)
+	Routes.sign(ctx, "pale_hollow", CFrame.lookAt(Vector3.new(21, 0, 78), Vector3.new(0, 0, 67)))
 	Masonry.deck(
 		parent,
 		"Spawn Plaza",
@@ -85,26 +89,26 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 		Masonry.board(ctx, parent, board.id, board.position, origin, accent)
 	end
 	Masonry.board(ctx, parent, "Classes", Vector3.new(-28, 0.14, 62), Vector3.new(0, 0, 62), accent)
+	Build.info(ctx, "essence", Vector3.new(-38, 0, 49), Vector3.new(-18, 0, 64), accent)
+	Build.info(ctx, "upgrades", Vector3.new(-57, 0, -42), origin, accent)
+	Build.info(ctx, "ascension", Vector3.new(55, 0, -61), origin, accent)
+	Build.info(ctx, "classes", Vector3.new(-40, 0, 77), Vector3.new(-10, 0, 63), accent)
+	Build.info(ctx, "teleport", Vector3.new(37, 0, 88), Vector3.new(8, 0, 66), accent)
 
 	for _, spot in
 		{
 			Vector3.new(-54, 0, 20),
-			Vector3.new(-72, 0, 24),
-			Vector3.new(-45, 0, 53),
-			Vector3.new(-36, 0, 80),
+			Vector3.new(-58, 0, 67),
+			Vector3.new(-52, 0, 84),
 			Vector3.new(33, 0, 66),
-			Vector3.new(54, 0, 61),
 			Vector3.new(65, 0, 17),
-			Vector3.new(59, 0, -45),
-			Vector3.new(80, 0, -16),
+			Vector3.new(71, 0, -45),
 			Vector3.new(31, 0, -77),
 			Vector3.new(21, 0, -67),
-			Vector3.new(-29, 0, -67),
 			Vector3.new(-48, 0, -35),
 			Vector3.new(-67, 0, -17),
 			Vector3.new(-67, 0, 70),
 			Vector3.new(55, 0, 83),
-			Vector3.new(79, 0, 67),
 			Vector3.new(-27, 0, 48),
 		}
 	do
