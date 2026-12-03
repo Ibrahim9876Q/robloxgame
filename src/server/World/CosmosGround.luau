@@ -175,8 +175,8 @@ local function underside(island: Island, model: Model, rng: Random)
 		Enum.Material.Basalt,
 		dark
 	)
-	for index = 1, 7 do
-		local angle = index * 2 * math.pi / 7 + rng:NextNumber(-0.08, 0.08)
+	for index = 1, 5 do
+		local angle = index * 2 * math.pi / 5 + rng:NextNumber(-0.08, 0.08)
 		local edge = radius * rng:NextNumber(0.7, 0.83)
 		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local base = island.frame:PointToWorldSpace(radial * edge)

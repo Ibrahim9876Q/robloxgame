@@ -109,8 +109,8 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 		ctx,
 		parent,
 		"Galaxy",
-		Ground.at(island, -67, 0.14, 39),
-		Ground.at(island, -47, 0, 20),
+		Ground.at(island, -69, 0.14, 2),
+		Ground.at(island, -42, 0, 14),
 		island.accent
 	)
 

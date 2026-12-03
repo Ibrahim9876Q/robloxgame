@@ -9,6 +9,9 @@ local WorldTrim = require(script.Parent.WorldTrim)
 local BoardViews = require(script.Parent.BoardViews)
 local AltarPanels = require(script.Parent.AltarPanels)
 local RequirementView = require(script.Parent.RequirementView)
+local Milestone = require(script.Parent.Milestone)
+local WorldContext = require(script.Parent.WorldContext)
+local AltarPanelLayout = require(script.Parent.AltarPanelLayout)
 
 type Draw = (Types.ClientState) -> ()
 export type View = { gui: LayerCollector, draw: Draw?, motion: ((boolean) -> ())?, live: boolean? }
@@ -80,21 +83,116 @@ function WorldPanels.board(adornee: BasePart, name: string, spec: BoardViews.Boa
 	}
 end
 
+function WorldPanels.boardPlate(anchor: BasePart, id: string, spec: BoardViews.BoardSpec): View
+	local surface = WorldPanels.surface("Plate_" .. id, anchor)
+	surface.PixelsPerStud = 28
+	local plate =
+		Gui.frame(surface, "Plate", UDim2.fromScale(0.96, 0.94), UDim2.fromScale(0.02, 0.03))
+	plate.BackgroundColor3 = Theme.ink:Lerp(spec.accent, 0.12)
+	Gui.corner(plate, 14)
+	Gui.stroke(plate, spec.accent, 3, 0.15)
+	local title = Gui.text(
+		plate,
+		spec.name,
+		UDim2.fromScale(0.91, 0.45),
+		UDim2.fromScale(0.045, 0.12),
+		166,
+		true
+	)
+	title.TextColor3 = Theme.readable(spec.accent)
+	local summary = spec.summary
+	local status = Gui.text(
+		plate,
+		if type(summary) == "string" then summary else "Approach to see progress",
+		UDim2.fromScale(0.91, 0.23),
+		UDim2.fromScale(0.045, 0.61),
+		84,
+		true
+	)
+	status.TextWrapped = false
+	status.TextScaled = true
+	local zone = if spec.zone then Theme.zones[spec.zone] else nil
+	return {
+		gui = surface,
+		draw = function(state)
+			local line = if zone
+					and zone.requirement.kind ~= "free"
+					and not state.data.zones[zone.id]
+				then Milestone.label(zone.requirement)
+				elseif type(summary) == "function" then summary(state)
+				else summary
+			if line ~= status.Text then
+				status.Text = line
+			end
+		end,
+	}
+end
+
+local ALTAR_BOARD_RANGE = 90
+local function nearbyBoard(board: BasePart, anchor: BasePart): boolean
+	return (board.Position - anchor.Position).Magnitude <= ALTAR_BOARD_RANGE
+end
+
+local function altarFrames(anchor: BasePart): (CFrame, CFrame)
+	local boards: { AltarPanelLayout.Bounds } = {}
+	for _, folderName in { "Boards", "InfoBoards" } do
+		local folder = WorldContext.folder(folderName)
+		if folder then
+			for _, board in folder:GetChildren() do
+				if board:IsA("BasePart") and nearbyBoard(board, anchor) then
+					table.insert(boards, { frame = board.CFrame, size = board.Size })
+				end
+			end
+		end
+	end
+	local radius = anchor:GetAttribute("Radius")
+	return AltarPanelLayout.place(
+		anchor.CFrame,
+		if typeof(radius) == "number" then radius else math.max(anchor.Size.X, anchor.Size.Z) * 0.5,
+		boards
+	)
+end
+
 function WorldPanels.altar(anchor: BasePart, altar: Types.RuneAltarDef, right: boolean): View
 	local sign = Instance.new("Part")
 	sign.Name = if right then "LocalMilestonesPanel" else "LocalStatsPanel"
-	sign.Size = Vector3.new(13.5, 9.6, 0.1)
+	sign.Size = AltarPanelLayout.SIZE
 	sign.Transparency = 1
 	sign.Anchored = true
 	sign.CanCollide = false
 	sign.CanTouch = false
 	sign.CanQuery = false
 	sign.CastShadow = false
-	sign.CFrame = anchor.CFrame * CFrame.new(if right then 16.2 else -16.2, 6.2, -9.1)
+	local function place()
+		local leftFrame, rightFrame = altarFrames(anchor)
+		sign.CFrame = if right then rightFrame else leftFrame
+	end
+	place()
 	sign.Parent = anchor
 	local surface =
 		WorldPanels.surface(altar.id .. (if right then "_Milestones" else "_Stats"), sign)
-	Scope.new(surface).onDestroy(function()
+	local scope = Scope.new(surface)
+	local queued = false
+	local function boardChanged(board: Instance)
+		if queued or not board:IsA("BasePart") or not nearbyBoard(board, anchor) then
+			return
+		end
+		queued = true
+		task.defer(function()
+			queued = false
+			if surface.Parent then
+				place()
+			end
+		end)
+	end
+	for _, folderName in { "Boards", "InfoBoards" } do
+		local folder = WorldContext.folder(folderName)
+		if folder then
+			scope.add(folder.ChildAdded:Connect(boardChanged))
+			scope.add(folder.ChildRemoved:Connect(boardChanged))
+		end
+	end
+	scope.onDestroy(function()
 		sign:Destroy()
 	end)
 	return { gui = surface, draw = AltarPanels.new(surface, altar, right) }

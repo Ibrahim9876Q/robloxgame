@@ -66,7 +66,7 @@ function Routes.connect(
 			)
 		end
 	end
-	local joints = math.max(2, math.floor(length / 23))
+	local joints = math.max(2, math.floor(length / 36))
 	for index = 1, joints - 1 do
 		local z = length * (index / joints - 0.5)
 		Build.part(
@@ -94,7 +94,8 @@ function Routes.connect(
 		Props.lantern(parent, Ground.at(island, side * 14, 0, island.radius - 8), floorTint, false)
 	end
 
-	local foot = Ground.at(island, 19, 0, island.radius - 12)
+	local signSide = if id == "astral_field" then -19 else 19
+	local foot = Ground.at(island, signSide, 0, island.radius - 12)
 	local target = Ground.at(island, 0, 0, island.radius + 14)
 	Routes.sign(ctx, id, CFrame.lookAt(foot, target))
 end

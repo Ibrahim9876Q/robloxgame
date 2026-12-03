@@ -73,7 +73,7 @@ local sites: { Site } = {
 		spawn = Vector2.new(-14, 67),
 		target = Vector2.new(-43, 8),
 		info = {
-			{ id = "galaxy", x = -72, z = 17, targetX = -44, targetZ = 18 },
+			{ id = "galaxy", x = -44, z = 29, targetX = -30, targetZ = 43 },
 			{ id = "stars", x = -26, z = -23, targetX = -18, targetZ = -12 },
 		},
 	},
@@ -212,10 +212,15 @@ function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 			end
 		end
 		site.build(ctx, world, island)
+		local altarCourt: Vector2? = nil
 		if site.id == "starfall_isle" then
-			RuneSanctum.altar(ctx, island, "prime", -34, 49, -64)
+			local court = Vector2.new(-59, 73)
+			RuneSanctum.altar(ctx, island, "prime", court, Vector2.new(-28, 73), 1)
+			altarCourt = court
 		elseif site.id == "constellation_peak" then
-			RuneSanctum.altar(ctx, island, "celestial", -50, 43, -74)
+			local court = Vector2.new(-58, 68)
+			RuneSanctum.altar(ctx, island, "celestial", court, Vector2.new(-28, 68), 1)
+			altarCourt = court
 		end
 		if site.info then
 			for _, board in site.info do
@@ -228,7 +233,7 @@ function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 				)
 			end
 		end
-		Scenery.build(island, zone.floor, index)
+		Scenery.build(island, zone.floor, index, altarCourt)
 		Routes.connect(ctx, parent, level.center, level.radius, island, site.id, level.color)
 	end
 end

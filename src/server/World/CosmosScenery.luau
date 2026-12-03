@@ -8,7 +8,7 @@ local Props = require(script.Parent.Props)
 local Scenery = {}
 local WARM = Color3.fromRGB(255, 201, 146)
 
-function Scenery.build(island: Ground.Island, floor: number, seed: number)
+function Scenery.build(island: Ground.Island, floor: number, seed: number, altarCourt: Vector2?)
 	local parent = Build.folder(island.geometry, "Rim Gardens")
 	local rng = Random.new(765 + seed * 67)
 	local radius = island.radius
@@ -20,7 +20,11 @@ function Scenery.build(island: Ground.Island, floor: number, seed: number)
 			continue
 		end
 		local offset = radius * rng:NextNumber(0.82, 0.9)
-		local foot = Ground.at(island, x * offset, 0, z * offset)
+		local point = Vector2.new(x, z) * offset
+		if altarCourt and (point - altarCourt).Magnitude < 33 then
+			continue
+		end
+		local foot = Ground.at(island, point.X, 0, point.Y)
 		local pose = CFrame.lookAt(foot, Vector3.new(island.frame.X, foot.Y, island.frame.Z))
 		Build.wedge(
 			parent,

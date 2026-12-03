@@ -210,17 +210,43 @@ function RuneSanctum.altar(
 	ctx: Build.Context,
 	island: Ground.Island,
 	id: Types.RuneAltarId,
-	x: number,
-	z: number,
-	infoX: number
+	position: Vector2,
+	entrance: Vector2,
+	infoSide: number
 )
 	local definition = altars[id]
-	local frame = island.frame * CFrame.new(x, 0.1, z) * CFrame.Angles(0, math.pi, 0)
+	local base = Ground.at(island, position.X, 0, position.Y)
+	local entry = Ground.at(island, entrance.X, 0, entrance.Y)
+	local court = CFrame.lookAt(base, entry)
+	local frame = court + Vector3.yAxis * 0.16
 	local anchor = Build.anchor(ctx.runeAltars, id, Vector3.new(RADIUS * 2, 0.2, RADIUS * 2), frame)
 	anchor:SetAttribute("Radius", RADIUS)
 	anchor:SetAttribute("Floor", Build.zone(definition.zone).floor)
 
 	local parent = Build.model(island.geometry, definition.name, Enum.ModelStreamingMode.Atomic)
+	local stone = island.stone:Lerp(definition.secondary, 0.26)
+	Build.disc(
+		parent,
+		"Altar Court",
+		base - Vector3.yAxis * 0.12,
+		15,
+		0.52,
+		Enum.Material.Slate,
+		stone,
+		true
+	).CastShadow =
+		false
+	for _, side in { -1, 1 } do
+		local rail = court * CFrame.new(side * 5.8, 0.06, -21.5)
+		Build.part(
+			parent,
+			"Court Approach Inlay",
+			Vector3.new(0.22, 0.07, 14),
+			rail,
+			Enum.Material.Neon,
+			definition.color
+		)
+	end
 	local kit = ModelKit.place("RuneAltar", frame)
 	if kit then
 		ModelKit.tint(kit, definition.color, definition.secondary)
@@ -233,14 +259,18 @@ function RuneSanctum.altar(
 	Build.pointLight(mount, definition.color, 20, 1.32)
 	local titleFrame = frame * CFrame.new(0, 12.8, 4)
 	Build.sign(parent, "Altar Name", titleFrame, 15.5, 2.2, definition.name, definition.color)
-	local info = Ground.at(island, infoX, 0, z + 19)
-	local target = Ground.at(island, x * 0.7, 0, z + 28)
-	Build.info(ctx, "runes_" .. id, info, target, definition.color)
+	Build.info(
+		ctx,
+		"runes_" .. id,
+		entry + court.RightVector * (14 * infoSide),
+		entry + court.LookVector * 8,
+		definition.color
+	)
 end
 
 function RuneSanctum.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
-	RuneSanctum.altar(ctx, island, "starter", -26, -8, -52)
-	RuneSanctum.altar(ctx, island, "advanced", 26, -8, 52)
+	RuneSanctum.altar(ctx, island, "starter", Vector2.new(-26, -8), Vector2.new(-26, 22), 1)
+	RuneSanctum.altar(ctx, island, "advanced", Vector2.new(26, -8), Vector2.new(26, 22), -1)
 	for _, side in { -1, 1 } do
 		Props.lantern(
 			island.geometry,
@@ -253,7 +283,7 @@ function RuneSanctum.build(ctx: Build.Context, _world: Folder, island: Ground.Is
 		ctx,
 		island.geometry,
 		"RuneUpgrades",
-		Ground.at(island, -31, 0, -36),
+		Ground.at(island, -31, 0, -46),
 		Ground.at(island, -26, 0, -8),
 		island.accent
 	)
@@ -261,7 +291,7 @@ function RuneSanctum.build(ctx: Build.Context, _world: Folder, island: Ground.Is
 		ctx,
 		island.geometry,
 		"RuneIndex",
-		Ground.at(island, 31, 0, -36),
+		Ground.at(island, 31, 0, -46),
 		Ground.at(island, 26, 0, -8),
 		island.accent
 	)

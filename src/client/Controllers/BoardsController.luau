@@ -20,10 +20,13 @@ type Entry = {
 	name: string,
 	child: string?,
 	build: (BasePart) -> WorldPanels.View,
+	board: BoardViews.BoardSpec?,
 	hidden: ((Types.ClientState) -> boolean)?,
 	anchor: BasePart?,
 	view: WorldPanels.View?,
+	plate: WorldPanels.View?,
 	lastState: Types.ClientState?,
+	lastPlateState: Types.ClientState?,
 	distance: number,
 	retryAt: number,
 }
@@ -37,17 +40,21 @@ local function buildEntries(): { Entry }
 		name: string,
 		child: string?,
 		build: (BasePart) -> WorldPanels.View,
-		hidden: ((Types.ClientState) -> boolean)?
+		hidden: ((Types.ClientState) -> boolean)?,
+		board: BoardViews.BoardSpec?
 	)
 		table.insert(entries, {
 			folder = folder,
 			name = name,
 			child = child,
 			build = build,
+			board = board,
 			hidden = hidden,
 			anchor = nil,
 			view = nil,
+			plate = nil,
 			lastState = nil,
+			lastPlateState = nil,
 			distance = math.huge,
 			retryAt = 0,
 		})
@@ -55,7 +62,7 @@ local function buildEntries(): { Entry }
 	for id, spec in BoardViews do
 		add("Boards", id, nil, function(anchor)
 			return WorldPanels.board(anchor, id, spec)
-		end)
+		end, nil, spec)
 	end
 	for id, info in InfoText do
 		add("InfoBoards", id, nil, function(anchor)
@@ -124,14 +131,72 @@ local function buildEntries(): { Entry }
 	return entries
 end
 
-local function remove(entry: Entry)
+local function removeDetail(entry: Entry)
 	local view = entry.view
 	if view then
-		Budget.detach(view.gui)
 		entry.view = nil
+		Budget.detach(view.gui)
 	end
-	entry.anchor = nil
 	entry.lastState = nil
+end
+
+local function removePlate(entry: Entry)
+	local plate = entry.plate
+	if plate then
+		entry.plate = nil
+		Budget.detach(plate.gui)
+	end
+	entry.lastPlateState = nil
+end
+
+local function reconcilePlate(
+	entry: Entry,
+	playerGui: PlayerGui,
+	position: Vector3?,
+	state: Types.ClientState?
+)
+	local spec, anchor = entry.board, entry.anchor
+	if not spec or not anchor or not position or entry.distance > Budget.BOARD_RANGE then
+		removePlate(entry)
+		return
+	end
+	if entry.plate and entry.plate.gui.Parent ~= playerGui then
+		removePlate(entry)
+	end
+	local existing = entry.plate
+	local plate = existing or WorldPanels.boardPlate(anchor, entry.name, spec)
+	if not existing then
+		if not Budget.attach(plate.gui, playerGui, anchor, position, true) then
+			plate.gui:Destroy()
+			return
+		end
+		entry.plate = plate
+	end
+	local view = entry.view
+	plate.gui.Enabled = not view or view.gui.Parent ~= playerGui
+	local draw = plate.draw
+	if plate.gui.Enabled and draw and state and entry.lastPlateState ~= state then
+		draw(state)
+		entry.lastPlateState = state
+	end
+end
+
+local function showDetail(entry: Entry, view: WorldPanels.View, playerGui: PlayerGui)
+	entry.view = view
+	local plate = entry.plate
+	if not plate then
+		return
+	end
+	plate.gui.Enabled = false
+	view.gui.Destroying:Once(function()
+		if
+			entry.plate == plate
+			and plate.gui.Parent == playerGui
+			and (not entry.view or entry.view == view)
+		then
+			plate.gui.Enabled = true
+		end
+	end)
 end
 
 local function nearer(a: Entry, b: Entry): boolean
@@ -149,7 +214,8 @@ function BoardsController.start()
 	local candidates: { Entry } = {}
 	scope.onDestroy(function()
 		for _, entry in entries do
-			remove(entry)
+			removePlate(entry)
+			removeDetail(entry)
 		end
 	end)
 	Budget.observe(playerGui, player)
@@ -181,16 +247,22 @@ function BoardsController.start()
 				then (position - anchor.Position).Magnitude
 				else math.huge
 			local hidden = state and entry.hidden and entry.hidden(state)
+			if anchor ~= entry.anchor then
+				removePlate(entry)
+				removeDetail(entry)
+				entry.anchor = anchor
+				entry.retryAt = 0
+			end
+			entry.distance = distance
+			local destroyRange = if entry.board then Budget.ENABLE_RANGE else Budget.DESTROY_RANGE
 			if
 				entry.view
-				and (
-					entry.anchor ~= anchor
-					or distance > Budget.DESTROY_RANGE
-					or hidden
-					or entry.view.gui.Parent ~= playerGui
-				)
+				and (distance > destroyRange or hidden or entry.view.gui.Parent ~= playerGui)
 			then
-				remove(entry)
+				removeDetail(entry)
+			end
+			if entry.board then
+				reconcilePlate(entry, playerGui, position, state)
 			end
 			local near = anchor ~= nil and distance <= Budget.ENABLE_RANGE
 			local view = entry.view
@@ -204,8 +276,6 @@ function BoardsController.start()
 					entry.lastState = state
 				end
 			elseif near and state and not hidden and now >= entry.retryAt then
-				entry.anchor = anchor
-				entry.distance = distance
 				table.insert(candidates, entry)
 			end
 		end
@@ -218,7 +288,7 @@ function BoardsController.start()
 			if anchor then
 				local view = entry.build(anchor)
 				if Budget.attach(view.gui, playerGui, anchor, position) then
-					entry.view = view
+					showDetail(entry, view, playerGui)
 					entry.lastState = state
 					if view.draw then
 						view.draw(state)

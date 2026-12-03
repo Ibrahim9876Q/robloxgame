@@ -1,5 +1,7 @@
 --!strict
-local Types = require(game:GetService("ReplicatedStorage").Shared.Types)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Types = require(Shared.Types)
+local BigNum = require(Shared.Util.BigNum)
 local UI = script.Parent
 local Theme = require(UI.Theme)
 local Icons = require(UI.Icons)
@@ -19,6 +21,7 @@ type Render = (Types.ClientState) -> ()
 export type BoardSpec = {
 	name: string,
 	accent: Color3,
+	summary: string | ((Types.ClientState) -> string),
 	build: (Frame) -> Render,
 	zone: Types.ZoneId?,
 	static: boolean?,
@@ -28,6 +31,7 @@ export type BoardSpec = {
 local specs: { [string]: BoardSpec } = {
 	Rarities = {
 		name = "RARITIES",
+		summary = "Compare title ranks",
 		accent = Theme.zones.aura_shrine.accent,
 		zone = "aura_shrine",
 		build = RarityView.new,
@@ -35,6 +39,7 @@ local specs: { [string]: BoardSpec } = {
 	},
 	Galaxy = {
 		name = "GALAXY CORE",
+		summary = "Feed Stardust to level up",
 		accent = Theme.zones.starfall_isle.accent,
 		zone = "starfall_isle",
 		build = function(body)
@@ -44,6 +49,7 @@ local specs: { [string]: BoardSpec } = {
 	},
 	VoidFeed = {
 		name = "VOID FEED",
+		summary = "Convert currency into Void Matter",
 		accent = Theme.zones.void_singularity.accent,
 		zone = "void_singularity",
 		build = VoidFeedView.new,
@@ -51,6 +57,7 @@ local specs: { [string]: BoardSpec } = {
 	},
 	Classes = {
 		name = "AURA CLASSES",
+		summary = "Choose an aura and passive bonus",
 		accent = Theme.rare,
 		build = function(body)
 			Icons.new(
@@ -83,6 +90,15 @@ local specs: { [string]: BoardSpec } = {
 	},
 	Ascend = {
 		name = "ASCENSION",
+		summary = function(state)
+			if state.stats.canAscend then
+				return "Ascension ready"
+			end
+			return BigNum.format(state.data.essenceThisAscension)
+				.. " / "
+				.. BigNum.format(state.stats.ascendRequirement)
+				.. " Essence"
+		end,
 		accent = Theme.currencies.shards.color,
 		build = function(body)
 			return PrestigeView.new(body, false)
@@ -90,6 +106,11 @@ local specs: { [string]: BoardSpec } = {
 	},
 	Transcend = {
 		name = "TRANSCENDENCE",
+		summary = function(state)
+			return if state.stats.canTranscend
+				then "Transcendence ready"
+				else "Approach to see progress"
+		end,
 		accent = Theme.currencies.aether.color,
 		zone = "rift",
 		build = function(body)
@@ -98,6 +119,7 @@ local specs: { [string]: BoardSpec } = {
 	},
 	Titles = {
 		name = "TITLE SHRINE",
+		summary = "Roll for titles and auras",
 		accent = Theme.zones.aura_shrine.accent,
 		zone = "aura_shrine",
 		live = true,
@@ -107,6 +129,7 @@ local specs: { [string]: BoardSpec } = {
 	},
 	RuneIndex = {
 		name = "RUNE INDEX",
+		summary = "View your rune collection",
 		accent = Theme.zones.rune_sanctum.accent,
 		zone = "rune_sanctum",
 		build = function(body)
@@ -154,6 +177,11 @@ for _, board in UpgradeBoards.list do
 	specs[board.anchor] = {
 		name = string.upper(board.name),
 		accent = accent,
+		summary = function(state)
+			return if UpgradeBoards.unlocked(board, state)
+				then "Spend " .. Theme.currencies[board.currency].name .. " on upgrades"
+				else lockedText(board)
+		end,
 		build = function(body)
 			local cards = Gui.frame(body, "Cards", UDim2.fromScale(1, 1))
 			cards.Visible = false

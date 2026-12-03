@@ -7,20 +7,24 @@ local Routes = require(script.Parent.Routes)
 
 local PaleHollow = {}
 
+PaleHollow.arrival = Vector3.new(0, 0.35, 81)
+
 function PaleHollow.build(ctx: Build.Context, world: Folder)
 	local parent = Build.folder(ctx.geometry, "Pale Hollow")
 	parent:SetAttribute("Floor", 1)
 	local accent = Build.zone("pale_hollow").accent
 	local rng = Random.new(207)
 	local origin = Vector3.zero
+	local arrival = PaleHollow.arrival
+	local approach = Vector3.new(arrival.X, 0, arrival.Z)
 	Masonry.field(ctx, parent, "pale_field", origin + Vector3.yAxis * 0.18, 92, accent)
 	Build.region(ctx, "pale_hollow", CFrame.new(0, 27, 0), Vector3.new(238, 62, 238))
-	Build.spawn(ctx, "pale_hollow", Vector3.new(0, 0.35, 63), origin)
-	Routes.sign(ctx, "pale_hollow", CFrame.lookAt(Vector3.new(21, 0, 78), Vector3.new(0, 0, 67)))
+	Build.spawn(ctx, "pale_hollow", arrival, origin)
+	Routes.sign(ctx, "pale_hollow", CFrame.lookAt(Vector3.new(-45, 0, 96), approach))
 	Masonry.deck(
 		parent,
 		"Spawn Plaza",
-		Vector3.new(0, 0.14, 63),
+		approach + Vector3.yAxis * 0.14,
 		63,
 		29,
 		1.1,
@@ -32,7 +36,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Size = Vector3.new(8, 0.5, 8)
-	spawn.CFrame = CFrame.lookAt(Vector3.new(0, 0.35, 63), Vector3.new(12, 0.35, 18))
+	spawn.CFrame = CFrame.lookAt(arrival, origin + Vector3.yAxis * arrival.Y)
 	spawn.Anchored = true
 	spawn.CanCollide = false
 	spawn.CanTouch = false
@@ -46,7 +50,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	Build.ring(
 		parent,
 		"Arrival Seal",
-		Vector3.new(0, 0.20, 63),
+		approach + Vector3.yAxis * 0.20,
 		5.25,
 		12,
 		0.2,
@@ -57,7 +61,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	Build.ring(
 		parent,
 		"Arrival Seal Outer",
-		Vector3.new(0, 0.2, 63),
+		approach + Vector3.yAxis * 0.2,
 		6.08,
 		8,
 		0.24,
@@ -67,12 +71,12 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 		math.pi / 8
 	)
 	for _, side in { -1, 1 } do
-		Props.lantern(parent, Vector3.new(9.8 * side, 0.14, 62), accent, true)
+		Props.lantern(parent, approach + Vector3.new(9.8 * side, 0.14, -1), accent, true)
 		Build.stroke(
 			parent,
 			"Spawn Plaza Inlay",
-			Vector3.new(side * 30.6, 0.185, 50),
-			Vector3.new(side * 30.6, 0.185, 76),
+			approach + Vector3.new(side * 30.6, 0.185, -13),
+			approach + Vector3.new(side * 30.6, 0.185, 13),
 			0.27,
 			0.06,
 			Enum.Material.Neon,
@@ -81,26 +85,33 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	end
 
 	local boards = {
-		{ id = "EssenceUpgrades", position = Vector3.new(-32, 0.28, -55) },
-		{ id = "Ascend", position = Vector3.new(32, 0.28, -55) },
-		{ id = "AscensionUpgrades", position = Vector3.new(58, 0.28, -26) },
+		{ id = "EssenceUpgrades", position = Vector3.new(-26, 0.28, 56), target = approach },
+		{ id = "Ascend", position = Vector3.new(26, 0.28, 56), target = approach },
+		{ id = "AscensionUpgrades", position = Vector3.new(58, 0.28, -26), target = origin },
 	}
 	for _, board in boards do
-		Masonry.board(ctx, parent, board.id, board.position, origin, accent)
+		Masonry.board(ctx, parent, board.id, board.position, board.target, accent)
 	end
-	Masonry.board(ctx, parent, "Classes", Vector3.new(-28, 0.14, 62), Vector3.new(0, 0, 62), accent)
-	Build.info(ctx, "essence", Vector3.new(-38, 0, 49), Vector3.new(-18, 0, 64), accent)
-	Build.info(ctx, "upgrades", Vector3.new(-57, 0, -42), origin, accent)
-	Build.info(ctx, "ascension", Vector3.new(55, 0, -61), origin, accent)
-	Build.info(ctx, "classes", Vector3.new(-40, 0, 77), Vector3.new(-10, 0, 63), accent)
-	Build.info(ctx, "teleport", Vector3.new(37, 0, 88), Vector3.new(8, 0, 66), accent)
+	Masonry.board(
+		ctx,
+		parent,
+		"Classes",
+		Vector3.new(-51, 0.14, 12),
+		Vector3.new(-21, 0, 35),
+		accent
+	)
+	Build.info(ctx, "essence", Vector3.new(0, 0, -56), approach, accent)
+	Build.info(ctx, "upgrades", Vector3.new(-47, 0, 45), Vector3.new(-22, 0, 73), accent)
+	Build.info(ctx, "ascension", Vector3.new(47, 0, 45), Vector3.new(22, 0, 73), accent)
+	Build.info(ctx, "classes", Vector3.new(-67, 0, 26), Vector3.new(-38, 0, 31), accent)
+	Build.info(ctx, "teleport", Vector3.new(38, 0, 97), approach, accent)
 
 	for _, spot in
 		{
 			Vector3.new(-54, 0, 20),
 			Vector3.new(-58, 0, 67),
 			Vector3.new(-52, 0, 84),
-			Vector3.new(33, 0, 66),
+			Vector3.new(78, 0, 51),
 			Vector3.new(65, 0, 17),
 			Vector3.new(71, 0, -45),
 			Vector3.new(31, 0, -77),
@@ -108,16 +119,16 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 			Vector3.new(-48, 0, -35),
 			Vector3.new(-67, 0, -17),
 			Vector3.new(-67, 0, 70),
-			Vector3.new(55, 0, 83),
-			Vector3.new(-27, 0, 48),
+			Vector3.new(62, 0, 94),
+			Vector3.new(-42, 0, 34),
 		}
 	do
 		Props.crystalTree(parent, spot, rng:NextNumber(12, 27), rng)
 		Props.rock(parent, spot + Vector3.new(3, 0, -2), rng:NextNumber(0.7, 1.75), rng)
 	end
 
-	Props.arch(parent, CFrame.new(-35, 0, 58) * CFrame.Angles(0, -0.75, 0), 6.1, 6.8, 1.5)
-	Props.arch(parent, CFrame.new(37, 0, 57) * CFrame.Angles(0, 0.58, 0), 6.6, 7.1, 1.7)
+	Props.arch(parent, CFrame.new(-66, 0, 49) * CFrame.Angles(0, -0.75, 0), 6.1, 6.8, 1.5)
+	Props.arch(parent, CFrame.new(67, 0, 48) * CFrame.Angles(0, 0.58, 0), 6.6, 7.1, 1.7)
 	Props.pier(parent, CFrame.new(-43, 0, -41), 7, 1.8, true)
 	Props.pier(parent, CFrame.new(44, 0, 46), 5.2, 1.5, true)
 	Props.fence(parent, Vector3.new(-19, 0, -77), Vector3.new(-40, 0, -74))

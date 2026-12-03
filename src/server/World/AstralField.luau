@@ -14,11 +14,11 @@ function AstralField.build(ctx: Build.Context, _world: Folder, island: Ground.Is
 	Build.info(
 		ctx,
 		"astral_field",
-		Ground.at(island, -31, 0, 31),
+		Ground.at(island, -45, 0, 28),
 		Ground.at(island, -11, 0, 43),
 		island.accent
 	)
-	RuneSanctum.altar(ctx, island, "ancient", 14, 40, 39)
+	RuneSanctum.altar(ctx, island, "ancient", Vector2.new(14, 38), Vector2.new(14, 69), -1)
 end
 
 return AstralField

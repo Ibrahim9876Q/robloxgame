@@ -3,7 +3,7 @@
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local ModelKit = require(script.Parent.ModelKit)
-local Props = require(script.Parent.Props)
+local PlazaFinish = require(script.Parent.PlazaFinish)
 
 local FloorPlazas = {}
 
@@ -39,7 +39,12 @@ FloorPlazas.levels = {
 	},
 } :: { Floor }
 
-local function floorDirectory(ctx: Build.Context, geometry: Instance, floor: Floor, index: number)
+local function floorDirectory(
+	ctx: Build.Context,
+	geometry: Instance,
+	floor: Floor,
+	index: number
+): Part
 	local center = floor.center
 	local offset = if index == 1 then Vector3.new(77, 0, 49) else Vector3.new(0, 0, 31)
 	local base = center + offset
@@ -51,6 +56,7 @@ local function floorDirectory(ctx: Build.Context, geometry: Instance, floor: Flo
 	directory.Face = Enum.NormalId.Front
 	directory.CanvasSize = Vector2.new(1000, 600)
 	directory.LightInfluence = 0
+	directory.Brightness = 1.2
 	directory.MaxDistance = 105
 	directory.Parent = panel
 
@@ -94,6 +100,7 @@ local function floorDirectory(ctx: Build.Context, geometry: Instance, floor: Flo
 		string.format("Floor %d · %s", index, floor.name),
 		floor.color
 	)
+	return panel
 end
 
 function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, floor: Floor)
@@ -102,12 +109,12 @@ function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, 
 		geometry = Build.model(geometry, "Arrival Plaza", Enum.ModelStreamingMode.Default),
 		frame = CFrame.new(center),
 		accent = floor.color,
-		stone = floor.stone,
+		stone = if index == 1 then floor.stone else floor.stone:Lerp(Build.bone, 0.14),
 		material = Enum.Material.Slate,
 		radius = floor.radius,
 	}
 	Ground.build(island, 9401 + index)
-	floorDirectory(ctx, island.geometry, floor, index)
+	local directory = floorDirectory(ctx, island.geometry, floor, index)
 	if index == 1 then
 		return
 	end
@@ -119,7 +126,7 @@ function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, 
 		26,
 		1.6,
 		Enum.Material.Marble,
-		floor.stone:Lerp(Build.bone, 0.14),
+		floor.stone:Lerp(Build.bone, 0.32),
 		true
 	)
 	Build.ring(
@@ -145,17 +152,7 @@ function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, 
 		Build.ash,
 		math.pi / 8
 	)
-	for _, side in { -1, 1 } do
-		local base = center + Vector3.new(side * 20, 0, 25)
-		Props.lantern(island.geometry, base, Color3.fromRGB(255, 208, 156), true)
-		Props.pier(island.geometry, CFrame.new(base + Vector3.new(side * 4, 0, 3)), 8, 1.65)
-		Props.rock(
-			island.geometry,
-			base + Vector3.new(side * 5, 0, -4),
-			2.5,
-			Random.new(index * 30 + side)
-		)
-	end
+	PlazaFinish.build(island, directory)
 end
 
 local function terminal(
