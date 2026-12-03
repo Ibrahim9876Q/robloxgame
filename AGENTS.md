@@ -31,6 +31,8 @@ Tool versions are pinned in `rokit.toml`; run `rokit install` once on a new mach
 - `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1` — **run before finishing
   every task**: strict type check + lint + format check. Add `-Fix` to auto-format first.
   The same checks run in GitHub CI on every push.
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/studio-test.ps1` — build the code
+  into `build/EssenceIncremental.rbxlx` and open it in a new Studio window for play-testing
 - `rojo serve` — live-sync `src/` into Studio (Rojo plugin must be connected)
 - `rojo build -o build.rbxl` — build a place file (never commit it)
 - `selene src` — lint; must pass before committing

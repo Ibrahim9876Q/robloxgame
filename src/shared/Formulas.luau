@@ -1,0 +1,205 @@
+--!strict
+local BigNum = require(script.Parent.Util.BigNum)
+local Config = require(script.Parent.Config)
+local Types = require(script.Parent.Types)
+
+local Formulas = {}
+local ZERO = BigNum.zero()
+local ONE = BigNum.one()
+local AETHER_ESSENCE_LOG = math.log10(Config.TRANSCEND_ESSENCE_REQUIREMENT)
+
+local function growthPower(growth: number, levels: number): Types.BigNum
+	local power = growth ^ levels
+	return if power < math.huge then BigNum.new(power) else BigNum.powNum(growth, levels)
+end
+
+function Formulas.upgradeCost(def: Types.UpgradeDef, level: number): Types.BigNum
+	local base = BigNum.new(def.baseCost)
+	return BigNum.mul(base, growthPower(def.costGrowth, level))
+end
+
+local function totalCost(first: Types.BigNum, growth: number, levels: number): Types.BigNum
+	if levels == 0 then
+		return BigNum.zero()
+	elseif levels == 1 then
+		return first
+	elseif growth == 1 then
+		return BigNum.mulNum(first, levels)
+	end
+
+	local delta = growth - 1
+	local logGrowth = math.log(growth)
+	local x = levels * logGrowth
+	if math.abs(x) < 1e-4 then
+		-- Evaluate (exp(x) - 1) / delta without cancellation near flat growth.
+		local factor = levels * (logGrowth / delta) * (1 + x * (1 / 2 + x * (1 / 6 + x / 24)))
+		return BigNum.mulNum(first, factor)
+	end
+	local power = growth ^ levels
+	if power < math.huge then
+		local factor = (power - 1) / delta
+		if factor < math.huge then
+			return BigNum.mulNum(first, factor)
+		end
+	end
+	return BigNum.mul(first, BigNum.divNum(BigNum.sub(growthPower(growth, levels), ONE), delta))
+end
+
+function Formulas.maxAffordable(
+	def: Types.UpgradeDef,
+	level: number,
+	budget: Types.BigNum
+): (number, Types.BigNum)
+	local remaining = def.maxLevel - level
+	if remaining <= 0 or BigNum.lt(budget, ZERO) then
+		return 0, BigNum.zero()
+	end
+	local first = Formulas.upgradeCost(def, level)
+	if BigNum.lt(budget, first) then
+		return 0, BigNum.zero()
+	elseif BigNum.isZero(first) then
+		return remaining, BigNum.zero()
+	end
+
+	local growth = def.costGrowth
+	local fullCost = totalCost(first, growth, remaining)
+	if BigNum.lte(fullCost, budget) then
+		return remaining, fullCost
+	end
+
+	local ratio = BigNum.div(budget, first)
+	local estimate = if growth == 1
+		then BigNum.toNumber(ratio)
+		else BigNum.log10(BigNum.add(ONE, BigNum.mulNum(ratio, growth - 1))) / math.log10(
+			growth
+		)
+	local candidate = math.clamp(math.floor(estimate), 1, remaining - 1)
+	local cost = totalCost(first, growth, candidate)
+	local low, high = 1, remaining - 1
+	if BigNum.lte(cost, budget) then
+		if candidate == high or BigNum.gt(totalCost(first, growth, candidate + 1), budget) then
+			return candidate, cost
+		end
+		low = candidate + 1
+	else
+		high = candidate - 1
+	end
+
+	-- Check the closed-form estimate against the same prices used for deduction.
+	while low < high do
+		local middle = low + math.ceil((high - low) / 2)
+		if BigNum.lte(totalCost(first, growth, middle), budget) then
+			low = middle
+		else
+			high = middle - 1
+		end
+	end
+	return low, totalCost(first, growth, low)
+end
+
+function Formulas.shardGain(data: Types.PlayerData, multiplier: number?): Types.BigNum
+	local scaled = BigNum.divNum(data.essenceThisAscension, Config.ASCEND_SHARD_DIVISOR)
+	local base = BigNum.floor(BigNum.pow(scaled, Config.ASCEND_SHARD_EXPONENT))
+	return BigNum.mulNum(base, multiplier or 1)
+end
+
+function Formulas.aetherGain(data: Types.PlayerData, multiplier: number?): Types.BigNum
+	local essence = data.essenceThisAscension
+	if
+		data.ascensions < Config.TRANSCEND_MIN_ASCENSIONS
+		or BigNum.lt(essence, BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT))
+	then
+		return BigNum.zero()
+	end
+	local ascensions = BigNum.divNum(BigNum.new(data.ascensions), Config.TRANSCEND_MIN_ASCENSIONS)
+	local base = BigNum.mulNum(
+		BigNum.pow(ascensions, Config.TRANSCEND_AETHER_EXPONENT),
+		(essence.e - AETHER_ESSENCE_LOG) + math.log10(essence.m) + 1
+	)
+	return BigNum.mulNum(BigNum.floor(base), multiplier or 1)
+end
+
+function Formulas.essenceTier(ascensions: number): number
+	local tiers = Config.EssenceTiers
+	for i = #tiers, 1, -1 do
+		if ascensions >= tiers[i].ascensionsRequired then
+			return tiers[i].index
+		end
+	end
+	return tiers[1].index
+end
+
+local ADDITIVE_RUNE_STATS: { [Types.StatId]: boolean } = {
+	spawnAmount = true,
+	fieldCapacity = true,
+	collectRange = true,
+	walkSpeed = true,
+	magnetLevel = true,
+	runeBulk = true,
+}
+
+function Formulas.isAdditiveRuneStat(stat: Types.StatId): boolean
+	return ADDITIVE_RUNE_STATS[stat] == true
+end
+
+function Formulas.runeBoost(def: Types.RuneDef, count: number): number
+	local bonus = def.perStack * math.sqrt(math.max(count, 0))
+	return if Formulas.isAdditiveRuneStat(def.stat) then math.floor(bonus) else 1 + bonus
+end
+
+type RollEntry = { id: string, chance: number }
+
+local function rarer(a: RollEntry, b: RollEntry): boolean
+	return a.chance > b.chance
+end
+
+local runesByRarity: { RollEntry } = {}
+local titlesByRarity: { RollEntry } = {}
+for _, def in Config.Runes do
+	table.insert(runesByRarity, { id = def.id, chance = def.chance })
+end
+for _, def in Config.Titles do
+	table.insert(titlesByRarity, { id = def.id, chance = def.chance })
+end
+table.sort(runesByRarity, rarer)
+table.sort(titlesByRarity, rarer)
+
+local function roll(defs: { RollEntry }, luck: number, rng: Random): string
+	for _, def in defs do
+		local probability = math.min(1, luck / def.chance)
+		if probability == 1 or rng:NextNumber() < probability then
+			return def.id
+		end
+	end
+	return defs[#defs].id
+end
+
+function Formulas.rollRune(luck: number, rng: Random): string
+	return roll(runesByRarity, luck, rng)
+end
+
+function Formulas.rollTitle(luck: number, rng: Random): string
+	return roll(titlesByRarity, luck, rng)
+end
+
+function Formulas.offlineEarnings(
+	data: Types.PlayerData,
+	stats: Types.DerivedStats,
+	seconds: number
+): Types.BigNum
+	local elapsed = math.clamp(seconds, 0, Config.OFFLINE_CAP_SECONDS)
+	local fieldMultiplier = 0
+	for _, field in Config.Fields do
+		if data.zones[field.zone] then
+			fieldMultiplier = math.max(fieldMultiplier, field.valueMult)
+		end
+	end
+	local estimatedSpawns = elapsed / stats.spawnInterval
+	local essencePerSpawn = math.min(stats.spawnAmount, stats.fieldCapacity)
+	local estimatedValue = BigNum.mulNum(stats.essenceValue, fieldMultiplier)
+	return BigNum.floor(
+		BigNum.mulNum(estimatedValue, estimatedSpawns * essencePerSpawn * Config.OFFLINE_RATE)
+	)
+end
+
+return Formulas

@@ -1,0 +1,316 @@
+--!strict
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local StateController = require(script.Parent.StateController)
+
+local AtmosphereController = {}
+
+local WHITE = Color3.new(1, 1, 1)
+local DUST = Color3.fromRGB(214, 220, 238)
+local PALETTE_SIZE = 64
+local PULSE_INTERVAL = 0.1
+local TINT_TWEEN = TweenInfo.new(1.65, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local MOTES_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+
+type Ribbon = {
+	beam: Beam,
+	phase: number,
+	layer: number,
+	first: number,
+	last: number,
+}
+type Zone = {
+	frame: CFrame,
+	half: Vector3,
+	tint: Color3,
+	motes: ColorSequence,
+}
+
+local function auroraPalette(): { ColorSequence }
+	local green = Color3.fromRGB(92, 255, 153)
+	local teal = Color3.fromRGB(54, 223, 202)
+	local violet = Color3.fromRGB(130, 117, 255)
+	local pink = Color3.fromRGB(247, 125, 227)
+	local cool = Color3.fromRGB(105, 195, 255)
+	local palette: { ColorSequence } = table.create(PALETTE_SIZE)
+	for index = 1, PALETTE_SIZE do
+		local phase = index * 2 * math.pi / PALETTE_SIZE
+		local drift = (math.sin(phase) + 1) * 0.5
+		palette[index] = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, green:Lerp(teal, drift * 0.62)),
+			ColorSequenceKeypoint.new(0.31, teal:Lerp(cool, (1 - drift) * 0.45)),
+			ColorSequenceKeypoint.new(0.67, violet:Lerp(teal, drift * 0.31)),
+			ColorSequenceKeypoint.new(1, pink:Lerp(violet, (1 - drift) * 0.56)),
+		})
+	end
+	return palette
+end
+
+local function createMotes(): (Part, ParticleEmitter)
+	local volume = Instance.new("Part")
+	volume.Name = "Local Dust Volume"
+	volume.Size = Vector3.new(32, 11, 32)
+	volume.Transparency = 1
+	volume.CanCollide = false
+	volume.CanTouch = false
+	volume.CanQuery = false
+	volume.CastShadow = false
+	volume.Anchored = true
+
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = MOTES_TEXTURE
+	emitter.Enabled = false
+	emitter.Shape = Enum.ParticleEmitterShape.Box
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	emitter.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.Color = ColorSequence.new(DUST)
+	emitter.Speed = NumberRange.new(0.18, 0.76)
+	emitter.Acceleration = Vector3.new(0.08, 0.1, -0.07)
+	emitter.Drag = 0.35
+	emitter.SpreadAngle = Vector2.new(24, 24)
+	emitter.Lifetime = NumberRange.new(3.8, 6.4)
+	emitter.Rotation = NumberRange.new(-180, 180)
+	emitter.RotSpeed = NumberRange.new(-18, 18)
+	emitter.Rate = 7
+	emitter.LightEmission = 0.6
+	emitter.LightInfluence = 0.15
+	emitter.LockedToPart = false
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.055),
+		NumberSequenceKeypoint.new(0.4, 0.14),
+		NumberSequenceKeypoint.new(1, 0.07),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.29, 0.38),
+		NumberSequenceKeypoint.new(0.69, 0.57),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Parent = volume
+	volume.Parent = Workspace
+	return volume, emitter
+end
+
+function AtmosphereController.init() end
+
+function AtmosphereController.start()
+	local world = Workspace:WaitForChild("World", 20)
+	if not world then
+		return
+	end
+	local zoneModel = world:WaitForChild("Zones", 15)
+	local skyModel = world:WaitForChild("Atmosphere", 15)
+	if not zoneModel or not skyModel then
+		return
+	end
+
+	local regions: { Zone } = {}
+	for _, definition in Config.Zones do
+		local part = zoneModel:WaitForChild(definition.id, 5)
+		if part and part:IsA("BasePart") then
+			table.insert(regions, {
+				frame = part.CFrame,
+				half = part.Size * 0.5,
+				tint = WHITE:Lerp(definition.accent, 0.16),
+				motes = ColorSequence.new(DUST, DUST:Lerp(definition.accent, 0.52)),
+			})
+		end
+	end
+
+	local ribbons: { Ribbon } = {}
+	local stardust: { ParticleEmitter } = {}
+	for _, instance in skyModel:GetDescendants() do
+		if instance:IsA("Beam") then
+			local index = instance:GetAttribute("Ribbon")
+			local layer = instance:GetAttribute("Layer")
+			if typeof(index) == "number" and typeof(layer) == "number" then
+				table.insert(ribbons, {
+					beam = instance,
+					phase = index * 0.64,
+					layer = layer,
+					first = instance.CurveSize0,
+					last = instance.CurveSize1,
+				})
+			end
+		elseif instance:IsA("ParticleEmitter") then
+			table.insert(stardust, instance)
+		end
+	end
+
+	local tween: Tween? = nil
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "Local Zone Tint"
+	grade.Parent = Lighting
+	local volume, emitter = createMotes()
+	local neutralMotes = emitter.Color
+	local palette = auroraPalette()
+	local reduced = false
+	local activeZone: Zone? = nil
+	local root: BasePart? = nil
+
+	local function syncSettings()
+		local state = StateController.get()
+		local enabled = state ~= nil and state.data.settings.reducedEffects
+		if reduced == enabled then
+			return
+		end
+		reduced = enabled
+		emitter.Rate = if reduced then 2 else 7
+		for _, ribbon in ribbons do
+			ribbon.beam.Enabled = not reduced or ribbon.layer == 1
+		end
+		for _, stars in stardust do
+			stars.Enabled = not reduced
+		end
+	end
+
+	local function setZone(zone: Zone?)
+		if activeZone == zone then
+			return
+		end
+		activeZone = zone
+		emitter.Color = if zone then zone.motes else neutralMotes
+		if tween then
+			tween:Destroy()
+		end
+		local nextTween = TweenService:Create(
+			grade,
+			TINT_TWEEN,
+			{ TintColor = if zone then zone.tint else WHITE }
+		)
+		tween = nextTween
+		nextTween:Play()
+	end
+
+	local function zoneAt(position: Vector3): Zone?
+		for _, zone in regions do
+			local point = zone.frame:PointToObjectSpace(position)
+			if
+				math.abs(point.X) <= zone.half.X
+				and math.abs(point.Y) <= zone.half.Y
+				and math.abs(point.Z) <= zone.half.Z
+			then
+				return zone
+			end
+		end
+		return nil
+	end
+
+	local rootAdded: RBXScriptConnection? = nil
+	local rootRemoving: RBXScriptConnection? = nil
+	local function watchCharacter(character: Model?)
+		if rootAdded then
+			rootAdded:Disconnect()
+			rootAdded = nil
+		end
+		if rootRemoving then
+			rootRemoving:Disconnect()
+			rootRemoving = nil
+		end
+		root = nil
+		emitter.Enabled = false
+		emitter:Clear()
+		if character then
+			local function track(child: Instance)
+				if child.Name == "HumanoidRootPart" and child:IsA("BasePart") then
+					root = child
+				end
+			end
+			rootAdded = character.ChildAdded:Connect(track)
+			rootRemoving = character.ChildRemoved:Connect(function(child)
+				if child == root then
+					root = nil
+					emitter.Enabled = false
+				end
+			end)
+			local existing = character:FindFirstChild("HumanoidRootPart")
+			if existing then
+				track(existing)
+			end
+		end
+	end
+
+	local player = Players.LocalPlayer
+	local connections: { RBXScriptConnection } = {}
+	table.insert(connections, player.CharacterAdded:Connect(watchCharacter))
+	table.insert(
+		connections,
+		player.CharacterRemoving:Connect(function()
+			watchCharacter(nil)
+		end)
+	)
+	watchCharacter(player.Character)
+
+	local settings = StateController.changed:Connect(syncSettings)
+	syncSettings()
+
+	local elapsed = 0
+	local clock = 0
+	table.insert(
+		connections,
+		RunService.Heartbeat:Connect(function(dt)
+			elapsed += dt
+			clock += dt
+			if elapsed < PULSE_INTERVAL then
+				return
+			end
+			elapsed %= PULSE_INTERVAL
+			if root then
+				local position = root.Position
+				volume.Position = position + Vector3.new(0, 1.8, 0)
+				if not emitter.Enabled then
+					emitter.Enabled = true
+				end
+				setZone(zoneAt(position))
+			else
+				setZone(nil)
+			end
+
+			for _, ribbon in ribbons do
+				if not reduced or ribbon.layer == 1 then
+					local phase = clock * 0.24 + ribbon.phase
+					local wave = if reduced then 0.36 else 1
+					local beam = ribbon.beam
+					beam.CurveSize0 = ribbon.first + math.sin(phase) * 27 * wave
+					beam.CurveSize1 = ribbon.last + math.cos(phase * 0.87) * 33 * wave
+					local index = (math.floor(clock * 1.15 + ribbon.phase * 7) % PALETTE_SIZE) + 1
+					beam.Color = palette[index]
+				end
+			end
+		end)
+	)
+
+	local function cleanup()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		table.clear(connections)
+		settings:Disconnect()
+		watchCharacter(nil)
+		if tween then
+			tween:Destroy()
+		end
+		for _, ribbon in ribbons do
+			ribbon.beam.Enabled = true
+			ribbon.beam.CurveSize0 = ribbon.first
+			ribbon.beam.CurveSize1 = ribbon.last
+		end
+		for _, stars in stardust do
+			stars.Enabled = true
+		end
+		volume:Destroy()
+		grade:Destroy()
+	end
+	table.insert(connections, script.Destroying:Connect(cleanup))
+	table.insert(connections, world.Destroying:Connect(cleanup))
+end
+
+return AtmosphereController

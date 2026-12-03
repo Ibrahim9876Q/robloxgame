@@ -1,0 +1,347 @@
+--!strict
+local Config = require(script.Parent.Parent.Config)
+local Types = require(script.Parent.Parent.Types)
+local Fx = require(script.Parent.Primitives)
+local Geometry = require(script.Parent.Geometry)
+
+local AuraShapes = {}
+
+type Step = (elapsed: number) -> ()
+type Circle = Geometry.Circle
+
+local gold = Color3.fromRGB(255, 206, 94)
+local flat = CFrame.identity
+local upright = CFrame.Angles(math.pi * 0.5, 0, 0)
+
+local function circle(
+	pivot: BasePart,
+	steps: { Step },
+	color: ColorSequence,
+	radius: number,
+	plane: CFrame,
+	dashes: number,
+	speed: number,
+	width: number,
+	pulse: number
+): Circle
+	local ring = Geometry.circle(
+		pivot,
+		color,
+		if dashes > 0 then dashes else 4,
+		if dashes > 0 then 0.58 else 1,
+		width,
+		0.84
+	)
+	table.insert(steps, function(t)
+		Geometry.resize(ring, radius + pulse * math.sin(t * 2.5), t * speed, plane)
+	end)
+	return ring
+end
+
+local function rays(
+	pivot: BasePart,
+	steps: { Step },
+	color: ColorSequence,
+	amount: number,
+	center: Vector3,
+	radius: number
+)
+	local tips: { Attachment } = table.create(amount * 2)
+	for i = 1, amount do
+		local inner = Fx.attach(pivot, Vector3.zero)
+		local outer = Fx.attach(pivot, Vector3.zero)
+		tips[i * 2 - 1] = inner
+		tips[i * 2] = outer
+		local ray = Fx.beam(inner, outer, color, 0.24, 0.025)
+		ray.Transparency = NumberSequence.new(0.22, 1)
+	end
+	table.insert(steps, function(t)
+		for i = 1, amount do
+			local a = i * math.pi * 2 / amount + t * 0.26
+			local direction = Vector3.new(math.cos(a), math.sin(a), 0)
+			tips[i * 2 - 1].Position = center + direction * radius
+			tips[i * 2].Position = center + direction * (radius + 0.55 + 0.25 * math.sin(t * 3 + i))
+		end
+	end)
+end
+
+local function lightning(
+	pivot: BasePart,
+	steps: { Step },
+	color: ColorSequence,
+	height: number,
+	radius: number
+)
+	local a = Geometry.bolt(pivot, color, 5, 0.095)
+	local b = Geometry.bolt(pivot, color, 4, 0.057)
+	local rng = Random.new()
+	local tick = -1
+	table.insert(steps, function(t)
+		local frame = math.floor(t * 8)
+		if frame == tick then
+			return
+		end
+		tick = frame
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local x, z = math.cos(angle) * radius, math.sin(angle) * radius
+		Geometry.strike(
+			a,
+			Vector3.new(x, height * 0.15, z),
+			Vector3.new(-z * 0.72, height, x * 0.72),
+			0.55,
+			rng
+		)
+		Geometry.strike(b, Vector3.new(-x, 0.28, -z), Vector3.new(z, height * 0.77, -x), 0.49, rng)
+		for _, beam in b.strokes do
+			beam.Enabled = frame % 3 ~= 0
+		end
+	end)
+end
+
+local function disc(
+	pivot: BasePart,
+	position: Vector3,
+	radius: number,
+	vertical: boolean,
+	color: Color3
+)
+	local orientation = if vertical
+		then CFrame.Angles(0, math.pi * 0.5, 0)
+		else CFrame.Angles(0, 0, math.pi * 0.5)
+	local part = Fx.part(
+		"Umbra",
+		Vector3.new(0.12, radius * 2, radius * 2),
+		pivot.CFrame * CFrame.new(position) * orientation,
+		color,
+		0.07
+	)
+	part.Shape = Enum.PartType.Cylinder
+	part.Material = Enum.Material.SmoothPlastic
+	Fx.weld(part, pivot)
+	part.Parent = pivot
+end
+
+local function crystals(pivot: BasePart, color: Color3)
+	for i = 1, 10 do
+		local angle = i * math.pi / 5
+		local height = if i % 3 == 0 then 0.88 else 0.46
+		local c = CFrame.Angles(0, angle, 0)
+			* CFrame.new(0, height * 0.4, 2.25)
+			* CFrame.Angles(0.27, 0, math.pi / 4)
+		local shard =
+			Fx.part("Frost Crystal", Vector3.new(0.13, height, 0.17), pivot.CFrame * c, color, 0.24)
+		Fx.weld(shard, pivot)
+		shard.Parent = pivot
+	end
+end
+
+local function ribbons(pivot: BasePart, timeline: { Step }, height: number)
+	for side = -1, 1, 2 do
+		for layer = 1, 3 do
+			local a = Fx.attach(pivot, Vector3.new(side * 0.37, height * 0.54, 0.68))
+			local b = Fx.attach(pivot, Vector3.zero)
+			local ribbon = Fx.beam(a, b, Fx.rainbow, 0.29, 0.04)
+			ribbon.Segments = 14
+			ribbon.Brightness = 1
+			ribbon.CurveSize0 = side * (1.3 + layer * 0.24)
+			ribbon.CurveSize1 = -side * 1.85
+			ribbon.Transparency = NumberSequence.new(0.15, 0.72)
+			table.insert(timeline, function(t)
+				b.Position = Vector3.new(
+					side * (2.8 + layer * 0.51),
+					height * 0.57 + layer * 0.68 + math.sin(t * 2 + layer) * 0.32,
+					1.18
+				)
+			end)
+		end
+	end
+end
+
+local function petals(
+	pivot: BasePart,
+	steps: { Step },
+	height: number,
+	primary: Color3,
+	secondary: Color3
+)
+	local leaves: { Part } = table.create(6)
+	for i = 1, 6 do
+		local leaf = Fx.part(
+			"Orbiting Petal",
+			Vector3.new(0.26, 0.075, 0.43),
+			pivot.CFrame,
+			primary:Lerp(secondary, (i % 3) * 0.4),
+			0.15
+		)
+		leaf.Shape = Enum.PartType.Ball
+		leaf.Parent = pivot
+		leaves[i] = leaf
+	end
+	table.insert(steps, function(t)
+		for i, leaf in leaves do
+			local a = t * 1.17 + i * math.pi / 3
+			leaf.CFrame = pivot.CFrame
+				* CFrame.new(
+					1.76 * math.cos(a),
+					height * 0.44 + 0.29 * math.sin(a * 2),
+					1.76 * math.sin(a)
+				)
+				* CFrame.Angles(a * 1.5, -a, 0.34)
+		end
+	end)
+end
+
+local function bubbles(pivot: BasePart, steps: { Step }, color: Color3)
+	local beads: { Part } = table.create(6)
+	for i = 1, 6 do
+		local bead =
+			Fx.part("Water Bubble", Vector3.one * (0.18 + i * 0.025), pivot.CFrame, color, 0.42)
+		bead.Shape = Enum.PartType.Ball
+		bead.Material = Enum.Material.Glass
+		bead.Reflectance = 0.13
+		bead.Parent = pivot
+		beads[i] = bead
+	end
+	table.insert(steps, function(t)
+		for i, bead in beads do
+			local progress = (t * 0.6 + i / #beads) % 1
+			local a = i * 2.39996 + progress * 1.2
+			local radius = (1.88 - progress * 0.32) + 0.14 * math.sin(t * 2 + i)
+			bead.CFrame = pivot.CFrame
+				* CFrame.new(radius * math.cos(a), 0.23 + 3.35 * progress, radius * math.sin(a))
+			bead.Transparency = 0.38 + progress ^ 4 * 0.62
+		end
+	end)
+end
+
+function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number, steps: { Step })
+	local key = title.id
+	local both = ColorSequence.new(title.primary, title.secondary)
+	local ground = CFrame.new(0, 0.12, 0)
+	if key == "verdant" then
+		circle(pivot, steps, both, 1.8, ground, 8, 0.24, 0.065, 0.07)
+		petals(pivot, steps, height, title.primary, title.secondary)
+	elseif key == "tidecaller" then
+		circle(pivot, steps, both, 2.05, ground, 0, 0.21, 0.13, 0.28)
+		circle(pivot, steps, both, 2.55, ground, 0, -0.16, 0.06, -0.24)
+		bubbles(pivot, steps, title.secondary)
+	elseif key == "emberheart" then
+		circle(pivot, steps, both, 1.85, ground, 10, -0.42, 0.1, 0.12)
+	elseif key == "frostveil" then
+		circle(pivot, steps, both, 2.25, ground, 0, 0.2, 0.07, 0)
+		crystals(pivot, title.primary)
+	elseif key == "stormborn" then
+		lightning(pivot, steps, both, height, 2.35)
+		circle(pivot, steps, both, 2.2, ground, 7, 0.7, 0.1, 0.15)
+	elseif key == "duskweaver" then
+		circle(pivot, steps, both, 2.3, ground, 8, -0.25, 0.08, 0.06)
+	elseif key == "solaris" then
+		local center = Vector3.new(0, height * 0.83, 0.93)
+		circle(pivot, steps, both, 1.53, CFrame.new(center) * upright, 0, 0.28, 0.16, 0.03)
+		rays(pivot, steps, both, 9, center, 1.53)
+		circle(pivot, steps, both, 2.75, ground, 12, 0.41, 0.12, 0)
+		circle(pivot, steps, both, 2.43, ground, 0, 0, 0.065, 0.15)
+	elseif key == "voidtouched" then
+		local cyan = ColorSequence.new(title.secondary, title.secondary:Lerp(Fx.white, 0.65))
+		disc(pivot, Vector3.new(0, 0.12, 0), 1.38, false, title.primary)
+		circle(pivot, steps, cyan, 1.46, ground, 0, 0.6, 0.19, 0.06)
+		circle(
+			pivot,
+			steps,
+			cyan,
+			2.38,
+			ground * CFrame.Angles(0.12, 0, -0.12),
+			8,
+			-1.03,
+			0.13,
+			0.18
+		)
+		circle(pivot, steps, cyan, 2.09, ground, 6, 0.78, 0.08, -0.15)
+	elseif key == "starforged" then
+		circle(
+			pivot,
+			steps,
+			both,
+			2.65,
+			ground * CFrame.Angles(-0.13, 0, 0.18),
+			11,
+			-0.43,
+			0.09,
+			0.16
+		)
+		circle(
+			pivot,
+			steps,
+			both,
+			2.91,
+			CFrame.new(0, 2.3, 0) * CFrame.Angles(0.3, 0.4, -0.55),
+			8,
+			0.38,
+			0.07,
+			0.12
+		)
+	elseif key == "eclipse" then
+		local center = Vector3.new(0, height * 0.65, 1.37)
+		local corona = ColorSequence.new(title.primary, Color3.fromRGB(255, 156, 63))
+		disc(pivot, center, 2.57, true, title.secondary)
+		circle(pivot, steps, corona, 2.61, CFrame.new(center) * upright, 0, 0, 0.23, 0.035)
+		circle(pivot, steps, corona, 2.92, CFrame.new(center) * upright, 12, -0.3, 0.17, 0.13)
+		circle(pivot, steps, corona, 3.3, ground, 14, 0.39, 0.12, 0)
+		lightning(pivot, steps, corona, height * 1.45, 3.2)
+	elseif key == "celestial_crown" then
+		local crown = CFrame.new(0, height + 0.17, 0)
+		circle(pivot, steps, Fx.rainbow, 1.22, crown, 0, 0.46, 0.15, 0.06)
+		circle(pivot, steps, Fx.rainbow, 1.54, crown * CFrame.new(0, 0.33, 0), 9, -0.55, 0.21, 0.15)
+		circle(pivot, steps, ColorSequence.new(gold), 3.45, ground, 15, 0.37, 0.12, 0)
+		ribbons(pivot, steps, height)
+	elseif key == "primordial" then
+		for i, tier in Config.EssenceTiers do
+			local angle = i * math.pi * 2 / #Config.EssenceTiers
+			local palette = if tier.index == 9
+				then Fx.rainbow
+				else ColorSequence.new(tier.color, tier.accent)
+			local base = Fx.attach(pivot, Vector3.zero)
+			local tip = Fx.attach(pivot, Vector3.zero)
+			local beam = Fx.beam(base, tip, palette, 0.45, 0.06)
+			beam.CurveSize0 = 4.5
+			beam.CurveSize1 = -4.8
+			beam.Segments = 18
+			beam.Brightness = 1.2
+			beam.Transparency = NumberSequence.new(0.17, 0.9)
+			table.insert(steps, function(t)
+				local theta = angle + t * 0.95
+				local top = theta + 2.4
+				base.CFrame = CFrame.fromMatrix(
+					Vector3.new(3.3 * math.cos(theta), 0.28, 3.3 * math.sin(theta)),
+					Vector3.new(-math.sin(theta), 0, math.cos(theta)),
+					Vector3.yAxis
+				)
+				tip.CFrame = CFrame.fromMatrix(
+					Vector3.new(
+						2.15 * math.cos(top),
+						height + 5.9 + math.sin(t * 2.3 + angle),
+						2.15 * math.sin(top)
+					),
+					Vector3.new(math.sin(top), 0, -math.cos(top)),
+					Vector3.yAxis
+				)
+			end)
+		end
+		circle(pivot, steps, Fx.rainbow, 4.03, ground, 0, -0.4, 0.21, 0.15)
+		circle(pivot, steps, Fx.rainbow, 4.85, ground, 15, 0.51, 0.13, 0.32)
+		local pulse = Geometry.circle(pivot, Fx.rainbow, 4, 1, 0.16, 0.72)
+		local fades: { NumberSequence } = table.create(12)
+		for i = 1, 12 do
+			fades[i] = NumberSequence.new(0.22 + i * 0.064)
+		end
+		table.insert(steps, function(t)
+			local progress = (t * 0.62) % 1
+			Geometry.resize(pulse, 2.9 + 6 * progress, 0, flat)
+			for _, beam in pulse.beams do
+				beam.Transparency = fades[math.floor(progress * 12) + 1]
+			end
+		end)
+	end
+end
+
+return AuraShapes

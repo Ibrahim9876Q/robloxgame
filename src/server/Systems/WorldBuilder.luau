@@ -1,0 +1,68 @@
+--!strict
+
+local Workspace = game:GetService("Workspace")
+
+local World = script.Parent.Parent.World
+local AstralField = require(World.AstralField)
+local AuraShrine = require(World.AuraShrine)
+local Build = require(World.Build)
+local Lighting = require(World.Lighting)
+local PaleHollow = require(World.PaleHollow)
+local Rift = require(World.Rift)
+local Routes = require(World.Routes)
+local RuneSanctum = require(World.RuneSanctum)
+local StormSpire = require(World.StormSpire)
+local Terrain = require(World.Terrain)
+local TwilightField = require(World.TwilightField)
+
+local WorldBuilder = {}
+local built = false
+
+function WorldBuilder.init()
+	if built then
+		return
+	end
+
+	local world = Instance.new("Folder")
+	world.Name = "World"
+	local context: Build.Context = {
+		geometry = Build.folder(world, "Geometry"),
+		fields = Build.model(world, "Fields", Enum.ModelStreamingMode.Persistent),
+		boards = Build.folder(world, "Boards"),
+		pads = Build.model(world, "Pads", Enum.ModelStreamingMode.Persistent),
+		gates = Build.folder(world, "Gates"),
+		zones = Build.model(world, "Zones", Enum.ModelStreamingMode.Persistent),
+	}
+
+	Terrain.build()
+	Routes.build(context)
+	PaleHollow.build(context, world)
+	RuneSanctum.build(context)
+	AuraShrine.build(context)
+	StormSpire.build(context)
+	TwilightField.build(context)
+	Rift.build(context)
+	AstralField.build(context)
+	Lighting.apply(world)
+
+	-- The Baseplate template's floor and extra spawn would otherwise survive a Rojo sync.
+	local baseplate = Workspace:FindFirstChild("Baseplate")
+	if
+		baseplate
+		and baseplate:IsA("BasePart")
+		and baseplate.Size.X >= 256
+		and baseplate.Size.Z >= 256
+	then
+		baseplate:Destroy()
+	end
+	local templateSpawn = Workspace:FindFirstChild("SpawnLocation")
+	if templateSpawn and templateSpawn:IsA("SpawnLocation") then
+		templateSpawn.Enabled = false
+	end
+	world.Parent = Workspace
+	built = true
+end
+
+function WorldBuilder.start() end
+
+return WorldBuilder

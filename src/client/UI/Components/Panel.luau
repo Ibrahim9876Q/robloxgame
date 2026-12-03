@@ -1,0 +1,142 @@
+--!strict
+local Theme = require(script.Parent.Parent.Theme)
+local Gui = require(script.Parent.Gui)
+local Button = require(script.Parent.Button)
+local Scope = require(script.Parent.Parent.Scope)
+
+local Panel = {}
+export type Panel = {
+	root: Frame,
+	body: Frame,
+	setHeading: (string, Color3) -> (),
+}
+
+function Panel.new(
+	parent: Instance,
+	size: UDim2,
+	position: UDim2,
+	title: string,
+	accent: Color3,
+	close: (() -> ())?
+): Panel
+	local root = Gui.slab(parent, "Panel", size, position, accent)
+	local header =
+		Gui.frame(root, "Header", UDim2.fromScale(0.967, 0.17), UDim2.fromScale(0.0165, 0.022))
+	header.BackgroundColor3 = Color3.new(1, 1, 1)
+	Gui.corner(header, 14)
+	local stroke = Gui.stroke(header, accent, 2, 0.38)
+	local gradient = Gui.gradient(header, accent, Theme.ink, 15)
+	local heading = Gui.left(
+		Gui.text(header, title, UDim2.fromScale(0.77, 0.8), UDim2.fromScale(0.04, 0.10), 36, true)
+	)
+	if close then
+		local exit = Button.new(
+			header,
+			"×",
+			UDim2.fromScale(0.125, 0.70),
+			UDim2.fromScale(0.85, 0.13),
+			Theme.error,
+			close,
+			35
+		)
+		exit.root.Name = "Close"
+	end
+	local body =
+		Gui.frame(root, "Body", UDim2.fromScale(0.961, 0.77), UDim2.fromScale(0.0195, 0.209))
+
+	local function setHeading(text: string, tint: Color3)
+		heading.Text = text
+		stroke.Color = tint
+		gradient.Color =
+			ColorSequence.new(tint:Lerp(Theme.raised, 0.48), tint:Lerp(Theme.ink, 0.91))
+	end
+
+	setHeading(title, accent)
+	return { root = root, body = body, setHeading = setHeading }
+end
+
+export type Window = {
+	panel: Panel,
+	setOpen: (boolean, boolean) -> (),
+}
+
+function Panel.window(parent: Frame, close: () -> ()): Window
+	local shade = Instance.new("TextButton")
+	shade.Name = "Dismiss"
+	shade.Text = ""
+	shade.AutoButtonColor = false
+	shade.Selectable = false
+	shade.Modal = true
+	shade.BackgroundColor3 = Theme.ink
+	shade.BackgroundTransparency = 1
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.Parent = parent
+
+	local scaleRoot =
+		Gui.frame(parent, "WindowScale", UDim2.fromOffset(820, 570), UDim2.fromScale(0.5, 0.5))
+	scaleRoot.AnchorPoint = Vector2.new(0.5, 0.5)
+	scaleRoot.ZIndex = 2
+	local viewportScale = Gui.scale(scaleRoot)
+	local panel =
+		Panel.new(scaleRoot, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), "", Theme.rare, close)
+	panel.root.Active = true
+	local zoom = Gui.scale(panel.root)
+	local scope = Scope.new(parent)
+	local motion: Tween? = nil
+	local fade: Tween? = nil
+	local zoomTween: Tween? = nil
+
+	local function resize()
+		local view = parent.AbsoluteSize
+		local portrait = view.X < view.Y
+		local w, h = if portrait then 532 else 820, if portrait then 650 else 570
+		scaleRoot.Size = UDim2.fromOffset(w, h)
+		viewportScale.Scale = math.max(0.1, math.min((view.X - 20) / w, (view.Y - 20) / h, 1.18))
+	end
+	scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+	scope.add(shade.Activated:Connect(close))
+	scope.onDestroy(function()
+		if motion then
+			motion:Cancel()
+		end
+		if fade then
+			fade:Cancel()
+		end
+		if zoomTween then
+			zoomTween:Cancel()
+		end
+	end)
+	resize()
+	parent.Visible = false
+
+	local function setOpen(open: boolean, reduced: boolean)
+		if motion then
+			motion:Cancel()
+		end
+		if fade then
+			fade:Cancel()
+		end
+		if zoomTween then
+			zoomTween:Cancel()
+		end
+		if open then
+			parent.Visible = true
+			shade.BackgroundTransparency = if reduced then 0.37 else 1
+			zoom.Scale = if reduced then 1 else 0.91
+			panel.root.Position = if reduced
+				then UDim2.fromScale(0, 0)
+				else UDim2.fromScale(0, 0.065)
+			if not reduced then
+				motion = Theme.tween(panel.root, Theme.soft, { Position = UDim2.fromScale(0, 0) })
+				fade = Theme.tween(shade, Theme.soft, { BackgroundTransparency = 0.37 })
+				zoomTween = Theme.tween(zoom, Theme.pop, { Scale = 1 })
+			end
+		else
+			parent.Visible = false
+		end
+	end
+
+	return { panel = panel, setOpen = setOpen }
+end
+
+return Panel

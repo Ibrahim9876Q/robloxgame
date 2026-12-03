@@ -1,0 +1,235 @@
+--!strict
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local BigNum = require(Shared.Util.BigNum)
+local Formulas = require(Shared.Formulas)
+local Net = require(Shared.Net)
+local Signal = require(Shared.Util.Signal)
+local Stats = require(Shared.Stats)
+local Types = require(Shared.Types)
+
+type ResetKind = "ascend" | "transcend"
+type Profile = {
+	data: Types.PlayerData,
+	stats: Types.DerivedStats,
+	dirty: boolean,
+	closing: boolean,
+	sentAt: number,
+	playTimeAt: number,
+	essenceDisplay: StringValue,
+	ascensionsDisplay: IntValue,
+	leaderstats: Folder,
+	offlineAward: Types.BigNum?,
+}
+
+local SNAPSHOT_INTERVAL = 0.2
+local REQUEST_INTERVAL = 0.5
+local ZERO = table.freeze(BigNum.zero())
+local ESSENCE: Types.CurrencyId = "essence"
+local profiles: { [Player]: Profile } = {}
+local requestedAt: { [Player]: number } = {}
+local connections: { RBXScriptConnection } = {}
+local stopped = false
+
+local StateService = {
+	loaded = Signal.new() :: Signal.Signal<Player>,
+	removing = Signal.new() :: Signal.Signal<Player>,
+	statsChanged = Signal.new() :: Signal.Signal<Player, Types.DerivedStats>,
+	progressReset = Signal.new() :: Signal.Signal<Player, ResetKind>,
+	offlineEarned = Signal.new() :: Signal.Signal<Player, Types.BigNum>,
+}
+
+local function applyCurrency(
+	data: Types.PlayerData,
+	currency: Types.CurrencyId,
+	amount: Types.BigNum
+)
+	data.currencies[currency] = BigNum.max(ZERO, BigNum.add(data.currencies[currency], amount))
+	if currency == "essence" and amount.m > 0 then
+		data.essenceThisAscension = BigNum.add(data.essenceThisAscension, amount)
+		data.essenceLifetime = BigNum.add(data.essenceLifetime, amount)
+	end
+end
+
+local function mirror(player: Player, profile: Profile)
+	player:SetAttribute("Title", profile.data.equippedTitle)
+	player:SetAttribute("EssenceTier", profile.stats.essenceTier)
+	profile.essenceDisplay.Value = BigNum.format(profile.data.currencies[ESSENCE])
+	profile.ascensionsDisplay.Value = profile.data.ascensions
+end
+
+local function snapshot(player: Player, profile: Profile, now: number)
+	local payload: Types.ClientState = {
+		data = profile.data,
+		stats = profile.stats,
+		serverTime = workspace:GetServerTimeNow(),
+	}
+	profile.dirty = false
+	profile.sentAt = now
+	Net.event("StateSnapshot"):FireClient(player, payload)
+	local award = profile.offlineAward
+	if award and requestedAt[player] then
+		profile.offlineAward = nil
+		StateService.offlineEarned:Fire(player, award)
+	end
+end
+
+local function accruePlayTime(profile: Profile, now: number)
+	local elapsed = math.floor(now - profile.playTimeAt)
+	if elapsed > 0 then
+		profile.playTimeAt += elapsed
+		profile.data.playTime += elapsed
+		profile.dirty = true
+	end
+end
+
+local function attach(player: Player, data: Types.PlayerData)
+	local now = os.clock()
+	local stats = Stats.compute(data)
+	local offline = Formulas.offlineEarnings(data, stats, os.time() - data.lastOnline)
+	local award: Types.BigNum? = nil
+	if offline.m > 0 then
+		applyCurrency(data, "essence", offline)
+		stats = Stats.compute(data)
+		award = offline
+	end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "leaderstats"
+	local essence = Instance.new("StringValue")
+	essence.Name = "Essence"
+	essence.Parent = folder
+	local ascensions = Instance.new("IntValue")
+	ascensions.Name = "Ascensions"
+	ascensions.Parent = folder
+	local profile: Profile = {
+		data = data,
+		stats = stats,
+		dirty = true,
+		closing = false,
+		sentAt = -math.huge,
+		playTimeAt = now,
+		essenceDisplay = essence,
+		ascensionsDisplay = ascensions,
+		leaderstats = folder,
+		offlineAward = award,
+	}
+	profiles[player] = profile
+	mirror(player, profile)
+	folder.Parent = player
+	if requestedAt[player] then
+		snapshot(player, profile, now)
+	end
+	StateService.loaded:Fire(player)
+end
+
+local function detach(player: Player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	profile.closing = true
+	accruePlayTime(profile, os.clock())
+	StateService.removing:Fire(player)
+	profiles[player] = nil
+	requestedAt[player] = nil
+	profile.leaderstats:Destroy()
+end
+
+function StateService.get(player: Player): Types.PlayerData?
+	local profile = profiles[player]
+	return if profile then profile.data else nil
+end
+
+function StateService.getStats(player: Player): Types.DerivedStats?
+	local profile = profiles[player]
+	return if profile then profile.stats else nil
+end
+
+function StateService.mutate(player: Player, fn: (Types.PlayerData) -> ())
+	local profile = profiles[player]
+	if not profile or profile.closing then
+		return
+	end
+	-- Callers complete their transaction synchronously before anything is replicated.
+	fn(profile.data)
+	profile.stats = Stats.compute(profile.data)
+	profile.dirty = true
+	mirror(player, profile)
+	StateService.statsChanged:Fire(player, profile.stats)
+end
+
+function StateService.addCurrency(player: Player, currency: Types.CurrencyId, amount: Types.BigNum)
+	if amount.m ~= 0 then
+		StateService.mutate(player, function(data)
+			applyCurrency(data, currency, amount)
+		end)
+	end
+end
+
+function StateService.canAfford(
+	player: Player,
+	currency: Types.CurrencyId,
+	amount: Types.BigNum
+): boolean
+	local profile = profiles[player]
+	return profile ~= nil
+		and not profile.closing
+		and amount.m >= 0
+		and BigNum.gte(profile.data.currencies[currency], amount)
+end
+
+local function requestSnapshot(player: Player, ...: unknown)
+	local now = os.clock()
+	local last = requestedAt[player]
+	if
+		select("#", ...) ~= 0
+		or player.Parent ~= Players
+		or (last and now - last < REQUEST_INTERVAL)
+	then
+		return
+	end
+	requestedAt[player] = now
+	local profile = profiles[player]
+	if profile and not profile.closing then
+		snapshot(player, profile, now)
+	end
+end
+
+function StateService.init()
+	local DataService = require(script.Parent.DataService)
+	DataService.bindLifecycle(attach, detach)
+	Net.setupServer()
+	table.insert(connections, Net.event("RequestSnapshot").OnServerEvent:Connect(requestSnapshot))
+	table.insert(
+		connections,
+		Players.PlayerRemoving:Connect(function(player)
+			requestedAt[player] = nil
+		end)
+	)
+	game:BindToClose(function()
+		stopped = true
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+	end)
+end
+
+function StateService.start()
+	while not stopped do
+		task.wait(SNAPSHOT_INTERVAL)
+		local now = os.clock()
+		for player, profile in profiles do
+			if not profile.closing and player.Parent == Players then
+				accruePlayTime(profile, now)
+				if profile.dirty and now - profile.sentAt >= SNAPSHOT_INTERVAL then
+					snapshot(player, profile, now)
+				end
+			end
+		end
+	end
+end
+
+return StateService

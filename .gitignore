@@ -4,6 +4,9 @@
 *.rbxl.lock
 *.rbxlx.lock
 
+# Local test builds
+build/
+
 # Wally
 Packages/
 ServerPackages/

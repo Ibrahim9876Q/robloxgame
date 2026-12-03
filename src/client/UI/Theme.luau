@@ -1,0 +1,80 @@
+--!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config)
+local Types = require(Shared.Types)
+local BigNum = require(Shared.Util.BigNum)
+
+local Theme = {
+	ink = Color3.fromRGB(11, 13, 20),
+	surface = Color3.fromRGB(22, 25, 37),
+	raised = Color3.fromRGB(37, 42, 58),
+	line = Color3.fromRGB(75, 83, 106),
+	text = Color3.fromRGB(247, 249, 255),
+	muted = Color3.fromRGB(181, 190, 213),
+	success = Color3.fromRGB(101, 245, 172),
+	error = Color3.fromRGB(255, 122, 144),
+	rare = Color3.fromRGB(226, 146, 255),
+	display = Font.new(
+		"rbxasset://fonts/families/Montserrat.json",
+		Enum.FontWeight.Heavy,
+		Enum.FontStyle.Italic
+	),
+	body = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium),
+	quick = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+	soft = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+	pop = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+	currencies = {} :: { [string]: Types.CurrencyDef },
+	zones = {} :: { [string]: Types.ZoneDef },
+	titles = {} :: { [string]: Types.TitleDef },
+	glyphs = {
+		essence = "✦",
+		shards = "◆",
+		energy = "ϟ",
+		runeDust = "◈",
+		aether = "✧",
+	},
+}
+
+for _, def in Config.Currencies do
+	Theme.currencies[def.id] = def
+end
+for _, def in Config.Zones do
+	Theme.zones[def.id] = def
+end
+for _, def in Config.Titles do
+	Theme.titles[def.id] = def
+end
+
+function Theme.tier(index: number): Types.EssenceTierDef
+	return Config.EssenceTiers[index] or Config.EssenceTiers[1]
+end
+
+function Theme.readable(color: Color3): Color3
+	return color:Lerp(Theme.text, 0.28)
+end
+
+function Theme.currencyColor(id: Types.CurrencyId, tier: number): Color3
+	return if id == "essence" then Theme.tier(tier).color else Theme.currencies[id].color
+end
+
+function Theme.balance(data: Types.PlayerData, id: Types.CurrencyId): Types.BigNum
+	return data.currencies[id]
+end
+
+function Theme.fraction(value: Types.BigNum, goal: Types.BigNum): number
+	if BigNum.lte(goal, BigNum.zero()) or BigNum.gte(value, goal) then
+		return 1
+	end
+	return math.max(0, BigNum.toNumber(BigNum.div(value, goal)))
+end
+
+function Theme.tween(object: Instance, info: TweenInfo, properties: { [string]: unknown }): Tween
+	local tween = TweenService:Create(object, info, properties)
+	tween:Play()
+	return tween
+end
+
+return Theme
