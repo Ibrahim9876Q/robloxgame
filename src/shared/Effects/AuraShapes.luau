@@ -100,20 +100,6 @@ local function lightning(
 	end)
 end
 
-local function disc(pivot: BasePart, position: Vector3, radius: number, color: Color3)
-	local part = Fx.part(
-		"Umbra",
-		Vector3.new(0.12, radius * 2, radius * 2),
-		pivot.CFrame * CFrame.new(position) * CFrame.Angles(0, 0, math.pi * 0.5),
-		color,
-		0.07
-	)
-	part.Shape = Enum.PartType.Cylinder
-	part.Material = Enum.Material.SmoothPlastic
-	Fx.weld(part, pivot)
-	part.Parent = pivot
-end
-
 local function eclipseRing(pivot: BasePart, height: number, corona: ColorSequence, steps: { Step })
 	local umbra = Geometry.circle(pivot, ColorSequence.new(Color3.fromRGB(9, 4, 12)), 4, 1, 0.98, 1)
 	local heat = Geometry.circle(pivot, corona, 4, 1, 0.9, 0.22)
@@ -286,20 +272,7 @@ function AuraShapes.build(pivot: BasePart, title: Types.TitleDef, height: number
 		circle(pivot, steps, both, 5.45, ground, 0, 0, 0.09, 0.27)
 	elseif key == "voidtouched" then
 		local cyan = ColorSequence.new(title.secondary, title.secondary:Lerp(Fx.white, 0.65))
-		disc(pivot, Vector3.new(0, 0.12, 0), 1.38, title.primary)
-		circle(pivot, steps, cyan, 1.46, ground, 0, 0.6, 0.19, 0.06)
-		circle(
-			pivot,
-			steps,
-			cyan,
-			7.7,
-			ground * CFrame.Angles(0.12, 0, -0.12),
-			8,
-			-1.03,
-			0.13,
-			0.18
-		)
-		circle(pivot, steps, cyan, 2.09, ground, 6, 0.78, 0.08, -0.15)
+		circle(pivot, steps, cyan, 9.55, ground, 17, -0.35, 0.11, 0.18)
 	elseif key == "starforged" then
 		circle(
 			pivot,

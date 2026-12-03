@@ -3,7 +3,6 @@ local Fx = require(script.Parent.Primitives)
 
 local Relics = {}
 local arc = math.pi * 2
-local dark = Color3.fromRGB(11, 7, 27)
 
 type Step = (number) -> ()
 
@@ -43,44 +42,6 @@ function Relics.orbit(
 				)
 				* CFrame.Angles(t + i, a, 0.55 * math.sin(a))
 		end
-	end)
-end
-
-function Relics.umbra(pivot: BasePart, color: Color3, steps: { Step })
-	local palette = ColorSequence.new(Fx.white:Lerp(color, 0.45), color)
-	local orb = Fx.part("Abyssal Orb", Vector3.one * 1.55, pivot.CFrame, dark, 0)
-	orb.Shape = Enum.PartType.Ball
-	orb.Material = Enum.Material.SmoothPlastic
-	orb.Parent = pivot
-	local sheen = Instance.new("Highlight")
-	sheen.Adornee = orb
-	sheen.FillTransparency = 1
-	sheen.OutlineTransparency = 0.18
-	sheen.OutlineColor = color
-	sheen.DepthMode = Enum.HighlightDepthMode.Occluded
-	sheen.Parent = orb
-	local tether = Fx.attach(pivot, Vector3.zero)
-	for i = 1, 3 do
-		local a = i * arc / 3
-		local edge = Fx.attach(pivot, Vector3.new(math.cos(a) * 6.7, 0.33, math.sin(a) * 6.7))
-		local cord = Fx.beam(edge, tether, palette, 0.085, 0.29)
-		cord.CurveSize0 = 2
-		cord.CurveSize1 = 2.5
-		cord.Transparency = NumberSequence.new(0.23, 0.12)
-		local tip =
-			Fx.attach(pivot, Vector3.new(math.cos(a + 0.36) * 4.3, 5.4, math.sin(a + 0.36) * 4.3))
-		local claw = Fx.beam(edge, tip, ColorSequence.new(dark, color:Lerp(dark, 0.15)), 2.1, 0.03)
-		claw.LightEmission = 0.18
-		claw.CurveSize0 = 3.7
-		claw.CurveSize1 = -4.5
-		claw.Segments = 14
-	end
-	table.insert(steps, function(t)
-		local a = t * 0.79
-		local localPosition =
-			Vector3.new(2.9 * math.cos(a), 6.25 + math.sin(t * 1.55) * 0.35, 2.9 * math.sin(a))
-		tether.Position = localPosition
-		orb.CFrame = pivot.CFrame * CFrame.new(localPosition)
 	end)
 end
 

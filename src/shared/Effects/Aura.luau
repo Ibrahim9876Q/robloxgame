@@ -2,6 +2,7 @@
 local RunService = game:GetService("RunService")
 
 local Types = require(script.Parent.Parent.Types)
+local Air = require(script.Parent.AuraAir)
 local Fx = require(script.Parent.Primitives)
 local Motion = require(script.Parent.Motion)
 local Presets = require(script.Parent.AuraPresets)
@@ -17,8 +18,8 @@ local auraHeights: { [string]: number } = {
 	stormborn = 12.2,
 	duskweaver = 12.6,
 	solaris = 16.8,
-	voidtouched = 9.3,
-	starforged = 13.7,
+	voidtouched = 12.25,
+	starforged = 9.2,
 	eclipse = 9,
 	celestial_crown = 17.5,
 	primordial = 22.5,
@@ -177,6 +178,9 @@ local function mountLayer(
 			)
 		end)
 	end
+	if title.order >= 10 and layer.dim then
+		Air.clearNearCamera(emitter, attachment, steps, 3.3 + layer.size * 0.5)
+	end
 end
 
 local function noop() end
@@ -229,18 +233,23 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 		Shapes.build(pivot, title, height, steps)
 		if title.order >= 5 then
 			local color = if title.id == "voidtouched" then title.secondary else title.primary
-			local center = Fx.attach(pivot, Vector3.new(0, height * 0.3, 0))
+			local major = title.order >= 10
+			local center = Fx.attach(
+				pivot,
+				Vector3.new(0, if title.id == "voidtouched" then 6.8 else height * 0.3, 0)
+			)
 			local light = Fx.light(
 				center,
 				color,
-				if title.order >= 10 then 28 else 8 + title.order * 1.05,
-				0.75 + title.order * 0.11
+				if major then 12.5 else 8 + title.order * 1.05,
+				if major then 0.92 else 0.75 + title.order * 0.11
 			)
 			if title.order >= 8 then
+				local brightness = if major then 0.87 else 0.63 + title.order * 0.093
+				local pulse = if major then 0.21 else 0.45
 				table.insert(steps, function(t)
-					light.Brightness = 0.63
-						+ title.order * 0.093
-						+ 0.45 * math.sin(t * (if title.id == "stormborn" then 21 else 2.1))
+					light.Brightness = brightness
+						+ pulse * math.sin(t * (if title.id == "stormborn" then 21 else 2.1))
 				end)
 			end
 		end
