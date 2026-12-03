@@ -83,6 +83,27 @@ matching skill before writing that kind of code.
 - Numbers tween up instead of jumping; purchase buttons give instant feedback (sound + scale pop)
   but the real result comes from the server.
 
+## VFX, art and effects
+
+Only the **vfx/art agent** (Codex agent 5, or Claude) drives Blender and Roblox Studio; code agents
+never touch them, so two agents never fight over the same app.
+
+- **Effects are code.** Every particle burst, trail, beam, glow and screen effect lives in
+  `src/shared/Effects/<Name>.luau` as a function that builds the instances with explicit property
+  values (ParticleEmitter, Beam, Trail, Highlight, UIGradient, etc.). Tune them live in Studio
+  (`execute_luau`, playtest, `screen_capture`), then write the final values back into the file.
+  Nothing that only exists inside Studio counts as done.
+- **UI motion is code** in the client controllers: TweenService, number count-ups, button pops,
+  floating "+$" text, coin fly-to-counter, shine sweeps. Respect the roblox-ui skill.
+- **Textures and icons** (generated with the imagegen skill or rendered in Blender) are saved as
+  PNG under `assets/textures/` or `assets/icons/`. **Models** from Blender are exported as FBX to
+  `assets/models/` with the `.blend` source next to them.
+- **Never upload to Roblox yourself** and never use paid generators (Blender generate_3d,
+  generate_image, generate_video). List anything that needs uploading in your final message; the
+  user approves and uploads it, and the resulting asset ids go in `src/shared/Config/Assets.luau`.
+- Keep effects cheap: particle Rate/Lifetime as low as looks right, effects destroyed when done,
+  and a global "reduced effects" setting that halves or disables them.
+
 ## Testing
 
 - Pure math (cost curves, BigNum, offline earnings, rebirth multipliers) lives in shared modules

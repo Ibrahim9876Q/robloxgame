@@ -13,6 +13,10 @@ wally.lock
 # Toolchain
 sourcemap.json
 
+# Blender backups
+*.blend1
+*.blend2
+
 # Secrets
 .env
 *.key
