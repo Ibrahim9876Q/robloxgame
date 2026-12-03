@@ -293,6 +293,13 @@ export type PlayerData = {
 	-- schema 3 (phase 9)
 	runeAltars: { [string]: { opened: number, seconds: number } }, -- RuneAltarId -> runes opened there, seconds spent opening
 	bestTitleRank: number, -- highest title rarity rank reached (index into Config.Titles by rarity), 0 = none
+	-- schema 4 (phase 10)
+	tokens: number, -- Star Tokens (premium-ish currency, also earned over time)
+	tokenTick: number, -- os.time() of the last free token grant
+	purchases: { [string]: boolean }, -- ProcessReceipt PurchaseId -> granted (idempotency record)
+	robuxSpent: number,
+	achievements: { [string]: number }, -- achievement id -> level reached
+	pinnedCurrencies: { [string]: boolean }, -- CurrencyId -> pinned on the HUD stack (Stats menu)
 }
 
 -- ---------- derived stats (Stats.compute) ----------

@@ -52,6 +52,11 @@ export type EventName =
 	| "SelectClass" -- (classId: string)
 	-- phase 9 client -> server
 	| "Teleport" -- (zoneId: string) teleport-menu travel; any zone (exploration is free), rate-limited
+	-- phase 10
+	| "ShopPurchase" -- (productKey: string) client asks to buy; server calls MarketplaceService prompt
+	| "TokenPurchase" -- (offerKey: string) spend Star Tokens on an in-game boost
+	| "PinCurrency" -- (currencyId: string, pinned: boolean)
+	| "AchievementsChanged" -- server -> client ({ [id]: level }) after a level-up
 
 local NAMES: { EventName } = {
 	"StateSnapshot",
@@ -94,6 +99,10 @@ local NAMES: { EventName } = {
 	"BuyTreeNode",
 	"SelectClass",
 	"Teleport",
+	"ShopPurchase",
+	"TokenPurchase",
+	"PinCurrency",
+	"AchievementsChanged",
 }
 
 local FOLDER_NAME = "Net"
