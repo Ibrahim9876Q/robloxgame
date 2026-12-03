@@ -16,7 +16,7 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 		Vector3.new(64, 0.5, 47),
 		island.frame * CFrame.new(-46, -0.195, -42),
 		Enum.Material.Slate,
-		Color3.fromRGB(49, 51, 82),
+		Color3.fromRGB(106, 101, 96),
 		true
 	)
 	Ground.field(ctx, island, "star_field", field, Vector2.new(64, 47))
@@ -53,8 +53,8 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 		dais - Vector3.yAxis * 0.28,
 		22,
 		0.56,
-		Enum.Material.Basalt,
-		Color3.fromRGB(59, 58, 89),
+		Enum.Material.Sandstone,
+		Color3.fromRGB(138, 118, 95),
 		true
 	)
 	Ground.activityRing(island, "Outer Galaxy Ring", dais, 21.25)
@@ -70,6 +70,21 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 		Color3.fromRGB(180, 159, 255),
 		math.pi / 12
 	)
+	for index = 0, 11 do
+		local angle = index * math.pi / 6
+		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local plane = dais + Vector3.yAxis * 0.09
+		Build.stroke(
+			parent,
+			"Galaxy Hour Mark",
+			plane + radial * 18.05,
+			plane + radial * 20.7,
+			0.33,
+			0.085,
+			Enum.Material.Neon,
+			island.accent
+		)
+	end
 	for _, x in { -61, -25 } do
 		local base = Ground.at(island, x, 0.22, 8)
 		local foot = CFrame.lookAt(base, Vector3.new(dais.X, base.Y, dais.Z))
@@ -89,7 +104,7 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 	local coreCenter = feed.Position + Vector3.yAxis * 14.1
 	local core =
 		Build.anchor(galaxy, "Core", Vector3.one, CFrame.new(coreCenter) * island.frame.Rotation)
-	Build.pointLight(core, island.accent, 27, 1.5)
+	Build.pointLight(core, island.accent, 24, 0.8)
 	Masonry.board(
 		ctx,
 		parent,

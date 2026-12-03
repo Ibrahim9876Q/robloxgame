@@ -22,7 +22,9 @@ local WorldContext = require(UI.WorldContext)
 local Tree = {}
 local HOLD_SECONDS = 0.46
 local REACH = 10
-local DETAIL_RANGE = 12
+local DETAIL_MARGIN = 0.70
+local DETAIL_HEIGHT = 4.5
+local DETAIL_CAMERA_RANGE = 36
 local VIEW_RANGE = 145
 local MOTION_RANGE = 82
 local spacing, size = Config.Space.TREE_TILE_SPACING, Config.Space.TREE_TILE_SIZE
@@ -48,6 +50,7 @@ type Node = {
 	tile: TreeTile.Tile,
 	prompt: ProximityPrompt,
 	part: BasePart,
+	underlight: BasePart,
 	view: TreeTooltip.View?,
 	confirmedLevel: number,
 	confirmedUntil: number,
@@ -63,29 +66,24 @@ type Court = {
 	rendered: Types.ClientState?,
 }
 
-local function makeSlab(court: Court, def: Types.TreeNodeDef): Part
-	local anchor = court.anchor
-	local offset = Vector3.new(def.grid.X * spacing.X, anchor.Size.Y * 0.5, -def.grid.Y * spacing.Y)
-	local center = anchor.CFrame:PointToWorldSpace(offset)
-	local part = Instance.new("Part")
-	part.Name = def.id
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanTouch = false
-	part.CanQuery = false
-	part.LocalTransparencyModifier = 1
-	part.CastShadow = false
-	part.Material = Enum.Material.Slate
-	part.Color = Theme.ink
-	part.Size = Vector3.new(size.X, size.Y, 0.30)
-	-- The front face points up and the top of its artwork points away from the entrance.
-	part.CFrame = CFrame.lookAt(
-		center + anchor.CFrame.UpVector * 0.15,
-		center + anchor.CFrame.UpVector,
-		anchor.CFrame.LookVector
-	)
-	part.Parent = court.folder
-	return part
+local function detailDistance(
+	part: BasePart,
+	playerPosition: Vector3,
+	cameraPosition: Vector3
+): number?
+	local offset = part.CFrame:PointToObjectSpace(playerPosition)
+	local height = -offset.Z - part.Size.Z * 0.5
+	local outsideX = math.max(0, math.abs(offset.X) - part.Size.X * 0.5)
+	local outsideY = math.max(0, math.abs(offset.Y) - part.Size.Y * 0.5)
+	if
+		height < -0.15
+		or height > DETAIL_HEIGHT
+		or outsideX * outsideX + outsideY * outsideY > DETAIL_MARGIN * DETAIL_MARGIN
+		or (cameraPosition - part.Position).Magnitude > DETAIL_CAMERA_RANGE
+	then
+		return nil
+	end
+	return offset.X * offset.X + offset.Y * offset.Y
 end
 
 local function makeNode(
@@ -94,8 +92,11 @@ local function makeNode(
 	def: Types.TreeNodeDef,
 	remote: RemoteEvent
 ): Node
-	local part = makeSlab(court, def)
-	local tile = TreeTile.mount(playerGui, part, def, court.accent)
+	local anchor = court.anchor
+	local offset = Vector3.new(def.grid.X * spacing.X, anchor.Size.Y * 0.5, -def.grid.Y * spacing.Y)
+	local part, underlight =
+		TreeTile.slab(court.folder, anchor.CFrame * CFrame.new(offset), size, def.id, court.accent)
+	local tile = TreeTile.mount(playerGui, part, underlight, def, court.accent)
 
 	local attachment = Instance.new("Attachment")
 	attachment.Position = Vector3.new(0, 0, -1.05)
@@ -118,6 +119,7 @@ local function makeNode(
 		tile = tile,
 		prompt = prompt,
 		part = part,
+		underlight = underlight,
 		view = nil,
 		confirmedLevel = 0,
 		confirmedUntil = 0,
@@ -211,11 +213,11 @@ local function mount(
 		for _, parentId in node.def.requires do
 			local parent = court.nodes[parentId]
 			if parent then
-				local shift = anchor.CFrame.UpVector * 0.07
+				local shift = -anchor.CFrame.UpVector * 0.07
 				local link = TreeLinks.new(
 					folder,
-					parent.part.Position + shift,
-					node.part.Position + shift,
+					parent.underlight.Position + shift,
+					node.underlight.Position + shift,
 					court.accent,
 					phase
 				)
@@ -230,7 +232,8 @@ end
 local function renderCourt(
 	court: Court,
 	state: Types.ClientState,
-	position: Vector3?
+	position: Vector3?,
+	cameraPosition: Vector3?
 ): (Node?, number)
 	-- Include the full depth of the court when the player is near the anchor's far end.
 	local near = position ~= nil
@@ -238,7 +241,7 @@ local function renderCourt(
 	local motion = not state.data.settings.reducedEffects
 	local redraw = near and court.rendered ~= state
 	local closest: Node? = nil
-	local nearestDistance = DETAIL_RANGE
+	local nearestDistance = math.huge
 	for _, node in court.nodes do
 		local distance = if near and position
 			then (position - node.part.Position).Magnitude
@@ -254,11 +257,15 @@ local function renderCourt(
 		end
 		node.tile.surface.Enabled = visible
 		node.part.LocalTransparencyModifier = if visible then 0 else 1
+		node.underlight.LocalTransparencyModifier = node.part.LocalTransparencyModifier
 		node.part.CanQuery = visible
 		local view = node.view
 		node.prompt.Enabled = visible and view ~= nil and view.state.buyable
-		if view and distance < nearestDistance then
-			closest, nearestDistance = node, distance
+		if view and position and cameraPosition and distance <= 16 then
+			local detail = detailDistance(node.part, position, cameraPosition)
+			if detail and detail < nearestDistance then
+				closest, nearestDistance = node, detail
+			end
 		end
 	end
 	court.rendered = if near then state else nil
@@ -310,10 +317,25 @@ function Tree.start()
 			end)
 	)
 
-	local elapsed = 0.18
+	local focused: Node? = nil
+	local elapsed = 0.12
 	scope.add(RunService.Heartbeat:Connect(function(delta)
+		local camera = Workspace.CurrentCamera
+		local cameraPosition = if camera then camera.CFrame.Position else nil
+		if focused then
+			local position = WorldContext.position(player)
+			if
+				not focused.part.Parent
+				or not position
+				or not cameraPosition
+				or not detailDistance(focused.part, position, cameraPosition)
+			then
+				focused = nil
+				tooltip(nil, 1, true)
+			end
+		end
 		elapsed += delta
-		if elapsed < 0.18 then
+		if elapsed < 0.12 then
 			return
 		end
 		elapsed = 0
@@ -321,7 +343,7 @@ function Tree.start()
 		local folder = WorldContext.folder("Trees")
 		local position = WorldContext.position(player)
 		local closest: Node? = nil
-		local nearestDistance = DETAIL_RANGE
+		local nearestDistance = math.huge
 		for treeId, zoneId in zones do
 			local zone: Types.ZoneId = zoneId :: Types.ZoneId
 			local candidate = if folder then folder:FindFirstChild(treeId) else nil
@@ -336,12 +358,13 @@ function Tree.start()
 				courts[treeId] = court
 			end
 			if court and state then
-				local node, distance = renderCourt(court, state, position)
+				local node, distance = renderCourt(court, state, position, cameraPosition)
 				if node and distance < nearestDistance then
 					closest, nearestDistance = node, distance
 				end
 			end
 		end
+		focused = closest
 		if closest and state then
 			local confirmation = if os.clock() < closest.confirmedUntil
 				then string.format("PURCHASED · LEVEL %d", closest.confirmedLevel)

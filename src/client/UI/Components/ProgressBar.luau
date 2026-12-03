@@ -10,7 +10,12 @@ export type ProgressBar = {
 	set: (number, Color3, Color3, boolean?) -> (),
 }
 
-function ProgressBar.new(parent: Instance, size: UDim2, position: UDim2): ProgressBar
+function ProgressBar.new(
+	parent: Instance,
+	size: UDim2,
+	position: UDim2,
+	maxText: number?
+): ProgressBar
 	local root = Gui.frame(parent, "Progress", size, position)
 	root.BackgroundColor3 = Theme.ink
 	root.BackgroundTransparency = 0.16
@@ -34,8 +39,14 @@ function ProgressBar.new(parent: Instance, size: UDim2, position: UDim2): Progre
 	})
 	sweep.Offset = Vector2.new(-1.2, 0)
 	fill.Visible = false
-	local label =
-		Gui.text(root, "", UDim2.fromScale(0.95, 0.96), UDim2.fromScale(0.025, 0.02), 17, true)
+	local label = Gui.text(
+		root,
+		"",
+		UDim2.fromScale(0.95, 0.96),
+		UDim2.fromScale(0.025, 0.02),
+		maxText or 17,
+		true
+	)
 	label.TextStrokeTransparency = 0.32
 	local lastFraction = 0
 	local lastAccent: Color3? = nil

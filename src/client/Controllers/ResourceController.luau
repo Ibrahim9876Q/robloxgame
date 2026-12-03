@@ -8,23 +8,26 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Space = require(Shared.Effects.Space)
 local Types = require(Shared.Types)
+local WorldContext = require(script.Parent.Parent.UI.WorldContext)
 
 local BATCH_INTERVAL = 0.1
 local RETRY_INTERVAL = 0.45
 local MAX_COLLECT_IDS = 200
 local RENDER_RANGE = 145
 local DETAIL_RANGE = 65
-local FALL_TIME = 0.55
-local FALL_HEIGHT = 15
+local FALL_OFFSET = Vector3.new(-16, 54, 9)
 local DRIFT_RATE = 0.4 -- same world-clock phase as NebulaService
 local DRAIN_TICKS = 16
 local MIN_WISP_SCALE = 0.25
 
 type Emitter = ParticleEmitter | Beam | Trail | Light
-type Visual = { model: Model, emitters: { Emitter }, scale: number, lowDetail: boolean }
+type Detail = "full" | "distant" | "reduced"
+type Rain = { startedAt: number, landsAt: number }
+type Visual =
+	{ model: Model, emitters: { Emitter }, scale: number, detail: Detail, falling: boolean }
 type Drop = {
 	spawn: Types.ResourceSpawn,
-	bornAt: number,
+	rain: Rain?,
 	retryAt: number,
 	drainTicks: number,
 	visual: Visual?,
@@ -39,9 +42,21 @@ local function positionAt(spawn: Types.ResourceSpawn, travel: number): Vector3
 	return if velocity then spawn.position + velocity * travel else spawn.position
 end
 
-local function createVisual(drop: Drop, position: Vector3): Visual
-	local isStar = drop.spawn.kind == "star"
-	local model = if isStar then Space.star() else Space.nebulaWisp()
+local function starPosition(position: Vector3, rain: Rain, now: number): Vector3
+	local progress = math.clamp((now - rain.startedAt) / (rain.landsAt - rain.startedAt), 0, 1)
+	return position + FALL_OFFSET * (1 - progress ^ 2)
+end
+
+local function createVisual(drop: Drop, position: Vector3, now: number): Visual
+	local model = if drop.spawn.kind == "star" then Space.star() else Space.nebulaWisp()
+	local rain = drop.rain
+	local falling = rain ~= nil and now < rain.landsAt
+	if rain then
+		model:SetAttribute("LandsAt", rain.landsAt)
+		if falling then
+			position = starPosition(position, rain, now)
+		end
+	end
 	local emitters: { Emitter } = {}
 	for _, child in model:GetDescendants() do
 		if
@@ -57,7 +72,13 @@ local function createVisual(drop: Drop, position: Vector3): Visual
 	end
 	model:PivotTo(CFrame.new(position))
 	model.Parent = folder
-	return { model = model, emitters = emitters, scale = model:GetScale(), lowDetail = false }
+	return {
+		model = model,
+		emitters = emitters,
+		scale = model:GetScale(),
+		detail = "full",
+		falling = falling,
+	}
 end
 
 local function dropVisual(drop: Drop)
@@ -68,27 +89,25 @@ local function dropVisual(drop: Drop)
 	end
 end
 
-local function setDetail(visual: Visual, lowDetail: boolean)
-	if lowDetail == visual.lowDetail then
+local function setDetail(visual: Visual, detail: Detail, kind: Types.ResourceKind)
+	if detail == visual.detail then
 		return
 	end
-	visual.lowDetail = lowDetail
-	local enabled = not lowDetail
+	visual.detail = detail
+	local full = detail == "full"
+	local distant = detail == "distant"
 	for _, emitter in visual.emitters do
+		-- Wisps need their gas silhouette at plaza distance and falling stars
+		-- need their trails. Leave distant lights and beams disabled.
 		if emitter:IsA("ParticleEmitter") then
-			emitter.Enabled = enabled
-			continue
-		end
-		if emitter:IsA("Beam") then
-			emitter.Enabled = enabled
-			continue
-		end
-		if emitter:IsA("Trail") then
-			emitter.Enabled = enabled
-			continue
+			emitter.Enabled = full or (distant and kind == "nebula")
+		elseif emitter:IsA("Trail") then
+			emitter.Enabled = full or (distant and kind == "star")
+		elseif emitter:IsA("Beam") then
+			emitter.Enabled = full
 		end
 		if emitter:IsA("Light") then
-			emitter.Enabled = enabled
+			emitter.Enabled = full
 		end
 	end
 end
@@ -100,12 +119,11 @@ function ResourceController.init()
 	folder.Parent = Workspace
 
 	local spawned = Net.event("ResourceSpawned").OnClientEvent
-		:Connect(function(batch: { Types.ResourceSpawn })
-			local now = Workspace:GetServerTimeNow()
+		:Connect(function(batch: { Types.ResourceSpawn }, rain: Rain?)
 			for _, spawn in batch do
 				if not drops[spawn.id] then
 					drops[spawn.id] =
-						{ spawn = spawn, bornAt = now, retryAt = 0, drainTicks = 0, visual = nil }
+						{ spawn = spawn, rain = rain, retryAt = 0, drainTicks = 0, visual = nil }
 				end
 			end
 		end)
@@ -193,7 +211,6 @@ function ResourceController.start()
 	local collect = Net.event("CollectResource")
 	local pending: { number } = table.create(MAX_COLLECT_IDS)
 	local elapsed = BATCH_INTERVAL
-	local reduced = false
 
 	local heartbeat = RunService.Heartbeat:Connect(function(dt)
 		if next(drops) == nil then
@@ -209,15 +226,18 @@ function ResourceController.start()
 			local snapshot = state.get()
 			local root = character.getRoot(Players.LocalPlayer.Character)
 			local camera = Workspace.CurrentCamera
-			reduced = snapshot ~= nil and snapshot.data.settings.reducedEffects
+			local reduced = snapshot ~= nil and snapshot.data.settings.reducedEffects
+			local onStarfall = root ~= nil and WorldContext.inZone(root.Position, "starfall_isle")
+			local onNebula = root ~= nil and WorldContext.inZone(root.Position, "nebula_drift")
 			for id, drop in drops do
 				local spawn = drop.spawn
 				local position = positionAt(spawn, travel)
 				local distance = if camera
 					then (camera.CFrame.Position - position).Magnitude
 					else math.huge
-				if distance <= RENDER_RANGE then
-					local visual = drop.visual or createVisual(drop, position)
+				local onIsland = if spawn.kind == "star" then onStarfall else onNebula
+				if onIsland or distance <= RENDER_RANGE then
+					local visual = drop.visual or createVisual(drop, position, now)
 					if not drop.visual then
 						drop.visual = visual
 						if drop.drainTicks > 0 then
@@ -227,7 +247,11 @@ function ResourceController.start()
 							)
 						end
 					end
-					setDetail(visual, reduced or distance > DETAIL_RANGE)
+					local detail: Detail = if reduced
+						then "reduced"
+						elseif distance > DETAIL_RANGE then "distant"
+						else "full"
+					setDetail(visual, detail, spawn.kind)
 				else
 					dropVisual(drop)
 				end
@@ -235,8 +259,10 @@ function ResourceController.start()
 					spawn.kind == "star"
 					and root
 					and snapshot
+					and onStarfall
 					and snapshot.data.zones.starfall_isle
-					and now - drop.bornAt >= FALL_TIME
+					and drop.rain
+					and now >= drop.rain.landsAt
 					and now >= drop.retryAt
 					and #pending < MAX_COLLECT_IDS
 					and (root.Position - position).Magnitude <= snapshot.stats.collectRange
@@ -257,12 +283,9 @@ function ResourceController.start()
 			end
 			if drop.spawn.kind == "nebula" then
 				visual.model:PivotTo(CFrame.new(positionAt(drop.spawn, travel)))
-			elseif now - drop.bornAt < FALL_TIME + dt then
-				local remaining = 1 - math.clamp((now - drop.bornAt) / FALL_TIME, 0, 1)
-				local height = if reduced or visual.lowDetail
-					then 0
-					else FALL_HEIGHT * remaining ^ 2
-				visual.model:PivotTo(CFrame.new(drop.spawn.position + Vector3.yAxis * height))
+			elseif visual.falling and drop.rain then
+				visual.model:PivotTo(CFrame.new(starPosition(drop.spawn.position, drop.rain, now)))
+				visual.falling = now < drop.rain.landsAt
 			end
 		end
 	end)

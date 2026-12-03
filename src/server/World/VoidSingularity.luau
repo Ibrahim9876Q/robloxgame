@@ -52,8 +52,8 @@ function Void.build(ctx: Build.Context, world: Folder, island: Ground.Island)
 		deck - Vector3.yAxis * 0.26,
 		31,
 		0.52,
-		Enum.Material.Basalt,
-		Color3.fromRGB(39, 34, 61),
+		Enum.Material.Marble,
+		Color3.fromRGB(112, 98, 135),
 		true
 	)
 	Ground.activityRing(island, "Singularity Containment Line", deck, 30.4)
@@ -68,6 +68,22 @@ function Void.build(ctx: Build.Context, world: Folder, island: Ground.Island)
 		Enum.Material.Neon,
 		island.accent
 	)
+	for index = 0, 13 do
+		local angle = (index + 0.5) * math.pi / 7
+		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local plane = deck + Vector3.yAxis * 0.075
+		Build.stroke(
+			parent,
+			"Containment Circuit",
+			plane + radial * 20.25,
+			plane + radial * 29.55,
+			0.24,
+			0.08,
+			Enum.Material.Neon,
+			ULTRAVIOLET
+		).Transparency =
+			0.35
+	end
 	local void = Build.model(world, "Void", Enum.ModelStreamingMode.Persistent)
 	local anchor =
 		Build.anchor(void, "Singularity", Vector3.one, island.frame * CFrame.new(-46, 15.25, -22))

@@ -51,6 +51,34 @@ end
 assert(B.isZero(F.voidGain(B.zero(), 2)))
 close(B.toNumber(F.voidGain(B.new(99), 2)), 2 ^ C.Space.VOID_EXPONENT * 2)
 close(B.toNumber(F.voidGain(B.fromParts(1, 450), 1)), 450 ^ C.Space.VOID_EXPONENT)
+local function checkVoidSplit(amount: Types.BigNum, previousLog: number?)
+	local multiplier = 3.25
+	local single, singleLog = F.voidGain(amount, multiplier, previousLog)
+	local split, splitLog = B.zero(), previousLog
+	local remaining = amount
+	for _ = 1, 10 do
+		local offered = B.mulNum(remaining, 0.1)
+		local earned
+		earned, splitLog = F.voidGain(offered, multiplier, splitLog)
+		split = B.add(split, earned)
+		remaining = B.sub(remaining, offered)
+	end
+	local last, finalLog = F.voidGain(remaining, multiplier, splitLog)
+	local ratio = B.toNumber(B.div(B.add(split, last), single))
+	close(ratio, 1)
+	close(finalLog, singleLog)
+end
+checkVoidSplit(B.new(10000))
+checkVoidSplit(B.fromParts(1, 450))
+checkVoidSplit(B.fromParts(9, 448), 449.5)
+checkVoidSplit(B.new(0.00000002), 0.031)
+local reward, history = F.voidGain(B.new(100), 1)
+local nextReward, nextHistory = F.voidGain(B.new(100), 1, history)
+assert(B.lt(nextReward, reward) and nextHistory > history)
+assert(
+	F.voidFeedCounter(ESSENCE) ~= F.voidFeedCounter(STARDUST),
+	"Feed histories must be per currency"
+)
 close(F.auraPower(B.new(99), 0.1), 2 / C.Space.AURA_POWER_LOG_CAP + 0.1)
 assert(F.auraPower(B.fromParts(1, 450), 0.1) == 1 and F.auraPower(B.zero(), 0) == 0)
 

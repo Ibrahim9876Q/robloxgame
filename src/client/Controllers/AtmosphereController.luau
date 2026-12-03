@@ -1,5 +1,6 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +18,8 @@ local DUST = Color3.fromRGB(214, 220, 238)
 local FIREFLY = Color3.fromRGB(255, 232, 169)
 local PALETTE_SIZE = 64
 local PULSE_INTERVAL = 0.1
+local ISLAND_LIGHT_TAG = "CosmosLightRig"
+local ISLAND_LIGHT_DISTANCE = 300
 local TINT_TWEEN = TweenInfo.new(1.65, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local MOTES_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 
@@ -46,6 +49,84 @@ type SceneryMotion = {
 	orbitCenter: Vector3?,
 	orbitRate: number,
 }
+
+type IslandRig = {
+	center: Vector3,
+	lights: { Light },
+}
+
+local function setRigEnabled(rig: IslandRig, enabled: boolean)
+	for _, light in rig.lights do
+		light.Enabled = enabled
+	end
+end
+
+local function trackIslandLighting(
+	world: Instance,
+	connections: { RBXScriptConnection }
+): (Vector3?) -> ()
+	local rigs: { [Instance]: IslandRig } = {}
+	local active: IslandRig? = nil
+
+	local function add(instance: Instance)
+		if not instance:IsA("Model") or not instance:IsDescendantOf(world) then
+			return
+		end
+		local center = instance.PrimaryPart
+		if not center then
+			return
+		end
+		local lights: { Light } = {}
+		for _, descendant in instance:GetDescendants() do
+			if descendant:IsA("Light") then
+				table.insert(lights, descendant)
+			end
+		end
+		rigs[instance] = { center = center.Position, lights = lights }
+	end
+
+	table.insert(
+		connections,
+		CollectionService:GetInstanceAddedSignal(ISLAND_LIGHT_TAG):Connect(add)
+	)
+	table.insert(
+		connections,
+		CollectionService:GetInstanceRemovedSignal(ISLAND_LIGHT_TAG):Connect(function(instance)
+			local rig = rigs[instance]
+			if rig and active == rig then
+				setRigEnabled(rig, false)
+				active = nil
+			end
+			rigs[instance] = nil
+		end)
+	)
+	for _, instance in CollectionService:GetTagged(ISLAND_LIGHT_TAG) do
+		add(instance)
+	end
+
+	return function(position: Vector3?)
+		local nearest: IslandRig? = nil
+		if position then
+			local distance = ISLAND_LIGHT_DISTANCE ^ 2
+			for _, rig in rigs do
+				local offset = rig.center - position
+				local distanceSquared = offset:Dot(offset)
+				if distanceSquared < distance then
+					nearest, distance = rig, distanceSquared
+				end
+			end
+		end
+		if nearest ~= active then
+			if active then
+				setRigEnabled(active, false)
+			end
+			if nearest then
+				setRigEnabled(nearest, true)
+			end
+			active = nearest
+		end
+	end
+end
 
 local function numberAttribute(model: Model, name: string, fallback: number): number
 	local value = model:GetAttribute(name)
@@ -350,6 +431,7 @@ function AtmosphereController.start()
 
 	local player = Players.LocalPlayer
 	local connections: { RBXScriptConnection } = {}
+	local updateIslandLighting = trackIslandLighting(world, connections)
 	table.insert(connections, player.CharacterAdded:Connect(watchCharacter))
 	table.insert(
 		connections,
@@ -374,6 +456,8 @@ function AtmosphereController.start()
 			end
 			elapsed %= PULSE_INTERVAL
 			local position = if root then root.Position else nil
+			local camera = Workspace.CurrentCamera
+			updateIslandLighting(if camera then camera.CFrame.Position else position)
 			if position then
 				volume.Position = position + Vector3.new(0, 1.8, 0)
 				if not emitter.Enabled then
@@ -425,6 +509,7 @@ function AtmosphereController.start()
 	)
 
 	local function cleanup()
+		updateIslandLighting(nil)
 		for _, connection in connections do
 			connection:Disconnect()
 		end

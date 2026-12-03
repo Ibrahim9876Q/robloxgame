@@ -130,29 +130,11 @@ local function gate(
 		accent
 	)
 
-	-- The milestone display mounts on Sign. The permanent zone name has its own panel.
-	for _, x in { -6.7, 6.7 } do
-		Build.part(
-			model,
-			"Plaque Stile",
-			Vector3.new(0.56, 7.2, 0.74),
-			frame * CFrame.new(x, 19.8, 0),
-			Enum.Material.Basalt,
-			Build.slate
-		)
-	end
-	Build.part(
-		model,
-		"Sign",
-		Vector3.new(13, 5.1, 0.42),
-		frame * CFrame.new(0, 19.05, -0.62),
-		Enum.Material.Slate,
-		Build.black
-	)
+	Build.gateSign(model, frame)
 	Build.sign(
 		model,
 		"Zone Name",
-		frame * CFrame.new(0, 23.35, -0.46),
+		frame * CFrame.new(0, 19.2, -0.46),
 		20,
 		3.3,
 		definition.name,

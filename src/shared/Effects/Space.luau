@@ -55,30 +55,38 @@ function Space.star(): Model
 	local traveler = Fx.pivot("FallingFlare", CFrame.identity, root)
 	local nucleus, halo = starShape(traveler, CFrame.identity, 1.12, gold)
 	local trail = Cosmos.trail(nucleus, palette, 0.96, if reduced then 0.19 else 0.48)
-	local start = 0
+	local sawFall = false
+	local trailCut = false
 	Motion.watch(root, if reduced then 16 else 30, function(t)
 		if not model.Parent then
 			return
 		end
 		local position = root.Position
-		if start == 0 then
-			start = if Cosmos.near(position, 150) then t else t - 1
-		end
 		-- ResourceController owns the pickup's fall and model pivot. Follow that motion with a trail.
 		local frame = CFrame.new(position + Vector3.yAxis * 0.72)
 			* CFrame.Angles(t * 0.9, t * 1.6, 0.25)
 		nucleus.CFrame, halo.CFrame = frame, frame
-		if t - start >= 0.6 then
+		local landsAt = model:GetAttribute("LandsAt")
+		if typeof(landsAt) == "number" and Workspace:GetServerTimeNow() < landsAt then
+			sawFall = true
+			return
+		end
+		if not trailCut then
+			trailCut = true
 			trail:Destroy()
-			Motion.unwatch(root)
-			if Cosmos.near(position, 135) and t - start < 0.8 then
-				local land =
-					Fx.pivot("StarLanding", CFrame.new(position + Vector3.yAxis * 0.18), Workspace)
-				Debris:AddItem(land, 1.05)
-				Cosmos.sparks(land, palette, 13, 9, 0.61)
-				if not reduced then
-					Cosmos.wave(land, palette, 0.36, 2.9, 0.43, 0.15)
-				end
+			-- The motion watcher can run before the resource controller's final ground pivot.
+			if sawFall then
+				return
+			end
+		end
+		Motion.unwatch(root)
+		if sawFall and Cosmos.near(position, 135) then
+			local land =
+				Fx.pivot("StarLanding", CFrame.new(position + Vector3.yAxis * 0.18), Workspace)
+			Debris:AddItem(land, 1.05)
+			Cosmos.sparks(land, palette, 13, 9, 0.61)
+			if not Motion.isReduced() then
+				Cosmos.wave(land, palette, 0.36, 2.9, 0.43, 0.15)
 			end
 		end
 	end)

@@ -13,9 +13,12 @@ local RATE = 8
 local BURST = 5
 local buckets: { [Player]: Bucket } = {}
 local nodes: { [string]: Types.TreeNodeDef } = {}
+local lastRow: { [string]: number } = {}
 for _, def in Config.Trees do
 	nodes[def.id] = def
+	lastRow[def.tree] = math.max(lastRow[def.tree] or 0, def.grid.Y)
 end
+local treeAnchors: Instance? = nil
 
 local TreeService = {}
 
@@ -40,6 +43,7 @@ end
 
 function TreeService.init()
 	local state = require(script.Parent.StateService)
+	local energy = require(script.Parent.EnergyService)
 	local bought = Net.event("TreeNodeBought")
 	local buying = Net.event("BuyTreeNode").OnServerEvent
 		:Connect(function(player, id: unknown, amount: unknown, ...: unknown)
@@ -54,6 +58,18 @@ function TreeService.init()
 			local def = nodes[id]
 			local data = state.get(player)
 			if not def or not data then
+				return
+			end
+			local anchor = treeAnchors and treeAnchors:FindFirstChild(def.tree)
+			local character = player.Character
+			local root = character and energy.getRoot(character)
+			if not anchor or not anchor:IsA("BasePart") or not root then
+				return
+			end
+			-- The anchor marks row zero at the entrance. Center the purchase range on the plaza.
+			local depth = lastRow[def.tree] * Config.Space.TREE_TILE_SPACING.Y
+			local center = anchor.Position + anchor.CFrame.LookVector * (depth / 2)
+			if not ((root.Position - center).Magnitude <= Config.Space.TREE_BUY_RANGE) then
 				return
 			end
 			local levels, costs = TreePurchase.plan(data, def, amount)
@@ -83,6 +99,8 @@ function TreeService.init()
 	end)
 end
 
-function TreeService.start() end
+function TreeService.start()
+	treeAnchors = workspace:WaitForChild("World"):WaitForChild("Trees")
+end
 
 return TreeService

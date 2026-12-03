@@ -15,8 +15,8 @@ function Nebula.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 		"Drift Basin",
 		Vector3.new(62, 0.6, 80),
 		island.frame * CFrame.new(-45, -0.24, -14),
-		Enum.Material.Slate,
-		Color3.fromRGB(72, 44, 99),
+		Enum.Material.Marble,
+		Color3.fromRGB(140, 95, 163),
 		true
 	)
 	Ground.field(ctx, island, "nebula_field", field, Vector2.new(62, 80))
@@ -31,6 +31,22 @@ function Nebula.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 			Enum.Material.Neon,
 			island.accent
 		)
+	end
+	for _, z in { -52, -36, -20, -4, 12, 24 } do
+		for _, side in { -1, 1 } do
+			local x = -45 + side * 26
+			Build.stroke(
+				parent,
+				"Drift Survey Etching",
+				Ground.at(island, x, 0.1, z),
+				Ground.at(island, x - side * 5.2, 0.1, z - 2.9),
+				0.22,
+				0.055,
+				Enum.Material.Neon,
+				island.accent:Lerp(Build.bone, 0.32)
+			).Transparency =
+				0.39
+		end
 	end
 
 	local rng = Random.new(7739)

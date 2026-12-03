@@ -228,57 +228,87 @@ end
 
 local function createGate(mounted: Mounted, zone: Types.ZoneDef)
 	local surface = mounted.surface
-	local plaque = Gui.tintedSlab(
+	local plaque, plate, wash, outline = Gui.slab(
 		surface,
 		"Milestone",
-		UDim2.fromScale(0.968, 0.94),
-		UDim2.fromScale(0.016, 0.025),
-		zone.accent,
-		false
+		UDim2.fromScale(0.968, 0.93),
+		UDim2.fromScale(0.016, 0.027),
+		zone.accent
 	)
 	surface.Active = false
 	mounted.anchor.CanQuery = mounted.originalQuery
 	mounted.setMotion = WorldTrim.mount(plaque, zone.accent)
+	plate.BackgroundTransparency = 0
+	wash.Color = ColorSequence.new(Theme.raised:Lerp(zone.accent, 0.18), Theme.ink)
+	outline.Thickness = 5
+	outline.Transparency = 0
+
+	local fontScale = mounted.anchor.Size.Y * surface.PixelsPerStud
 	local heading = Gui.left(
 		Gui.text(
 			plaque,
 			zone.name,
-			UDim2.fromScale(0.76, 0.24),
-			UDim2.fromScale(0.055, 0.065),
-			52,
+			UDim2.fromScale(0.81, 0.22),
+			UDim2.fromScale(0.038, 0.035),
+			math.round(fontScale * 0.24),
 			true
 		)
 	)
-	heading.TextColor3 = Theme.readable(zone.accent)
+	heading.TextColor3 = Theme.text
 	Icons.new(
 		plaque,
 		"locked",
-		UDim2.fromScale(0.12, 0.24),
-		UDim2.fromScale(0.825, 0.065),
+		UDim2.fromScale(0.094, 0.21),
+		UDim2.fromScale(0.873, 0.037),
 		zone.accent
 	)
-	Gui.left(
+
+	local description = Gui.left(
 		Gui.text(
 			plaque,
 			zone.description,
-			UDim2.fromScale(0.89, 0.22),
-			UDim2.fromScale(0.055, 0.30),
-			24
+			UDim2.fromScale(0.92, 0.14),
+			UDim2.fromScale(0.038, 0.26),
+			math.round(fontScale * 0.16)
 		)
 	)
-	local requirement = Gui.left(
-		Gui.text(
-			plaque,
-			zone.requirement.label,
-			UDim2.fromScale(0.89, 0.18),
-			UDim2.fromScale(0.055, 0.54),
-			25,
-			true
-		)
+	description.TextColor3 = Theme.text
+
+	local band = Gui.frame(
+		plaque,
+		"Requirement",
+		UDim2.fromScale(0.928, 0.24),
+		UDim2.fromScale(0.036, 0.423)
 	)
-	requirement.TextColor3 = Theme.readable(zone.accent)
-	local progress =
-		ProgressBar.new(plaque, UDim2.fromScale(0.89, 0.17), UDim2.fromScale(0.055, 0.75))
+	band.BackgroundColor3 = Theme.text
+	Gui.corner(band, 14)
+	Gui.gradient(band, Theme.text:Lerp(zone.accent, 0.25), zone.accent:Lerp(Theme.text, 0.42), 12)
+	local requirement = Gui.text(
+		band,
+		zone.requirement.label,
+		UDim2.fromScale(0.95, 0.88),
+		UDim2.fromScale(0.025, 0.06),
+		math.round(fontScale * 0.21),
+		true
+	)
+	requirement.TextColor3 = Theme.ink
+	requirement.FontFace = Font.new(Theme.body.Family, Enum.FontWeight.Bold)
+	requirement.TextStrokeTransparency = 1
+
+	local progress = ProgressBar.new(
+		plaque,
+		UDim2.fromScale(0.928, 0.22),
+		UDim2.fromScale(0.036, 0.705),
+		math.round(fontScale * 0.20)
+	)
+	progress.root.BackgroundTransparency = 0
+	progress.label.FontFace = Font.new(Theme.body.Family, Enum.FontWeight.Heavy)
+	local trackOutline = progress.root:FindFirstChildOfClass("UIStroke")
+	if trackOutline then
+		trackOutline.Color = Theme.readable(zone.accent)
+		trackOutline.Thickness = 4
+		trackOutline.Transparency = 0.1
+	end
 	surface.Enabled = false
 	Scope.new(surface).state(function(state)
 		local unlocked = state.data.zones[zone.id] == true

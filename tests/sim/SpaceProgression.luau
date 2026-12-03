@@ -116,8 +116,13 @@ function SpaceProgression.earn(
 		if feeds > 0 then
 			local balance = data.currencies[ESSENCE]
 			local offered = B.mulNum(balance, 0.1)
-			data.currencies[ESSENCE] = B.sub(balance, offered)
-			award(data, VOID_MATTER, F.voidGain(offered, stats.voidMult))
+			local key = F.voidFeedCounter(ESSENCE)
+			local reward, updated = F.voidGain(offered, stats.voidMult, data.counters[key])
+			if reward.m > 0 then
+				data.currencies[ESSENCE] = B.sub(balance, offered)
+				data.counters[key] = updated
+				award(data, VOID_MATTER, reward)
+			end
 		end
 	end
 	return time

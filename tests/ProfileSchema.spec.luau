@@ -1,7 +1,9 @@
 --!strict
 local Modules = require("./SharedModules")
+local Types = require("../src/shared/Types")
 local B = Modules.BigNum
 local Schema = Modules.ProfileSchema
+local C = Modules.Config
 
 -- A saved v1 profile, including an unknown legacy field and late-game BigNums.
 local legacy = {
@@ -72,7 +74,7 @@ assert(
 		and next(migrated.classes, "wanderer") == nil
 )
 assert(migrated.galaxy.stage == 1 and migrated.galaxy.level == 0 and B.isZero(migrated.galaxy.xp))
-assert(Schema.migrate(migrated) == migrated, "A current profile should pass without remigration")
+same(migrated, assert(Schema.migrate(migrated), "A current profile should keep every value"))
 assert(Schema.migrate(Schema.new(123)), "New profiles should match current schema")
 
 local second = assert(Schema.migrate(legacy))
@@ -103,4 +105,97 @@ assert(Schema.migrate(malformed) == nil, "A corrupt v1 balance must not be repla
 local corruptV2 = table.clone(saved)
 corruptV2.galaxy = { stage = 1, level = 0, xp = { m = 0, e = 10 } }
 assert(Schema.migrate(corruptV2) == nil, "A corrupt v2 XP value must not be replaced")
-print("ProfileSchema: migration and snapshots passed")
+
+type RawProfile = { [string]: unknown }
+local function cloneSaved(): RawProfile
+	return table.clone((saved :: unknown) :: RawProfile)
+end
+
+local outgrown = cloneSaved()
+outgrown.galaxy = { stage = 2, level = 999, xp = B.new(15) }
+local repaired = assert(Schema.migrate(outgrown))
+assert(repaired.galaxy.stage == 2 and repaired.galaxy.level == C.Space.GALAXY_STAGES[2].maxLevel)
+assert(B.eq(repaired.galaxy.xp, saved.galaxy.xp), "Level repair must preserve XP")
+assert((outgrown.galaxy :: Types.GalaxyState).level == 999, "Repair must leave the input alone")
+outgrown.galaxy = { stage = 999, level = 999, xp = B.new(15) }
+local finalStage = #C.Space.GALAXY_STAGES
+local clamped = assert(Schema.migrate(outgrown))
+assert(
+	clamped.galaxy.stage == finalStage
+		and clamped.galaxy.level == C.Space.GALAXY_STAGES[finalStage].maxLevel
+)
+outgrown.galaxy = { stage = -9, level = -8 }
+local lower = assert(Schema.migrate(outgrown))
+assert(lower.galaxy.stage == 1 and lower.galaxy.level == 0 and B.isZero(lower.galaxy.xp))
+outgrown.galaxy = { stage = 2.8, level = 1.5 }
+local fractional = assert(Schema.migrate(outgrown))
+assert(fractional.galaxy.stage == 2 and fractional.galaxy.level == 1)
+outgrown.galaxy = { stage = "second", level = 0 }
+assert(Schema.migrate(outgrown) == nil, "Nonnumeric galaxy progress is structurally invalid")
+
+local removedClass = cloneSaved()
+removedClass.classId = "retired"
+removedClass.classes = { wanderer = false, celestial = true, retired = true }
+local roster = assert(Schema.migrate(removedClass))
+assert(
+	roster.classId == "wanderer"
+		and roster.classes.wanderer
+		and roster.classes.celestial
+		and roster.classes.retired
+)
+assert(
+	(removedClass.classes :: RawProfile).wanderer == false,
+	"Class repair must leave the input alone"
+)
+removedClass.classId = "celestial"
+assert(assert(Schema.migrate(removedClass)).classId == "celestial", "Keep a valid selected class")
+removedClass.classId = "demon"
+assert(
+	assert(Schema.migrate(removedClass)).classId == "wanderer",
+	"A locked class cannot stay selected"
+)
+removedClass.classes = { wanderer = "old marker", celestial = true }
+assert(assert(Schema.migrate(removedClass)).classes.wanderer, "Always repair the starter class")
+
+local sparse = cloneSaved()
+sparse.currencies = { essence = saved.currencies["essence"], legacyCurrency = B.new(1) }
+sparse.trees = nil
+sparse.counters = nil
+local supplemented = assert(Schema.migrate(sparse))
+assert(next(supplemented.trees) == nil and next(supplemented.counters) == nil)
+local essence: Types.CurrencyId = "essence"
+for _, def in C.Currencies do
+	if def.id == essence then
+		assert(B.eq(supplemented.currencies[def.id], saved.currencies[def.id]))
+	else
+		assert(B.isZero(supplemented.currencies[def.id]), def.id)
+	end
+end
+same(
+	(sparse.currencies :: RawProfile).legacyCurrency,
+	((supplemented.currencies :: unknown) :: RawProfile).legacyCurrency
+)
+sparse.currencies = nil
+sparse.galaxy = nil
+sparse.classes = nil
+local missing = assert(Schema.migrate(sparse))
+assert(
+	B.isZero(missing.currencies[essence]) and missing.galaxy.stage == 1 and missing.classes.wanderer
+)
+sparse.counters = "lost map"
+assert(Schema.migrate(sparse) == nil, "Malformed counters must not be silently discarded")
+sparse.counters = nil
+sparse.trees = { gal_core = "lost level" }
+assert(Schema.migrate(sparse) == nil, "Malformed trees must not be silently discarded")
+
+local counters = cloneSaved()
+local key = Modules.Formulas.voidFeedCounter(essence)
+counters.counters = { starsCollected = 19, [key] = 4.321 }
+local fed = assert(Schema.migrate(counters))
+local reloaded = assert(Schema.migrate(Schema.snapshot(fed, saved.lastOnline)))
+assert(reloaded.counters.starsCollected == 19 and reloaded.counters[key] == 4.321)
+counters.counters = { starsCollected = 4.321 }
+assert(Schema.migrate(counters) == nil, "Activity counts still require integers")
+counters.counters = { [key] = math.huge }
+assert(Schema.migrate(counters) == nil, "Void history must be finite")
+print("ProfileSchema: migration, repairs, and snapshots passed")

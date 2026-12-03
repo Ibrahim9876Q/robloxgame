@@ -98,21 +98,13 @@ local function gate(
 	Build.sign(
 		model,
 		"Zone Name",
-		frame * CFrame.new(0, 24.1, -1),
+		frame * CFrame.new(0, 20.55, -1),
 		25,
 		3.4,
 		definition.name,
 		accent
 	)
-	-- GateController places the milestone SurfaceGui on this Front face.
-	Build.part(
-		model,
-		"Sign",
-		Vector3.new(13.8, 4.75, 0.46),
-		frame * CFrame.new(0, 20.8, -0.96),
-		Enum.Material.Slate,
-		Build.black
-	)
+	Build.gateSign(model, frame)
 end
 
 local function deck(

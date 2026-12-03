@@ -113,9 +113,10 @@ function WorldFxController.start()
 				distance = 98
 			elseif parent.Name == "Zones" and skyZones[instance.Name] then
 				style = { build = Spectacle.sky, color = zones[instance.Name] }
-				distance = 166
+				distance = 610
 			elseif parent.Name == "Void" and instance.Name == "Singularity" then
 				style = { build = Spectacle.voidOrb, color = zones.void_singularity }
+				distance = 590
 			end
 		elseif instance.Name == "Barrier" and parent:IsA("Model") then
 			local gateFolder = parent.Parent

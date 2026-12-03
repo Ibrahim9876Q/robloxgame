@@ -22,12 +22,34 @@ local rng = Random.new()
 
 type Wisp = { spawn: Types.ResourceSpawn, velocity: Vector3, ticksLeft: number }
 type Drift = { wisps: { Wisp }, nextId: number }
+type Cell = { center: Vector2, size: Vector2 }
 
 local NebulaService = {}
 
-local function spawnWisp(drift: Drift, field: BasePart): Wisp
-	local half = field.Size * 0.5
-	local speed = math.min(DRIFT_SPEED, math.min(half.X, half.Z) * DRIFT_RATE / 2)
+local function makeCells(size: Vector3): { Cell }
+	local count = Space.NEBULA_WISP_COUNT
+	local rows = math.clamp(math.round(math.sqrt(count * size.Z / size.X)), 1, count)
+	local cells: { Cell } = table.create(count)
+	local depth = size.Z / rows
+	for row = 1, rows do
+		local columns = math.floor(row * count / rows) - math.floor((row - 1) * count / rows)
+		local width = size.X / columns
+		for column = 1, columns do
+			table.insert(cells, {
+				center = Vector2.new(
+					(column - 0.5) * width - size.X / 2,
+					(row - 0.5) * depth - size.Z / 2
+				),
+				size = Vector2.new(width, depth),
+			})
+		end
+	end
+	return cells
+end
+
+local function spawnWisp(drift: Drift, field: BasePart, cell: Cell): Wisp
+	local half = cell.size * 0.5
+	local speed = math.min(DRIFT_SPEED, math.min(half.X, half.Y) * DRIFT_RATE / 2)
 	local inset = speed / DRIFT_RATE
 	local angle = rng:NextNumber(0, math.pi * 2)
 	local velocity =
@@ -38,9 +60,9 @@ local function spawnWisp(drift: Drift, field: BasePart): Wisp
 		kind = "nebula",
 		position = field.CFrame:PointToWorldSpace(
 			Vector3.new(
-				rng:NextNumber(-half.X + inset, half.X - inset),
-				half.Y + WISP_HEIGHT,
-				rng:NextNumber(-half.Z + inset, half.Z - inset)
+				cell.center.X + rng:NextNumber(-half.X + inset, half.X - inset),
+				field.Size.Y * 0.5 + WISP_HEIGHT,
+				cell.center.Y + rng:NextNumber(-half.Y + inset, half.Y - inset)
 			)
 		),
 		velocity = velocity,
@@ -61,6 +83,7 @@ function NebulaService.start()
 		"Nebula Field and region must be BaseParts"
 	)
 
+	local cells = makeCells(field.Size)
 	local drifts: { [Player]: Drift } = {}
 	local leaving = Players.PlayerRemoving:Connect(function(player)
 		drifts[player] = nil
@@ -86,23 +109,24 @@ function NebulaService.start()
 			if not data or not data.zones[ZONE] or not stats then
 				continue
 			end
-			local drift: Drift = drifts[player] or { wisps = {}, nextId = 0 }
-			if not drifts[player] then
+			local character = player.Character
+			local root = character and energy.getRoot(character)
+			if not root or not energy.isInsideRegion(root.Position, region) then
+				continue
+			end
+			local existing = drifts[player]
+			local drift: Drift = existing or { wisps = {}, nextId = 0 }
+			if not existing then
 				drifts[player] = drift
-				local batch: { Types.ResourceSpawn } = table.create(Space.NEBULA_WISP_COUNT)
-				for index = 1, Space.NEBULA_WISP_COUNT do
-					local wisp = spawnWisp(drift, field)
+				local batch: { Types.ResourceSpawn } = table.create(#cells)
+				for index, cell in cells do
+					local wisp = spawnWisp(drift, field, cell)
 					drift.wisps[index] = wisp
 					batch[index] = wisp.spawn
 				end
 				Net.event("ResourceSpawned"):FireClient(player, batch)
 			end
 
-			local character = player.Character
-			local root = character and energy.getRoot(character)
-			if not root or not energy.isInsideRegion(root.Position, region) then
-				continue
-			end
 			local closestIndex = 0
 			local closestDistance = stats.space.siphonRange
 			local position = Vector3.zero
@@ -132,7 +156,7 @@ function NebulaService.start()
 				position = position,
 			})
 			if drained then
-				local replacement = spawnWisp(drift, field)
+				local replacement = spawnWisp(drift, field, cells[closestIndex])
 				drift.wisps[closestIndex] = replacement
 				Net.event("ResourceRemoved"):FireClient(player, { wisp.spawn.id })
 				Net.event("ResourceSpawned"):FireClient(player, { replacement.spawn })

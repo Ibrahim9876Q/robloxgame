@@ -63,12 +63,15 @@ function VoidService.init()
 
 		local balance = data.currencies[currency.id]
 		local offered = if fraction == 1 then balance else BigNum.mulNum(balance, fraction)
-		local reward = Formulas.voidGain(offered, stats.space.voidMult)
+		local counter = Formulas.voidFeedCounter(currency.id)
+		local reward, updated =
+			Formulas.voidGain(offered, stats.space.voidMult, data.counters[counter])
 		if reward.m <= 0 then
 			return
 		end
 		state.mutate(player, function(profile)
 			profile.currencies[currency.id] = BigNum.sub(balance, offered)
+			profile.counters[counter] = updated
 			profile.currencies[VOID_MATTER] = BigNum.add(profile.currencies[VOID_MATTER], reward)
 		end)
 		gain:FireClient(

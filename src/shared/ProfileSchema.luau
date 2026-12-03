@@ -53,44 +53,6 @@ function ProfileSchema.new(timestamp: number): Types.PlayerData
 	}
 end
 
-local SPACE_CURRENCIES: { Types.CurrencyId } = {
-	"stardust",
-	"moonstone",
-	"nebulaGas",
-	"cometShards",
-	"solarFlux",
-	"voidMatter",
-	"starlight",
-	"quasarCores",
-}
-
-local MIGRATIONS: { [number]: (Record) -> Record } = {
-	[1] = function(data)
-		if type(data.currencies) == "table" then
-			local currencies = table.clone(data.currencies :: Record)
-			for _, id in SPACE_CURRENCIES do
-				if currencies[id] == nil then
-					currencies[id] = BigNum.zero()
-				end
-			end
-			data.currencies = currencies
-		end
-		local defaults: Record = {
-			trees = {},
-			galaxy = { stage = 1, level = 0, xp = BigNum.zero() },
-			classId = "wanderer",
-			classes = { wanderer = true },
-			counters = {},
-		}
-		for key, value in defaults do
-			if data[key] == nil then
-				data[key] = value
-			end
-		end
-		return data
-	end,
-}
-
 function ProfileSchema.isWhole(value: unknown): boolean
 	return type(value) == "number"
 		and value >= 0
@@ -126,21 +88,64 @@ local function isBoolean(value: unknown): boolean
 	return type(value) == "boolean"
 end
 
-local function validGalaxy(value: unknown): boolean
+local function repairCurrencies(value: unknown): Record?
+	if value ~= nil and type(value) ~= "table" then
+		return nil
+	end
+	local currencies: Record = if value == nil then {} else table.clone(value :: Record)
+	for _, def in Config.Currencies do
+		local balance = currencies[def.id]
+		if balance == nil then
+			currencies[def.id] = BigNum.zero()
+		elseif not isCurrency(balance) then
+			return nil
+		end
+	end
+	return currencies
+end
+
+local function repairGalaxy(value: unknown): Record?
+	if value ~= nil and type(value) ~= "table" then
+		return nil
+	end
+	local galaxy: Record = if value == nil then {} else table.clone(value :: Record)
+	local stage = if galaxy.stage == nil then 1 else galaxy.stage
+	local level = if galaxy.level == nil then 0 else galaxy.level
+	if type(stage) ~= "number" or type(level) ~= "number" then
+		return nil
+	end
+	if not (math.abs(stage) < math.huge and math.abs(level) < math.huge) then
+		return nil
+	end
+	stage = math.clamp(math.floor(stage), 1, #Config.Space.GALAXY_STAGES)
+	galaxy.stage = stage
+	galaxy.level = math.clamp(math.floor(level), 0, Config.Space.GALAXY_STAGES[stage].maxLevel)
+	if galaxy.xp == nil then
+		galaxy.xp = BigNum.zero()
+	elseif not isCurrency(galaxy.xp) then
+		return nil
+	end
+	return galaxy
+end
+
+local function validCounters(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
 	end
-	local galaxy = value :: Record
-	local stage, level = galaxy.stage, galaxy.level
-	if type(stage) ~= "number" or type(level) ~= "number" then
-		return false
+	for key, count in value :: { [unknown]: unknown } do
+		if type(key) ~= "string" then
+			return false
+		end
+		if string.match(key, "^voidFed_%w+$") then
+			-- Void feed totals are finite log values. Activity counters remain whole counts.
+			if type(count) ~= "number" or not (count >= 0 and count < math.huge) then
+				return false
+			end
+		elseif not ProfileSchema.isWhole(count) then
+			return false
+		end
 	end
-	return stage >= 1
-		and stage <= #Config.Space.GALAXY_STAGES
-		and stage == math.floor(stage)
-		and ProfileSchema.isWhole(level)
-		and level <= Config.Space.GALAXY_STAGES[stage].maxLevel
-		and isCurrency(galaxy.xp)
+	return true
 end
 
 local classes: { [string]: boolean } = {}
@@ -152,42 +157,30 @@ function ProfileSchema.migrate(raw: unknown): Types.PlayerData?
 	if type(raw) ~= "table" then
 		return nil
 	end
-	local data = raw :: Record
-	local version = data.schemaVersion
+	local source = raw :: Record
+	if source.schemaVersion ~= 1 and source.schemaVersion ~= Config.SCHEMA_VERSION then
+		return nil
+	end
+
+	-- V1 profiles migrate through the same defaults and repairs as incomplete V2 profiles.
+	local data = table.clone(source)
+	data.schemaVersion = Config.SCHEMA_VERSION
+	local currencies = repairCurrencies(data.currencies)
+	local galaxy = repairGalaxy(data.galaxy)
+	local settings = data.settings
+	local rawClasses = data.classes
 	if
-		type(version) ~= "number"
-		or not ProfileSchema.isWhole(version)
-		or version > Config.SCHEMA_VERSION
+		not currencies
+		or not galaxy
+		or type(settings) ~= "table"
+		or (rawClasses ~= nil and type(rawClasses) ~= "table")
 	then
 		return nil
 	end
-	while version < Config.SCHEMA_VERSION do
-		local step = MIGRATIONS[version]
-		if not step then
-			return nil
-		end
-		data = step(table.clone(data))
-		version += 1
-		data.schemaVersion = version
-	end
-
-	local currencies, settings = data.currencies, data.settings
-	if type(currencies) ~= "table" or type(settings) ~= "table" then
-		return nil
-	end
-	for _, def in Config.Currencies do
-		if not isCurrency((currencies :: Record)[def.id]) then
-			return nil
-		end
-	end
-	local classId = data.classId
-	if type(classId) ~= "string" or not classes[classId] or type(data.classes) ~= "table" then
-		return nil
-	end
-	local unlocked = data.classes :: Record
-	if unlocked.wanderer ~= true or unlocked[classId] ~= true then
-		return nil
-	end
+	local trees = if data.trees == nil then {} else data.trees
+	local counters = if data.counters == nil then {} else data.counters
+	local unlocked: Record = if rawClasses == nil then {} else table.clone(rawClasses :: Record)
+	unlocked.wanderer = true
 	local options = settings :: Record
 	local equipped = data.equippedTitle
 	if
@@ -208,13 +201,23 @@ function ProfileSchema.migrate(raw: unknown): Types.PlayerData?
 		or not isMap(data.runes, ProfileSchema.isWhole)
 		or not isMap(data.titles, ProfileSchema.isWhole)
 		or not isMap(data.zones, isBoolean)
-		or not isMap(data.trees, ProfileSchema.isWhole)
-		or not validGalaxy(data.galaxy)
-		or not isMap(data.classes, isBoolean)
-		or not isMap(data.counters, ProfileSchema.isWhole)
+		or not isMap(trees, ProfileSchema.isWhole)
+		or not isMap(unlocked, isBoolean)
+		or not validCounters(counters)
 	then
 		return nil
 	end
+	local selected = data.classId
+	data.classId = if type(selected) == "string"
+			and classes[selected]
+			and unlocked[selected] == true
+		then selected
+		else "wanderer"
+	data.classes = unlocked
+	data.currencies = currencies
+	data.galaxy = galaxy
+	data.trees = trees
+	data.counters = counters
 	return (data :: unknown) :: Types.PlayerData
 end
 

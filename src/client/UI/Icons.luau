@@ -2,6 +2,8 @@
 local Gui = require(script.Parent.Components.Gui)
 local Theme = require(script.Parent.Theme)
 
+type Style = "ring" | "shine" | "dim" | "cutout" | "halo"
+
 type Shape = {
 	x: number,
 	y: number,
@@ -9,7 +11,7 @@ type Shape = {
 	height: number,
 	rotation: number?,
 	radius: number?,
-	style: ("ring" | "shine")?,
+	style: Style?,
 }
 
 local function piece(
@@ -19,7 +21,7 @@ local function piece(
 	height: number,
 	rotation: number?,
 	radius: number?,
-	style: ("ring" | "shine")?
+	style: Style?
 ): Shape
 	return {
 		x = x,
@@ -66,13 +68,28 @@ local bolt = {
 	piece(0.57, 0.64, 0.21, 0.50, 35, 0.10),
 }
 
-local star = {
-	piece(0.50, 0.50, 0.65, 0.67, 0, 0.50, "ring"),
-	gem(0.50, 0.50, 0.28, true),
-	glow(0.50, 0.50, 0.14, 0.61),
-	glow(0.50, 0.50, 0.61, 0.14),
-	gem(0.83, 0.17, 0.14, true),
+local aether = {
+	piece(0.34, 0.56, 0.22, 0.56, 28, 0.13, "dim"),
+	piece(0.53, 0.47, 0.28, 0.66, 32, 0.12),
+	piece(0.59, 0.40, 0.09, 0.39, 32, 0.14, "shine"),
+	gem(0.80, 0.24, 0.15),
+	gem(0.25, 0.75, 0.11, true),
 }
+
+-- Each horizontal slice follows the four-point outline, including the inset shoulders.
+local stardust: { Shape } = {}
+local starSlices = 21
+for row = 1, starSlices do
+	local y = (row - 0.5) / starSlices
+	local distance = math.abs(y - 0.5)
+	local halfWidth = if distance < 0.11
+		then 0.44 - 0.33 * (distance / 0.11)
+		else 0.11 * (1 - (distance - 0.11) / 0.33)
+	if halfWidth > 0 then
+		table.insert(stardust, piece(0.5, y, 2 * halfWidth, 1 / starSlices + 0.006, 0, 0))
+	end
+end
+table.insert(stardust, gem(0.5, 0.5, 0.17, true))
 
 local crown = {
 	piece(0.50, 0.63, 0.68, 0.26, 0, 0.23),
@@ -177,18 +194,22 @@ local magnet = {
 }
 
 local moon = {
-	piece(0.46, 0.51, 0.66, 0.66, 0, 0.5, "ring"),
-	piece(0.34, 0.54, 0.21, 0.45, 21, 0.5),
-	glow(0.44, 0.38, 0.13, 0.13),
-	gem(0.79, 0.24, 0.14, true),
+	piece(0.45, 0.53, 0.69, 0.69, 0, 0.5),
+	piece(0.65, 0.36, 0.54, 0.54, 0, 0.5, "cutout"),
+	piece(0.28, 0.56, 0.12, 0.12, 0, 0.5, "dim"),
+	piece(0.44, 0.72, 0.08, 0.08, 0, 0.5, "dim"),
+	gem(0.74, 0.25, 0.13, true),
 }
 
 local nebula = {
-	piece(0.50, 0.50, 0.80, 0.37, -30, 0.50, "ring"),
-	piece(0.49, 0.51, 0.78, 0.32, 29, 0.50, "ring"),
-	gem(0.50, 0.50, 0.23, true),
-	gem(0.25, 0.64, 0.16),
-	gem(0.76, 0.41, 0.14),
+	piece(0.25, 0.63, 0.40, 0.32, -18, 0.5, "dim"),
+	piece(0.54, 0.51, 0.69, 0.40, -17, 0.5, "dim"),
+	piece(0.38, 0.48, 0.34, 0.26, -36, 0.5),
+	piece(0.60, 0.39, 0.42, 0.31, -23, 0.5),
+	piece(0.63, 0.60, 0.48, 0.20, -25, 0.5),
+	piece(0.73, 0.33, 0.27, 0.11, -20, 0.5, "shine"),
+	piece(0.45, 0.65, 0.24, 0.065, -23, 0.5, "shine"),
+	gem(0.20, 0.38, 0.095, true),
 }
 
 local comet = {
@@ -214,9 +235,10 @@ for index = 0, 7 do
 end
 
 local singularity = {
-	piece(0.50, 0.50, 0.83, 0.29, -28, 0.50, "ring"),
-	piece(0.50, 0.50, 0.53, 0.53, 0, 0.50, "ring"),
-	glow(0.50, 0.50, 0.16, 0.16),
+	piece(0.50, 0.50, 0.73, 0.73, 0, 0.50, "halo"),
+	piece(0.50, 0.50, 0.78, 0.38, -24, 0.50, "ring"),
+	piece(0.50, 0.50, 0.51, 0.51, 0, 0.50),
+	piece(0.50, 0.50, 0.39, 0.39, 0, 0.50, "cutout"),
 }
 
 local constellation = {
@@ -229,11 +251,14 @@ local constellation = {
 }
 
 local quasar = {
-	piece(0.50, 0.50, 0.38, 0.38, 0, 0.50, "ring"),
-	piece(0.50, 0.50, 0.73, 0.11, -35, 0.50, "shine"),
-	gem(0.50, 0.50, 0.21, true),
-	gem(0.80, 0.29, 0.14),
-	gem(0.20, 0.71, 0.14),
+	piece(0.50, 0.50, 0.66, 0.66, 0, 0.5, "halo"),
+	piece(0.50, 0.50, 0.70, 0.15, 0, 0.5, "dim"),
+	piece(0.50, 0.50, 0.46, 0.46, 0, 0.5),
+	piece(0.50, 0.21, 0.16, 0.32, 0, 0.38),
+	piece(0.50, 0.79, 0.16, 0.32, 0, 0.38),
+	piece(0.50, 0.17, 0.067, 0.22, 0, 0.5, "shine"),
+	piece(0.50, 0.83, 0.067, 0.22, 0, 0.5, "shine"),
+	piece(0.50, 0.50, 0.27, 0.27, 0, 0.5, "shine"),
 }
 
 local shapes: { [string]: { Shape } } = {
@@ -241,8 +266,8 @@ local shapes: { [string]: { Shape } } = {
 	shards = diamond,
 	energy = bolt,
 	runeDust = cluster,
-	aether = star,
-	stardust = sparkle,
+	aether = aether,
+	stardust = stardust,
 	moonstone = moon,
 	nebulaGas = nebula,
 	cometShards = comet,
@@ -295,7 +320,7 @@ local shapes: { [string]: { Shape } } = {
 	tr_essence = essence,
 	tr_shards = diamond,
 	tr_luck = crown,
-	tr_aether = star,
+	tr_aether = aether,
 	tr_autoasc = arrow,
 }
 
@@ -313,6 +338,7 @@ function Icons.new(
 	Gui.square(root)
 	local solids: { Frame } = {}
 	local highlights: { Frame } = {}
+	local shadows: { Frame } = {}
 	local rings: { UIStroke } = {}
 	for _, shape in shapes[key] or diamond do
 		local frame = Gui.frame(
@@ -323,17 +349,25 @@ function Icons.new(
 		)
 		frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		frame.Rotation = shape.rotation or 0
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(shape.radius or 0.2, 0)
-		corner.Parent = frame
+		if shape.radius ~= 0 then
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(shape.radius or 0.2, 0)
+			corner.Parent = frame
+		end
 		if shape.style == "ring" then
-			table.insert(rings, Gui.stroke(frame, accent, 3.5))
+			table.insert(rings, Gui.stroke(frame, accent, 2))
+		elseif shape.style == "cutout" then
+			frame.BackgroundColor3 = Theme.ink
+			frame.BackgroundTransparency = 0
 		elseif shape.style == "shine" then
 			table.insert(highlights, frame)
 			frame.BackgroundTransparency = 0
+		elseif shape.style == "dim" then
+			table.insert(shadows, frame)
+			frame.BackgroundTransparency = 0
 		else
 			table.insert(solids, frame)
-			frame.BackgroundTransparency = 0
+			frame.BackgroundTransparency = if shape.style == "halo" then 0.71 else 0
 		end
 	end
 	local last: Color3? = nil
@@ -347,6 +381,9 @@ function Icons.new(
 		end
 		for _, part in highlights do
 			part.BackgroundColor3 = tint:Lerp(Theme.text, 0.76)
+		end
+		for _, part in shadows do
+			part.BackgroundColor3 = tint:Lerp(Theme.ink, 0.54)
 		end
 		for _, ring in rings do
 			ring.Color = tint

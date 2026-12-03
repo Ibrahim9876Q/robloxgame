@@ -6,6 +6,9 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Build = require(script.Parent.Build)
 local Bridges = require(script.Parent.CosmosBridges)
 local Ground = require(script.Parent.CosmosGround)
+local Courts = require(script.Parent.CosmosCourts)
+local IslandLighting = require(script.Parent.CosmosLighting)
+local Scenery = require(script.Parent.CosmosScenery)
 local Comet = require(script.Parent.CometReach)
 local Constellation = require(script.Parent.ConstellationPeak)
 local Lunar = require(script.Parent.LunarCrater)
@@ -24,6 +27,7 @@ type Site = {
 	regionTurn: number?,
 	stone: Color3,
 	material: Enum.Material,
+	lightScale: number?,
 	build: (Build.Context, Folder, Ground.Island) -> (),
 }
 
@@ -39,8 +43,9 @@ local SITES: { Site } = {
 		distance = 438,
 		height = 56,
 		radius = 111,
-		stone = Color3.fromRGB(76, 75, 99),
+		stone = Color3.fromRGB(126, 118, 105),
 		material = Enum.Material.Slate,
+		lightScale = 0.55,
 		build = Starfall.build,
 	},
 	{
@@ -50,8 +55,9 @@ local SITES: { Site } = {
 		distance = 448,
 		height = 76,
 		radius = 109,
-		stone = Color3.fromRGB(128, 131, 143),
+		stone = Color3.fromRGB(150, 157, 172),
 		material = Enum.Material.Sandstone,
+		lightScale = 0.68,
 		build = Lunar.build,
 	},
 	{
@@ -62,8 +68,8 @@ local SITES: { Site } = {
 		height = 96,
 		radius = 114,
 		regionTurn = 18,
-		stone = Color3.fromRGB(87, 53, 112),
-		material = Enum.Material.Rock,
+		stone = Color3.fromRGB(157, 119, 170),
+		material = Enum.Material.Limestone,
 		build = Nebula.build,
 	},
 	{
@@ -73,7 +79,7 @@ local SITES: { Site } = {
 		distance = 450,
 		height = 115,
 		radius = 112,
-		stone = Color3.fromRGB(83, 122, 147),
+		stone = Color3.fromRGB(143, 181, 213),
 		material = Enum.Material.Glacier,
 		build = Comet.build,
 	},
@@ -85,7 +91,7 @@ local SITES: { Site } = {
 		height = 134,
 		radius = 115,
 		regionTurn = 18,
-		stone = Color3.fromRGB(121, 86, 66),
+		stone = Color3.fromRGB(181, 143, 103),
 		material = Enum.Material.Sandstone,
 		build = Solar.build,
 	},
@@ -96,8 +102,8 @@ local SITES: { Site } = {
 		distance = 448,
 		height = 105,
 		radius = 113,
-		stone = Color3.fromRGB(64, 53, 88),
-		material = Enum.Material.Basalt,
+		stone = Color3.fromRGB(136, 121, 162),
+		material = Enum.Material.Limestone,
 		build = Void.build,
 	},
 	{
@@ -107,7 +113,7 @@ local SITES: { Site } = {
 		distance = 445,
 		height = 138,
 		radius = 114,
-		stone = Color3.fromRGB(75, 102, 125),
+		stone = Color3.fromRGB(136, 167, 190),
 		material = Enum.Material.Marble,
 		build = Constellation.build,
 	},
@@ -139,7 +145,11 @@ function Cosmos.build(ctx: Build.Context, world: Folder)
 			Vector3.new(site.radius * 2, 62, site.radius * 2),
 			regionFrame * CFrame.new(0, 27, 0)
 		)
-		Ground.build(island, trees, site.tree, definition.name, 6029 + index * 1327)
+		local seed = 6029 + index * 1327
+		Ground.build(island, seed)
+		Courts.build(island, trees, site.tree, definition.name)
+		Scenery.build(island, site.tree, seed)
+		IslandLighting.build(island, site.lightScale or 1)
 		site.build(ctx, world, island)
 		Bridges.build(ctx, bridges, island, definition)
 	end

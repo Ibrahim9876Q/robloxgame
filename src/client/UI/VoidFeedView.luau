@@ -121,6 +121,7 @@ function VoidFeedView.new(parent: Frame): (Types.ClientState) -> ()
 
 	render = function(state)
 		local amount = state.data.currencies[selection]
+		local previousLogTotal = state.data.counters[Formulas.voidFeedCounter(selection)]
 		for currency, action in currencies do
 			action.setAccent(
 				if currency == selection
@@ -133,10 +134,14 @@ function VoidFeedView.new(parent: Frame): (Types.ClientState) -> ()
 			.. BigNum.format(amount)
 			.. " available"
 		for index, fraction in fractions do
-			local gain =
-				Formulas.voidGain(BigNum.mulNum(amount, fraction), state.stats.space.voidMult)
-			previews[index].Text = "+" .. BigNum.format(gain) .. " Void Matter"
-			hasGain[index] = BigNum.gt(gain, BigNum.zero())
+			local offered = if fraction == 1 then amount else BigNum.mulNum(amount, fraction)
+			local gain = Formulas.voidGain(offered, state.stats.space.voidMult, previousLogTotal)
+			local display = BigNum.format(gain)
+			if gain.m > 0 and display == "0" then
+				display = BigNum.format(gain.m) .. "e" .. tostring(gain.e)
+			end
+			previews[index].Text = "+" .. display .. " Void Matter"
+			hasGain[index] = gain.m > 0
 		end
 		refreshActions()
 	end

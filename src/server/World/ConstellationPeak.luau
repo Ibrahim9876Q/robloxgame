@@ -64,7 +64,7 @@ function Constellation.build(_ctx: Build.Context, world: Folder, island: Ground.
 		34.25,
 		0.44,
 		Enum.Material.Slate,
-		Color3.fromRGB(28, 42, 72),
+		Color3.fromRGB(86, 117, 158),
 		true
 	)
 	Ground.activityRing(island, "Celestial Meridian", center, 33.45)

@@ -125,7 +125,15 @@ Space currencies, trees, galaxy and classes are **never reset** by Ascend or Tra
 **Formulas** (agent 1) adds `galaxyTotalLevel(galaxy)`, `galaxyLevelXp(stage, level): BigNum`,
 `treeNodeCost(def, level): { {currency, amount: BigNum} }`, `requirementProgress(data, req):
 (current: number, target: number, met: boolean)` (used by gates, class cards and the server),
-`voidGain(amount: BigNum, voidMult): BigNum`, `auraPower(essence: BigNum, bonus): number`.
+`voidFeedCounter(currency): string`, `voidGain(amount: BigNum, voidMult, previousLogTotal?):
+(reward: BigNum, updatedLogTotal: number)`, `auraPower(essence: BigNum, bonus): number`.
+The VoidFeed preview reads `previousLogTotal` from
+`state.data.counters[Formulas.voidFeedCounter(selectedCurrency)]`, then calls `voidGain` with the
+offered amount, `state.stats.space.voidMult`, and that saved total. A missing counter represents an
+unused feed currency. Display the first return value. The server awards the increase in the
+conversion curve and saves the second return value (log10 of one plus lifetime fed for that
+currency) with the same transaction. Earlier saves keep their balances and begin tracking from
+their first feed under this rule.
 
 **Server activity services** (agent 2) validate everything server-side: zone unlocked, player
 inside the zone region / within range of the anchor, rate limits, and per-player spawn ids.

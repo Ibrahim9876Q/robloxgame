@@ -36,26 +36,33 @@ function TreeLinks.new(
 ): Link
 	local midpoint = from:Lerp(to, 0.5)
 	local direction = CFrame.lookAt(midpoint, to)
-	local base = strip(
-		parent,
-		"Branch",
-		Vector3.new(0.28, 0.07, (to - from).Magnitude),
-		direction,
-		Theme.line
-	)
+	local length = (to - from).Magnitude
+	local base = strip(parent, "Branch", Vector3.new(1.26, 0.21, length), direction, accent)
 	base.Transparency = 1
-	local source = CFrame.new(from) * direction.Rotation
-	local target = CFrame.new(to) * direction.Rotation
+	local rail = strip(
+		base,
+		"Light Rail",
+		Vector3.new(0.49, 0.13, length),
+		direction * CFrame.new(0, 0.14, 0),
+		Theme.readable(accent)
+	)
+	rail.Transparency = 1
+	local source = CFrame.new(from) * direction.Rotation * CFrame.new(0, 0.19, 0)
+	local target = CFrame.new(to) * direction.Rotation * CFrame.new(0, 0.19, 0)
 	local spark =
-		strip(base, "Signal", Vector3.new(0.38, 0.10, 2.6), source, Theme.readable(accent))
+		strip(base, "Flow", Vector3.new(0.75, 0.13, 4.2), source, accent:Lerp(Theme.text, 0.76))
 	spark.Transparency = 1
+	local dim = accent:Lerp(Theme.ink, 0.39)
 	local previousActive = false
 	local tween: Tween? = nil
 
 	local function render(owned: boolean, visible: boolean, motion: boolean)
-		base.Transparency = if visible then (if owned then 0.23 else 0.62) else 1
-		base.Color = if owned then accent else Theme.line
-		local active = owned and visible and motion
+		base.Transparency = if visible then 0 else 1
+		base.Color = if owned then accent else dim
+		rail.Transparency = if visible then (if owned then 0 else 0.22) else 1
+		rail.Color = if owned then accent:Lerp(Theme.text, 0.63) else accent:Lerp(Theme.ink, 0.16)
+		local active = visible and motion
+		spark.Transparency = if active then (if owned then 0 else 0.36) else 1
 		if previousActive == active then
 			return
 		end
@@ -63,13 +70,12 @@ function TreeLinks.new(
 		if tween then
 			tween:Cancel()
 		end
-		spark.Transparency = if active then 0.10 else 1
 		if active then
 			spark.CFrame = source
 			tween = Theme.tween(
 				spark,
 				TweenInfo.new(
-					1.1,
+					length / 19,
 					Enum.EasingStyle.Linear,
 					Enum.EasingDirection.InOut,
 					-1,
@@ -80,6 +86,7 @@ function TreeLinks.new(
 			)
 		end
 	end
+
 	Scope.new(base).onDestroy(function()
 		if tween then
 			tween:Cancel()

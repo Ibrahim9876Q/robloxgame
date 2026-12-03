@@ -29,12 +29,16 @@ local function shimmer(instance: Instance, kind: string): (Animate?, (() -> ())?
 	local light = if kind == "lantern" then part:FindFirstChildOfClass("PointLight") else nil
 	local brightness = if light then light.Brightness else 0
 	local runner: Part?
+	local runnerColor = color:Lerp(
+		Color3.fromRGB(65, 192, 255),
+		if color.R > 0.75 and color.G > 0.75 and color.B > 0.75 then 0.67 else 0.22
+	)
 	if kind == "border" then
 		local streak = Fx.part(
 			"FieldLightRunner",
-			Vector3.new(part.Size.X * 0.44, 0.14, math.min(part.Size.Z * 0.21, 7.5)),
+			Vector3.new(part.Size.X * 0.68, 0.21, math.min(part.Size.Z * 0.32, 10)),
 			frame,
-			color:Lerp(Fx.white, 0.79),
+			runnerColor,
 			1
 		)
 		streak.Parent = part
@@ -54,7 +58,7 @@ local function shimmer(instance: Instance, kind: string): (Animate?, (() -> ())?
 			end
 		elseif kind == "border" then
 			local wave = (math.cos(p * math.pi * 2) * 0.5 + 0.5) ^ 4
-			part.Transparency = math.clamp(transparency + 0.2 - wave * 0.2, 0, 1)
+			part.Transparency = math.clamp(transparency + 0.34 - wave * 0.34, 0, 1)
 			if runner then
 				local localPhase = (t + phase * 3.5) % 2.6 / 2.6
 				runner.Transparency = if reduced

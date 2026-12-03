@@ -6,7 +6,7 @@ local Space = {
 	-- Starfall Isle: stars fall onto the star field (Workspace.World.Fields/star_field) and are
 	-- collected like essence. Stardust is fed into the Galaxy Core on the feed ring.
 	BASE_STARDUST_VALUE = 1,
-	BASE_STAR_INTERVAL = 1.6,
+	BASE_STAR_INTERVAL = 0.8,
 	MIN_STAR_INTERVAL = 0.15,
 	BASE_STAR_CAPACITY = 18,
 	MAX_STAR_CAPACITY = 150,
@@ -48,7 +48,7 @@ local Space = {
 	-- Solar Array: stand in the focus (Workspace.World.Pads/SolarFocus) to charge
 	BASE_SOLAR_PER_SECOND = 3,
 
-	-- Void Singularity: feed a fraction of one currency; void = (log10(1 + amount) ^ VOID_EXPONENT) * voidMult
+	-- Void Singularity pays the increase in log10(1 + lifetime fed) ^ VOID_EXPONENT per currency.
 	VOID_EXPONENT = 2.2,
 	VOID_FEED_RANGE = 16, -- studs from the feed pad centre
 	VOID_FEEDABLE = table.freeze({
@@ -73,6 +73,7 @@ local Space = {
 	-- Upgrade tree plazas: tiles at anchor.CFrame * (grid.X * spacing.X, 0, grid.Y * spacing.Y)
 	TREE_TILE_SPACING = Vector2.new(15, 12),
 	TREE_TILE_SIZE = Vector2.new(12, 8),
+	TREE_BUY_RANGE = 60, -- studs from the center of the tree's rows
 }
 
 return table.freeze(Space)

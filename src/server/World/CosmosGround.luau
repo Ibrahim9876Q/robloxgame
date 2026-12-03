@@ -183,11 +183,19 @@ local function underside(island: Island, rng: Random)
 			- Vector3.yAxis * rng:NextNumber(9, 15)
 		local rotation = CFrame.Angles(0, -angle, 0)
 			* CFrame.Angles(math.pi, 0, rng:NextNumber(-0.4, 0.4))
+		local size = Vector3.new(rng:NextNumber(22, 35), rng:NextNumber(19, 39), 35)
+		local halfHeight = (
+			math.abs(rotation.RightVector.Y) * size.X
+			+ math.abs(rotation.UpVector.Y) * size.Y
+			+ math.abs(rotation.LookVector.Y) * size.Z
+		) * 0.5
+		-- Tilted rock corners must stay below the traversable surface.
+		local y = math.min(base.Y - 4, island.frame.Position.Y - halfHeight - 1.5)
 		Build.wedge(
 			model,
 			"Broken Mantle",
-			Vector3.new(rng:NextNumber(22, 35), rng:NextNumber(19, 39), 35),
-			CFrame.new(base - Vector3.yAxis * 4) * rotation,
+			size,
+			CFrame.new(base.X, y, base.Z) * rotation,
 			Enum.Material.Rock,
 			dark:Lerp(island.stone, rng:NextNumber(0.08, 0.52))
 		)
@@ -205,20 +213,20 @@ end
 
 local function debris(island: Island, rng: Random)
 	local parent = Build.folder(island.geometry, "Orbit Debris")
-	for index = 1, 7 do
-		local angle = index * 2 * math.pi / 7 + rng:NextNumber(-0.18, 0.18)
-		local radius = island.radius + rng:NextNumber(8, 17)
-		local base = Ground.at(
-			island,
-			math.cos(angle) * radius,
-			rng:NextNumber(-22, -9),
-			math.sin(angle) * radius
-		)
+	local highOrbitAngles = { 0.03, -0.88, -2.45 }
+	for index = 1, 7 + #highOrbitAngles do
+		local high = if index > 7 then highOrbitAngles[index - 7] else nil
+		local angle = high or (index * 2 * math.pi / 7 + rng:NextNumber(-0.18, 0.18))
+		local radius = island.radius
+			+ (if high then rng:NextNumber(9, 13) else rng:NextNumber(8, 17))
+		local height = if high then rng:NextNumber(10, 28) else rng:NextNumber(-22, -9)
+		local scale = if high then rng:NextNumber(1.22, 1.52) else rng:NextNumber(0.52, 1.12)
+		local base = Ground.at(island, math.cos(angle) * radius, height, math.sin(angle) * radius)
 		local chunk = Build.model(parent, "Debris" .. index, Enum.ModelStreamingMode.Atomic)
 		local rock = Build.wedge(
 			chunk,
 			"Rock",
-			Vector3.new(7.5, 9, 8) * rng:NextNumber(0.52, 1.12),
+			Vector3.new(7.5, 9, 8) * scale,
 			CFrame.new(base) * CFrame.Angles(angle, angle, -0.24),
 			Enum.Material.Rock,
 			island.stone
@@ -227,7 +235,7 @@ local function debris(island: Island, rng: Random)
 		Build.part(
 			chunk,
 			"Vein",
-			Vector3.new(0.2, 3.6, 0.44),
+			Vector3.new(0.24, 3.6, 0.44) * scale,
 			rock.CFrame * CFrame.new(rock.Size.X * 0.5, 0, 0.38) * CFrame.Angles(0.13, 0, 0),
 			Enum.Material.Neon,
 			island.accent
@@ -238,100 +246,7 @@ local function debris(island: Island, rng: Random)
 	end
 end
 
-local function plaza(island: Island, trees: Model, treeId: string)
-	local parent = Build.folder(island.geometry, "Upgrade Court")
-	local frame = island.frame
-	local top = 0.16
-	Build.part(
-		parent,
-		"Court Floor",
-		Vector3.new(106, 0.6, 86),
-		frame * CFrame.new(43, top - 0.3, 3),
-		Enum.Material.Slate,
-		island.stone:Lerp(Build.slate, 0.42),
-		true
-	)
-	-- Grid 0,0 is by the entrance. Negative local Z runs into the court.
-	Build.anchor(trees, treeId, Vector3.new(106, 1, 86), frame * CFrame.new(43, top - 0.5, 39))
-	for _, x in { -9, 95 } do
-		Build.stroke(
-			parent,
-			"Court Border",
-			Ground.at(island, x, top + 0.055, 44),
-			Ground.at(island, x, top + 0.055, -39),
-			0.32,
-			0.08,
-			Enum.Material.Neon,
-			island.accent
-		)
-		for _, z in { -35, 42 } do
-			local base = Ground.at(island, x, top, z)
-			Props.shard(
-				parent,
-				base,
-				4.8,
-				1.1,
-				frame.Rotation,
-				Enum.Material.Glacier,
-				island.accent
-			)
-		end
-	end
-	Build.stroke(
-		parent,
-		"Court Border",
-		Ground.at(island, -9, top + 0.055, -39),
-		Ground.at(island, 95, top + 0.055, -39),
-		0.32,
-		0.08,
-		Enum.Material.Neon,
-		island.accent
-	)
-	Build.sign(
-		parent,
-		"Tree Court Sign",
-		frame * CFrame.new(66, 3.3, 45) * CFrame.Angles(0, math.pi, 0),
-		18,
-		3.25,
-		"Upgrade Tree",
-		island.accent
-	)
-end
-
-local function landing(island: Island, title: string)
-	local parent = Build.folder(island.geometry, "Landing Court")
-	local frame = island.frame
-	local deck = Build.part(
-		parent,
-		"Arrival Pavement",
-		Vector3.new(33, 0.6, island.radius - 50),
-		frame * CFrame.new(0, -0.28, (island.radius + 48) / 2),
-		Enum.Material.Slate,
-		island.stone:Lerp(Build.ash, 0.35),
-		true
-	)
-	deck.CastShadow = false
-	for _, side in { -1, 1 } do
-		local x = side * 14.5
-		Build.stroke(
-			parent,
-			"Arrival Marker",
-			Ground.at(island, x, 0.06, island.radius - 3),
-			Ground.at(island, x, 0.06, 52),
-			0.32,
-			0.12,
-			Enum.Material.Neon,
-			island.accent
-		)
-		Props.lantern(parent, Ground.at(island, side * 17.2, 0, 63), island.accent, side == 1)
-		Props.pier(parent, frame * CFrame.new(x, 0, 72), 9.4, 1.45)
-		Ground.crystal(island, Ground.at(island, side * 23, 0, 69), 11.6, 2.6, frame.Rotation)
-	end
-	local sign = frame * CFrame.new(0, 10.6, 72) * CFrame.Angles(0, math.pi, 0)
-	Build.sign(parent, "Arrival Sign", sign, 31, 4.25, title, island.accent)
-end
-
-function Ground.build(island: Island, trees: Model, treeId: string, title: string, seed: number)
+function Ground.build(island: Island, seed: number)
 	local rng = Random.new(seed)
 	Build.disc(
 		island.geometry,
@@ -345,8 +260,6 @@ function Ground.build(island: Island, trees: Model, treeId: string, title: strin
 	)
 	underside(island, rng)
 	debris(island, rng)
-	plaza(island, trees, treeId)
-	landing(island, title)
 end
 
 return Ground

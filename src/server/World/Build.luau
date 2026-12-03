@@ -220,6 +220,18 @@ function Build.sign(
 	label.Parent = surface
 end
 
+function Build.gateSign(parent: Model, frame: CFrame): Part
+	-- A front-facing milestone display with clearance in front of the glass and towers.
+	return Build.part(
+		parent,
+		"Sign",
+		Vector3.new(24, 10, 0.44),
+		frame * CFrame.new(0, 7.25, -2.75),
+		Enum.Material.Slate,
+		Build.black
+	)
+end
+
 local BOARD_WIDTH = 24
 local BOARD_HEIGHT = 13
 

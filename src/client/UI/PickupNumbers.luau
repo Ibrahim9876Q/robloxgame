@@ -1,5 +1,6 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local BigNum = require(Shared.Util.BigNum)
 local Types = require(Shared.Types)
@@ -17,7 +18,7 @@ function PickupNumbers.new(
 	parent: PlayerGui,
 	player: Player,
 	scope: Scope.Scope
-): (Types.BigNum) -> ()
+): (Types.BigNum, Types.CurrencyId?, Vector3?) -> ()
 	local random = Random.new()
 	local active: { BillboardGui } = {}
 	local pending = BigNum.zero()
@@ -39,14 +40,33 @@ function PickupNumbers.new(
 		end
 	end
 
-	local function flush()
-		timer = nil
-		local gain = pending
-		pending = BigNum.zero()
-		local character = player.Character
-		local target = character and character:FindFirstChild("HumanoidRootPart")
-		if not alive or not target or not target:IsA("BasePart") or BigNum.isZero(gain) then
+	local function show(
+		gain: Types.BigNum,
+		currency: Types.CurrencyId?,
+		position: Vector3?,
+		tier: number
+	)
+		if not alive or gain.m <= 0 then
 			return
+		end
+
+		local definition = if currency then Theme.currencies[currency] else nil
+		local attachment: Attachment? = nil
+		local target: Instance
+		if position then
+			local marker = Instance.new("Attachment")
+			marker.Name = "ActivityPickupPosition"
+			marker.Parent = Workspace.Terrain
+			marker.WorldPosition = position
+			attachment = marker
+			target = marker
+		else
+			local character = player.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			if not root or not root:IsA("BasePart") then
+				return
+			end
+			target = root
 		end
 
 		local state = StateController.get()
@@ -60,22 +80,28 @@ function PickupNumbers.new(
 		end
 
 		local number = Instance.new("BillboardGui")
-		number.Name = "EssencePickup"
+		number.Name = if definition then "ActivityPickup" else "EssencePickup"
 		number.Adornee = target
-		number.Size = UDim2.fromScale(10, 4)
+		number.Size = if definition then UDim2.fromScale(14, 2.3) else UDim2.fromScale(10, 4)
 		number.ResetOnSpawn = false
 		number.AlwaysOnTop = true
 		number.LightInfluence = 0
 		number.MaxDistance = 110
-		number.StudsOffset =
-			Vector3.new(side * random:NextNumber(1.1, if reduced then 1.65 else 2.65), 0, 0)
 		local startHeight = 2.35 + random:NextNumber(-0.24, 0.24)
+		if position then
+			startHeight = 0.85
+		elseif definition then
+			startHeight = 3.7
+		else
+			number.StudsOffset =
+				Vector3.new(side * random:NextNumber(1.1, if reduced then 1.65 else 2.65), 0, 0)
+			side = -side
+		end
 		number.StudsOffsetWorldSpace = Vector3.new(0, startHeight, 0)
-		side = -side
 
 		local text = Gui.text(
 			number,
-			"+" .. BigNum.format(gain),
+			"+" .. BigNum.format(gain) .. (if definition then " " .. definition.name else ""),
 			UDim2.fromScale(0.96, 0.92),
 			UDim2.fromScale(0.5, 0.5),
 			82,
@@ -85,7 +111,9 @@ function PickupNumbers.new(
 		text.TextWrapped = false
 		text.TextScaled = true -- setting TextWrapped = false resets TextScaled in current Roblox
 		text.TextStrokeTransparency = 1
-		text.TextColor3 = Theme.readable(Theme.tier(pendingTier).color)
+		text.TextColor3 = if currency
+			then Theme.currencyColor(currency, tier)
+			else Theme.readable(Theme.tier(tier).color)
 		local outline = Instance.new("UIStroke")
 		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 		outline.Color = Theme.ink
@@ -115,6 +143,9 @@ function PickupNumbers.new(
 			end
 		end))
 		lifetime.onDestroy(function()
+			if attachment then
+				attachment:Destroy()
+			end
 			motion:Cancel()
 			fade:Cancel()
 			fadeOutline:Cancel()
@@ -128,24 +159,36 @@ function PickupNumbers.new(
 		end)
 	end
 
+	local function flush()
+		timer = nil
+		local gain = pending
+		pending = BigNum.zero()
+		show(gain, nil, nil, pendingTier)
+	end
+
+	local function essenceTier(): number
+		local tier = player:GetAttribute("EssenceTier")
+		local state = StateController.get()
+		return if typeof(tier) == "number" then tier elseif state then state.stats.essenceTier else 1
+	end
+
 	scope.add(player.CharacterRemoving:Connect(clear))
 	scope.onDestroy(function()
 		alive = false
 		clear()
 	end)
 
-	return function(value)
+	return function(value, currency, position)
 		if not alive then
+			return
+		end
+		if currency then
+			show(value, currency, position, essenceTier())
 			return
 		end
 		pending = BigNum.add(pending, value)
 		if not timer then
-			local tier = player:GetAttribute("EssenceTier")
-			local state = StateController.get()
-			pendingTier = if typeof(tier) == "number"
-				then tier
-				elseif state then state.stats.essenceTier
-				else 1
+			pendingTier = essenceTier()
 			timer = task.delay(MERGE_WINDOW, flush)
 		end
 	end

@@ -79,17 +79,36 @@ end
 local function logOnePlus(amount: Types.BigNum): number
 	if amount.m <= 0 then
 		return 0
-	elseif amount.e < -8 then
-		return BigNum.toNumber(amount) / math.log(10)
+	elseif amount.e < 0 then
+		local value = BigNum.toNumber(amount)
+		local sum = 1 + value
+		return if sum == 1 then value / math.log(10) else math.log10(sum) * (value / (sum - 1))
 	end
 	return BigNum.log10(BigNum.add(ONE, amount))
 end
 
-function Formulas.voidGain(amount: Types.BigNum, voidMult: number): Types.BigNum
-	return BigNum.mulNum(
-		BigNum.pow(BigNum.new(logOnePlus(amount)), Config.Space.VOID_EXPONENT),
-		voidMult
-	)
+function Formulas.voidFeedCounter(currency: Types.CurrencyId): string
+	return "voidFed_" .. currency
+end
+
+function Formulas.voidGain(
+	amount: Types.BigNum,
+	voidMult: number,
+	previousLogTotal: number?
+): (Types.BigNum, number)
+	local previous = previousLogTotal or 0
+	if amount.m <= 0 then
+		return BigNum.zero(), previous
+	end
+
+	-- log10(1 + total + amount) = previous + log10(1 + amount / (1 + total)).
+	-- Computing the added log separately preserves precision for small feeds into a large total.
+	local exponent = math.floor(previous)
+	local onePlusTotal = BigNum.fromParts(10 ^ (previous - exponent), exponent)
+	local updated = previous + logOnePlus(BigNum.div(amount, onePlusTotal))
+	local before = BigNum.pow(BigNum.new(previous), Config.Space.VOID_EXPONENT)
+	local after = BigNum.pow(BigNum.new(updated), Config.Space.VOID_EXPONENT)
+	return BigNum.mulNum(BigNum.sub(after, before), voidMult), updated
 end
 
 function Formulas.auraPower(essence: Types.BigNum, bonus: number): number

@@ -14,7 +14,11 @@ local Types = require(Shared.Types)
 
 local STARDUST: Types.CurrencyId = "stardust"
 
-type GalaxyChange = Types.GalaxyState & { evolved: boolean, quasar: Types.BigNum? }
+type GalaxyChange = Types.GalaxyState & {
+	evolved: boolean,
+	quasar: Types.BigNum?,
+	stardustSpent: Types.BigNum?,
+}
 
 local CHECK_INTERVAL = 0.1
 local FEED_INTERVAL = 0.3
@@ -78,11 +82,8 @@ function GalaxyController.init()
 			visual.evolve(event.stage)
 		else
 			local root = character.getRoot(Players.LocalPlayer.Character)
-			local snapshot = state.get()
-			if root then
-				local amount = if snapshot
-					then BigNum.toNumber(snapshot.data.currencies[STARDUST])
-					else 1
+			if root and event.stardustSpent and event.stardustSpent.m > 0 then
+				local amount = BigNum.toNumber(event.stardustSpent)
 				visual.feed(root.Position, math.clamp(amount, 1, MAX_VISUAL_FEED))
 			end
 		end

@@ -23,6 +23,7 @@ type Notification = { text: string, kind: Toast.Kind, color: Color3? }
 type Ascension = { ascensions: number, tier: number, shards: Types.BigNum }
 type Purchase = { id: string }
 type Transcendence = { transcendences: number, aether: Types.BigNum }
+type ActivityGain = { currency: Types.CurrencyId, amount: Types.BigNum, position: Vector3? }
 
 local Notify = {}
 
@@ -63,6 +64,9 @@ function Notify.start()
 				pickedUp(gain)
 			end)
 	)
+	scope.add(Net.event("ActivityGain").OnClientEvent:Connect(function(payload: ActivityGain)
+		pickedUp(payload.amount, payload.currency, payload.position)
+	end))
 	scope.add(Net.event("Ascended").OnClientEvent:Connect(function(payload: Ascension)
 		local tier = Theme.tier(payload.tier)
 		if not isReduced() then

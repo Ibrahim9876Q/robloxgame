@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
+local AuraFlames = require(script.Parent.AuraFlames)
 local AuraSeal = require(script.Parent.AuraSeal)
 local Cosmos = require(script.Parent.Cosmos)
 local Fx = require(script.Parent.Primitives)
@@ -56,7 +57,7 @@ local function build(
 	local rng = Random.new()
 	local tier = Config.EssenceTiers[1]
 	local function palette(base: Color3, edge: Color3, weight: number): ColorSequence
-		return ColorSequence.new(base:Lerp(tier.color, weight), edge:Lerp(tier.accent, weight))
+		return ColorSequence.new(base, edge:Lerp(tier.accent, weight * 0.29))
 	end
 	local function tintRing(ring: Geometry.Circle, base: Color3, edge: Color3)
 		table.insert(tints, function()
@@ -148,7 +149,17 @@ local function build(
 		color: Color3
 	)
 		local arc = Cosmos.arc(pivot, ColorSequence.new(color), span, 0.89)
-		tintRing(arc, color, color:Lerp(Fx.white, 0.5))
+		tintRing(
+			arc,
+			color,
+			if id == "demon" then color:Lerp(def.secondary, 0.48) else color:Lerp(Fx.white, 0.21)
+		)
+		if id == "solar" then
+			for _, beam in arc.beams do
+				beam.Brightness = 1.05
+				beam.LightEmission = 0.78
+			end
+		end
 		table.insert(animations, function(t, s)
 			local plane = CFrame.new(0, height * s, 0)
 				* CFrame.Angles(0, t * 0.41 + phase, 0)
@@ -216,8 +227,8 @@ local function build(
 		end
 	end
 	local primary = def.primary
-	local pale = primary:Lerp(Fx.white, 0.38)
-	local blue = Color3.fromRGB(97, 105, 255)
+	local pale = if id == "demon" then Color3.fromRGB(255, 81, 38) else primary:Lerp(Fx.white, 0.22)
+	local blue = def.secondary
 	local groundColor = if id == "arcanist" then blue else primary
 	ring(if id == "wanderer" then 2.2 else 3.35, 0.08, 0.55, 0.08, 4, 1, groundColor, 0.78)
 	particles(
@@ -240,10 +251,12 @@ local function build(
 		ring(2.72, 0.16, -0.82, 0.078, 8, 0.56, groundColor, 0.96)
 		local light = Fx.light(pivot, primary, 21, 1.55)
 		table.insert(tints, function()
-			light.Color = primary:Lerp(tier.color, 0.42)
+			light.Color = primary:Lerp(tier.color, 0.075)
 		end)
 		table.insert(animations, function(t, s)
-			light.Brightness = 0.7 + s * (0.72 + 0.22 * math.sin(t * 3.2))
+			local r, g, b = tier.accent.R, tier.accent.G, tier.accent.B
+			local sheen = (r + g + b) / 3
+			light.Brightness = 0.67 + sheen * 0.35 + s * (0.72 + 0.22 * math.sin(t * 3.2))
 		end)
 	end
 	if id == "wanderer" then
@@ -253,6 +266,15 @@ local function build(
 			end
 		end
 	elseif id == "demon" then
+		table.insert(
+			animations,
+			AuraFlames.rise(
+				pivot,
+				primary,
+				def.secondary,
+				if spectacle then 8 else if details then 4 else 2
+			)
+		)
 		for i = 1, if spectacle then 4 else 2 do
 			ribbon(
 				2.04 + i * 0.39,
@@ -266,7 +288,9 @@ local function build(
 			)
 		end
 		if spectacle then
-			particles(Fx.fire, primary, Vector3.new(0, 0.35, 0), 14, 5, 2.1, 1.27)
+			local fire = particles(Fx.fire, primary, Vector3.new(0, 0.46, 0), 15, 4.6, 1.31, 0.97)
+			fire.Brightness = 1.02
+			fire.LightEmission = 0.63
 			local nextWave = os.clock() + 0.8
 			table.insert(animations, function(t, s)
 				if t > nextWave then
@@ -299,12 +323,27 @@ local function build(
 		local crown = Cosmos.orb(pivot, "NebulaHeart", pivot.CFrame, 0.74, pale, 0.07)
 		local moon = Cosmos.arc(pivot, ColorSequence.new(Fx.white), 0.57, 1)
 		tintRing(moon, Fx.white, pale)
-		for i = -1, 1 do
-			local cloud =
-				particles(Fx.smoke, primary, Vector3.new(i * 1.85, 8.2, 0), 11, 1.85, 5.3, 2)
-			cloud.LightEmission = 0.67
+		for i = -2, 2 do
+			local cloud = particles(
+				Fx.smoke,
+				primary,
+				Vector3.new(i * 1.24, 8.15 + (i % 2) * 0.4, 0),
+				6,
+				1.4,
+				3.65,
+				1.7
+			)
+			cloud.LightEmission = 0.31
+			cloud.Brightness = 0.92
+			cloud.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.77),
+				NumberSequenceKeypoint.new(0.42, 0.46),
+				NumberSequenceKeypoint.new(1, 1),
+			})
 			cloud.SpreadAngle = Vector2.new(155, 155)
-			particles(Fx.spark, pale, Vector3.new(i * 2.3, 8.0, 0), 5, 5.5, 0.82, 1.15, true)
+			if i % 2 == 0 then
+				particles(Fx.spark, pale, Vector3.new(i * 1.32, 8.0, 0), 7, 6.8, 0.63, 1.65, true)
+			end
 		end
 		table.insert(animations, function(t, s)
 			local point = Vector3.new(
@@ -350,7 +389,7 @@ local function build(
 				0.15 + 0.09 * i,
 				0.52 + 0.12 * i,
 				0.38,
-				pale
+				primary:Lerp(def.secondary, 0.33)
 			)
 		end
 	elseif id == "abyssal" then
@@ -365,7 +404,7 @@ local function build(
 			end)
 		end
 		if spectacle then
-			local rim = Cosmos.orb(pivot, "EventHorizon", pivot.CFrame, 2.3, primary, 0.34)
+			local rim = Cosmos.orb(pivot, "EventHorizon", pivot.CFrame, 2.32, primary, 0.84)
 			local hole =
 				Cosmos.orb(pivot, "BlackHole", pivot.CFrame, 2.0, Color3.fromRGB(8, 2, 18), 0)
 			hole.Material = Enum.Material.SmoothPlastic

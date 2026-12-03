@@ -27,8 +27,8 @@ function AuraSeal.build(
 		plate.Size = Vector3.new(radius * 2 * s, 0.027, radius * 2 * s)
 		rune.Rotation = t * rotation % 360
 	end, function(tier, accent)
-		rune.ImageColor3 = color:Lerp(tier, 0.36)
-		glow.ImageColor3 = color:Lerp(accent, 0.29)
+		rune.ImageColor3 = color:Lerp(tier, 0.09)
+		glow.ImageColor3 = color:Lerp(accent, 0.14)
 	end
 end
 
@@ -67,7 +67,7 @@ function AuraSeal.compass(
 			point.Position = spin:VectorToWorldSpace(shape[(i - 1) % 4 + 1] * s)
 		end
 	end, function(tier, accent)
-		local palette = ColorSequence.new(color:Lerp(tier, 0.38), color:Lerp(accent, 0.26))
+		local palette = ColorSequence.new(color:Lerp(tier, 0.07), color:Lerp(accent, 0.12))
 		for _, beam in strokes do
 			beam.Color = palette
 		end

@@ -18,13 +18,16 @@ local ZONE = "starfall_isle"
 local MAX_COLLECT_IDS = 200
 local COLLECT_REQUEST_INTERVAL = 0.075
 local GALAXY_REQUEST_INTERVAL = 0.25
+local STAR_FALL_TIME = 1.2
 local rng = Random.new()
 
+type FallingStar = { position: Vector3, landsAt: number }
 type StarField = {
-	items: { [number]: Types.ResourceSpawn },
+	items: { [number]: FallingStar },
 	count: number,
 	nextId: number,
 	spawnedAt: number,
+	hasVisited: boolean,
 	lastCollect: number,
 	lastFeed: number,
 	lastEvolve: number,
@@ -38,6 +41,7 @@ local function newField(): StarField
 		count = 0,
 		nextId = -1,
 		spawnedAt = os.clock(),
+		hasVisited = false,
 		lastCollect = -math.huge,
 		lastFeed = -math.huge,
 		lastEvolve = -math.huge,
@@ -87,13 +91,74 @@ local function feedXp(galaxy: Types.GalaxyState, xp: Types.BigNum)
 	galaxy.xp = BigNum.zero()
 end
 
-local function sendGalaxy(player: Player, galaxy: Types.GalaxyState, quasar: Types.BigNum?)
+local function feedStardust(
+	galaxy: Types.GalaxyState,
+	balance: Types.BigNum,
+	multiplier: number
+): Types.BigNum
+	local maxLevel = Space.GALAXY_STAGES[galaxy.stage].maxLevel
+	local needed = BigNum.zero()
+	for level = galaxy.level, maxLevel - 1 do
+		needed = BigNum.add(needed, Formulas.galaxyLevelXp(galaxy.stage, level))
+	end
+	needed = BigNum.max(BigNum.sub(needed, galaxy.xp), BigNum.zero())
+	-- ceil(x) = -floor(-x), keeping the spend in BigNum throughout.
+	local cost = BigNum.neg(BigNum.floor(BigNum.neg(BigNum.divNum(needed, multiplier))))
+	if BigNum.gte(balance, cost) then
+		galaxy.level = maxLevel
+		galaxy.xp = BigNum.zero()
+		return cost
+	end
+	feedXp(galaxy, BigNum.mulNum(balance, multiplier))
+	return balance
+end
+
+local function landingPosition(field: BasePart, near: Vector3?, collectRange: number): Vector3
+	local frame = field.CFrame
+	local half = field.Size * 0.5
+	if near then
+		local point = frame:PointToObjectSpace(near)
+		local height = point.Y - half.Y
+		if
+			math.abs(point.X) <= half.X
+			and math.abs(point.Z) <= half.Z
+			and math.abs(height) < collectRange
+		then
+			-- An inscribed square keeps even a corner landing within pickup range.
+			local spread = math.sqrt((collectRange ^ 2 - height ^ 2) / 2)
+			return frame:PointToWorldSpace(
+				Vector3.new(
+					rng:NextNumber(
+						math.max(-half.X, point.X - spread),
+						math.min(half.X, point.X + spread)
+					),
+					half.Y,
+					rng:NextNumber(
+						math.max(-half.Z, point.Z - spread),
+						math.min(half.Z, point.Z + spread)
+					)
+				)
+			)
+		end
+	end
+	return frame:PointToWorldSpace(
+		Vector3.new(rng:NextNumber(-half.X, half.X), half.Y, rng:NextNumber(-half.Z, half.Z))
+	)
+end
+
+local function sendGalaxy(
+	player: Player,
+	galaxy: Types.GalaxyState,
+	quasar: Types.BigNum?,
+	stardustSpent: Types.BigNum?
+)
 	Net.event("GalaxyChanged"):FireClient(player, {
 		stage = galaxy.stage,
 		level = galaxy.level,
 		xp = galaxy.xp,
 		evolved = quasar ~= nil,
 		quasar = quasar,
+		stardustSpent = stardustSpent,
 	})
 end
 
@@ -140,11 +205,16 @@ function StarService.start()
 			end
 
 			local range = stats.collectRange + Config.COLLECT_RANGE_TOLERANCE
+			local serverTime = Workspace:GetServerTimeNow()
 			local accepted: { number } = {}
 			local totalPosition = Vector3.zero
 			for _, id in requested do
 				local item = stars.items[id]
-				if item and (item.position - root.Position).Magnitude <= range then
+				if
+					item
+					and serverTime >= item.landsAt
+					and (item.position - root.Position).Magnitude <= range
+				then
 					stars.items[id] = nil
 					table.insert(accepted, id)
 					totalPosition += item.position
@@ -190,12 +260,16 @@ function StarService.start()
 		then
 			return
 		end
+		local spent: Types.BigNum? = nil
 		state.mutate(player, function(profile)
-			local xp = BigNum.mulNum(profile.currencies[STARDUST], stats.space.galaxyFeedMult)
-			profile.currencies[STARDUST] = BigNum.zero()
-			feedXp(profile.galaxy, xp)
+			local balance = profile.currencies[STARDUST]
+			local cost = feedStardust(profile.galaxy, balance, stats.space.galaxyFeedMult)
+			profile.currencies[STARDUST] = BigNum.sub(balance, cost)
+			spent = cost
 		end)
-		sendGalaxy(player, data.galaxy, nil)
+		if spent then
+			sendGalaxy(player, data.galaxy, nil, spent)
+		end
 	end)
 
 	local evolve = Net.event("EvolveGalaxy").OnServerEvent:Connect(function(player, ...: unknown)
@@ -229,7 +303,7 @@ function StarService.start()
 			profile.currencies[QUASAR_CORES] = BigNum.add(profile.currencies[QUASAR_CORES], gained)
 			profile.counters.evolutions = (profile.counters.evolutions or 0) + 1
 		end)
-		sendGalaxy(player, data.galaxy, gained)
+		sendGalaxy(player, data.galaxy, gained, nil)
 		Net.event("ActivityGain"):FireClient(player, {
 			currency = "quasarCores",
 			amount = gained,
@@ -256,7 +330,6 @@ function StarService.start()
 			break
 		end
 		local now = os.clock()
-		local half = field.Size * 0.5
 		for _, player in Players:GetPlayers() do
 			local data = state.get(player)
 			local stats = state.getStats(player)
@@ -269,30 +342,61 @@ function StarService.start()
 				fields[player] = stars
 			end
 			local interval = stats.space.starSpawnInterval
-			if stars.count >= stats.space.starCapacity then
-				stars.spawnedAt = now
+			local capacity = stats.space.starCapacity
+			local character = player.Character
+			local root = character and energy.getRoot(character)
+			if not root or not energy.isInsideRegion(root.Position, region) then
+				if stars.count >= capacity then
+					stars.spawnedAt = now
+				end
 				continue
 			end
-			if now - stars.spawnedAt < interval then
+
+			-- Save up to one field's worth of drops while the player is away and
+			-- guarantee an opening burst on the first visit.
+			local due = math.floor((now - stars.spawnedAt) / interval)
+			if not stars.hasVisited then
+				due = math.max(due, math.ceil(STAR_FALL_TIME / interval) + 1)
+				stars.hasVisited = true
+			end
+			if due == 0 then
 				continue
 			end
-			-- Stars and wisps share the removal event, so use disjoint odd/even IDs.
-			stars.nextId += 2
-			stars.count += 1
-			stars.spawnedAt = math.max(now - interval, stars.spawnedAt + interval)
-			local spawn: Types.ResourceSpawn = {
-				id = stars.nextId,
-				kind = "star",
-				position = field.CFrame:PointToWorldSpace(
-					Vector3.new(
-						rng:NextNumber(-half.X, half.X),
-						half.Y,
-						rng:NextNumber(-half.Z, half.Z)
-					)
-				),
-			}
-			stars.items[spawn.id] = spawn
-			Net.event("ResourceSpawned"):FireClient(player, { spawn })
+			local startedAt = Workspace:GetServerTimeNow()
+			local landsAt = startedAt + STAR_FALL_TIME
+			local room = capacity - stars.count
+			if room < 0 then
+				continue
+			elseif room == 0 then
+				-- Keep the rain going in a full field by replacing its oldest landed star.
+				local oldest: number? = nil
+				for id, item in stars.items do
+					if item.landsAt <= startedAt and (not oldest or id < oldest) then
+						oldest = id
+					end
+				end
+				if not oldest then
+					continue
+				end
+				stars.items[oldest] = nil
+				stars.count -= 1
+				room = 1
+				Net.event("ResourceRemoved"):FireClient(player, { oldest })
+			end
+			local count = math.min(due, room)
+			stars.spawnedAt = now - (now - stars.spawnedAt) % interval
+			local batch: { Types.ResourceSpawn } = table.create(count)
+			for index = 1, count do
+				-- Stars and wisps share the removal event, so use disjoint odd/even IDs.
+				stars.nextId += 2
+				local near = if stars.nextId % 4 == 1 then root.Position else nil
+				local position = landingPosition(field, near, stats.collectRange)
+				batch[index] = { id = stars.nextId, kind = "star", position = position }
+				stars.items[stars.nextId] = { position = position, landsAt = landsAt }
+			end
+			stars.count += count
+			Net.event("ResourceSpawned")
+				:FireClient(player, batch, { startedAt = startedAt, landsAt = landsAt })
 		end
 	end
 end
