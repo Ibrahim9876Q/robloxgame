@@ -19,6 +19,17 @@ export type EventName =
 	| "Transcended"
 	| "ZoneUnlocked"
 	| "UpgradeBought"
+	-- phase 8 server -> client
+	| "ResourceSpawned" -- ({ ResourceSpawn })
+	| "ResourceRemoved" -- ({ number })
+	| "ResourceCollected" -- (ids: { number }, kind: ResourceKind, gained: BigNum)
+	| "GalaxyChanged" -- ({ stage, level, xp: BigNum, evolved: boolean, quasar: BigNum? })
+	| "MoonNodes" -- ({ { id: number, hp: number, maxHp: number } }) per player node state
+	| "CometEvent" -- ({ id: number, phase: "incoming" | "landed" | "claimed" | "faded", position: Vector3, at: number, by: Player? })
+	| "ConstellationState" -- ({ figure: string, order: { number }, progress: number, completed: boolean })
+	| "ActivityGain" -- ({ currency: CurrencyId, amount: BigNum, position: Vector3? }) floating numbers
+	| "TreeNodeBought" -- ({ id: string, levels: number, newLevel: number })
+	| "ClassChanged" -- (classId: string, unlockedNew: boolean)
 	-- client -> server
 	| "CollectEssence"
 	| "BuyUpgrade"
@@ -29,6 +40,16 @@ export type EventName =
 	| "EquipTitle"
 	| "SetSetting"
 	| "RequestSnapshot"
+	-- phase 8 client -> server
+	| "CollectResource" -- (ids: { number }) at most 200
+	| "FeedGalaxy" -- () feeds all carried stardust into the Galaxy Core (must stand on the feed ring)
+	| "EvolveGalaxy" -- () when the current stage is maxed
+	| "MineNode" -- (nodeId: number) one hit; server rate-limits by stats.space.mineInterval
+	| "ClaimComet" -- (cometId: number) must be within range of the crash site
+	| "StepStar" -- (padIndex: number) constellation pad stepped on
+	| "FeedVoid" -- (currency: CurrencyId, fraction: number) fraction in {0.1, 0.5, 1}
+	| "BuyTreeNode" -- (nodeId: string, amount: "one" | "max")
+	| "SelectClass" -- (classId: string)
 
 local NAMES: { EventName } = {
 	"StateSnapshot",
@@ -42,6 +63,16 @@ local NAMES: { EventName } = {
 	"Transcended",
 	"ZoneUnlocked",
 	"UpgradeBought",
+	"ResourceSpawned",
+	"ResourceRemoved",
+	"ResourceCollected",
+	"GalaxyChanged",
+	"MoonNodes",
+	"CometEvent",
+	"ConstellationState",
+	"ActivityGain",
+	"TreeNodeBought",
+	"ClassChanged",
 	"CollectEssence",
 	"BuyUpgrade",
 	"Ascend",
@@ -51,6 +82,15 @@ local NAMES: { EventName } = {
 	"EquipTitle",
 	"SetSetting",
 	"RequestSnapshot",
+	"CollectResource",
+	"FeedGalaxy",
+	"EvolveGalaxy",
+	"MineNode",
+	"ClaimComet",
+	"StepStar",
+	"FeedVoid",
+	"BuyTreeNode",
+	"SelectClass",
 }
 
 local FOLDER_NAME = "Net"

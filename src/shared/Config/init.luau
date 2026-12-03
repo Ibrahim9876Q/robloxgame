@@ -6,7 +6,7 @@
 local Types = require(script.Parent.Types)
 
 local Config = {
-	SCHEMA_VERSION = 1,
+	SCHEMA_VERSION = 2, -- phase 8 adds trees, galaxy, classes, counters (DataService migrates 1 -> 2)
 	AUTOSAVE_INTERVAL = 60,
 
 	-- essence
@@ -73,6 +73,10 @@ local Config = {
 	Runes = require(script.Runes),
 	RuneMilestones = require(script.RuneMilestones),
 	Titles = require(script.Titles),
+	-- phase 8
+	Trees = require(script.Trees),
+	Classes = require(script.Classes),
+	Space = require(script.Space),
 }
 
 export type Config = typeof(Config)

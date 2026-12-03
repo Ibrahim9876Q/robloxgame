@@ -5,7 +5,21 @@
 -- Big numbers: mantissa in [1, 10) (or 0) times 10^exponent. See Util/BigNum.luau.
 export type BigNum = { m: number, e: number }
 
-export type CurrencyId = "essence" | "shards" | "energy" | "runeDust" | "aether"
+export type CurrencyId =
+	"essence"
+	| "shards"
+	| "energy"
+	| "runeDust"
+	| "aether"
+	-- phase 8 space currencies (see docs/PHASE8.md)
+	| "stardust" -- Starfall Isle: collect falling stars, feed the Galaxy Core
+	| "moonstone" -- Lunar Crater: mine moon rock nodes
+	| "nebulaGas" -- Nebula Drift: siphon drifting gas clouds
+	| "cometShards" -- Comet Reach: reach crashed comets before they fade
+	| "solarFlux" -- Solar Array: charge in the focused sunbeam
+	| "voidMatter" -- Void Singularity: feed currencies into the black hole
+	| "starlight" -- Constellation Peak: trace constellations on star pads
+	| "quasarCores" -- earned each time the Galaxy Core evolves
 
 -- ---------- config definitions (Config/*.luau) ----------
 
@@ -57,15 +71,89 @@ export type ZoneId =
 	| "twilight_field"
 	| "rift"
 	| "astral_field"
+	| "starfall_isle"
+	| "lunar_crater"
+	| "nebula_drift"
+	| "comet_reach"
+	| "solar_array"
+	| "void_singularity"
+	| "constellation_peak"
+
+-- A progression milestone (never a payment). Zones and classes unlock automatically on the
+-- server the moment the requirement is met. "lifetimeEssence" compares data.essenceLifetime,
+-- "galaxyLevel" compares Formulas.galaxyTotalLevel(data.galaxy), "treeNodes" counts tree nodes
+-- owned (level >= 1) across every tree.
+export type UnlockKind =
+	"free"
+	| "lifetimeEssence"
+	| "ascensions"
+	| "transcendences"
+	| "galaxyLevel"
+	| "treeNodes"
+
+export type UnlockRequirement = {
+	kind: UnlockKind,
+	amount: number,
+	label: string, -- shown on gates/cards: "Unlocks after 2 Ascensions"
+}
 
 export type ZoneDef = {
 	id: ZoneId,
 	name: string,
 	order: number,
-	cost: number, -- 0 = free
-	currency: CurrencyId,
-	ascensionsRequired: number,
+	requirement: UnlockRequirement,
 	accent: Color3,
+	island: boolean, -- true for the phase 8 floating space islands
+	description: string, -- one line for the gate sign / zone banner
+}
+
+-- ---------- phase 8: upgrade trees, galaxy, classes ----------
+
+export type TreeId = "galaxy" | "lunar" | "nebula" | "comet" | "solar" | "void" | "constellation"
+
+-- Every cost of a node is paid together (e.g. essence AND stardust).
+-- cost(level) = base * growth^level for each entry.
+export type TreeCost = { currency: CurrencyId, base: number, growth: number }
+
+export type TreeNodeDef = {
+	id: string,
+	tree: TreeId,
+	name: string,
+	description: string,
+	grid: Vector2, -- (column, row) on the tree plaza; (0, 0) is the plaza centre, +row = away from the entrance
+	requires: { string }, -- parent node ids; the node is buyable once ANY parent has level >= 1 (empty = root)
+	costs: { TreeCost },
+	maxLevel: number,
+	effect: UpgradeEffect,
+	galaxyStage: number?, -- Galaxy Core stage needed to buy (galaxy tree only)
+	tag: ("synergy" | "auto" | "evolve")?, -- optional badge shown on the tile
+}
+
+export type GalaxyState = {
+	stage: number, -- 1 = Dust Cloud ... Config.Space.GALAXY_STAGES
+	level: number, -- 0 .. stage's maxLevel
+	xp: BigNum, -- stardust fed toward the next level
+}
+
+export type ClassId =
+	"wanderer"
+	| "demon"
+	| "arcanist"
+	| "celestial"
+	| "prism"
+	| "solar"
+	| "abyssal"
+
+export type ClassDef = {
+	id: ClassId,
+	name: string,
+	description: string,
+	requirement: UnlockRequirement,
+	bonus: UpgradeEffect, -- small passive while the class is selected
+	primary: Color3,
+	secondary: Color3,
+	styleNotes: string, -- art direction for Effects/ClassAura
+	order: number,
 }
 
 export type FieldDef = {
@@ -126,6 +214,22 @@ export type StatId =
 	| "autoAscend"
 	| "titleIndex" -- collection bonus from unique titles (display in multipliers)
 	| "runeIndex" -- collection bonus from unique runes (display in multipliers)
+	-- phase 8
+	| "stardustMult"
+	| "starSpawnSpeed" -- divides the star spawn interval
+	| "starCapacity" -- add
+	| "galaxyFeedMult" -- xp per stardust fed
+	| "moonstoneMult"
+	| "mineSpeed" -- divides the mining hit interval
+	| "nebulaMult"
+	| "siphonRange" -- add, studs
+	| "cometMult"
+	| "cometFrequency" -- divides the comet interval
+	| "solarMult"
+	| "voidMult"
+	| "starlightMult"
+	| "quasarMult"
+	| "auraPower" -- add, extra aura size on top of the essence-driven size
 
 -- ---------- saved player data ----------
 
@@ -151,6 +255,12 @@ export type PlayerData = {
 	},
 	lastOnline: number, -- os.time()
 	playTime: number, -- seconds
+	-- schema 2 (phase 8)
+	trees: { [string]: number }, -- tree node id -> level
+	galaxy: GalaxyState,
+	classId: ClassId,
+	classes: { [string]: boolean }, -- ClassId -> unlocked
+	counters: { [string]: number }, -- lifetime activity counts: starsCollected, nodesMined, cometsClaimed, constellations, evolutions
 }
 
 -- ---------- derived stats (Stats.compute) ----------
@@ -180,6 +290,26 @@ export type DerivedStats = {
 	keepEssenceUpgrades: boolean,
 	autoAscendUnlocked: boolean,
 	multipliers: { [StatId]: number }, -- every final stat multiplier, for the Stats panel
+	-- phase 8
+	space: SpaceStats,
+	auraPower: number, -- 0..1 from current essence (log scale) + auraPower stat; drives aura size
+}
+
+export type SpaceStats = {
+	stardustValue: BigNum, -- per star collected
+	starSpawnInterval: number,
+	starCapacity: number,
+	galaxyFeedMult: number,
+	moonstonePerHit: BigNum,
+	mineInterval: number, -- seconds between mining hits while in range
+	nebulaPerSecond: BigNum, -- while siphoning a cloud
+	siphonRange: number,
+	cometValue: BigNum, -- per comet claimed
+	cometInterval: number, -- seconds between comet crashes
+	solarPerSecond: BigNum, -- while standing in the sunbeam focus
+	voidMult: number, -- void matter conversion multiplier
+	starlightPerConstellation: BigNum,
+	quasarPerEvolve: BigNum,
 }
 
 -- What the server replicates to each client (Net "StateSnapshot").
@@ -199,5 +329,17 @@ export type EssenceSpawn = {
 }
 
 export type UpgradeBuyAmount = "one" | "max"
+
+-- ---------- phase 8 space activities (Net resource events) ----------
+
+-- Stars (Starfall Isle) and nebula wisps (Nebula Drift) spawn per player like essences.
+export type ResourceKind = "star" | "nebula"
+
+export type ResourceSpawn = {
+	id: number,
+	kind: ResourceKind,
+	position: Vector3,
+	velocity: Vector3?, -- nebula wisps drift; stars fall to `position` and rest there
+}
 
 return nil

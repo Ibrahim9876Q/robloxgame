@@ -1,0 +1,76 @@
+--!strict
+-- Phase 8 space activity balance. Agent 1 owns the numbers (tune with tests/sim); other agents
+-- read them. See docs/PHASE8.md.
+
+local Space = {
+	-- Starfall Isle: stars fall onto the star field (Workspace.World.Fields/star_field) and are
+	-- collected like essence. Stardust is fed into the Galaxy Core on the feed ring.
+	BASE_STARDUST_VALUE = 1,
+	BASE_STAR_INTERVAL = 1.6,
+	MIN_STAR_INTERVAL = 0.15,
+	BASE_STAR_CAPACITY = 18,
+	MAX_STAR_CAPACITY = 150,
+
+	-- Galaxy Core: feeding converts stardust to xp (xp = stardust * galaxyFeedMult). Each level
+	-- needs xpBase * xpGrowth^level. At maxLevel the stage can Evolve: level -> 0, stage + 1,
+	-- grants quasarCores and opens the next ring of the galaxy tree.
+	GALAXY_STAGES = table.freeze({
+		{ name = "Dust Cloud", maxLevel = 10, xpBase = 40, xpGrowth = 1.45, quasar = 1 },
+		{ name = "Protostar Nebula", maxLevel = 15, xpBase = 2.5e3, xpGrowth = 1.4, quasar = 3 },
+		{ name = "Spiral Galaxy", maxLevel = 20, xpBase = 4e5, xpGrowth = 1.38, quasar = 8 },
+		{ name = "Quasar Heart", maxLevel = 25, xpBase = 9e7, xpGrowth = 1.36, quasar = 20 },
+		{ name = "Cosmic Web", maxLevel = 30, xpBase = 3e10, xpGrowth = 1.35, quasar = 50 },
+	}),
+	GALAXY_ESSENCE_BONUS_PER_LEVEL = 0.05, -- x(1 + this) essence per total galaxy level
+
+	-- Lunar Crater: moon rock nodes respawn per player
+	MOON_NODE_COUNT = 10,
+	MOON_NODE_HP = 6, -- hits
+	MOON_NODE_RESPAWN = 12, -- seconds
+	BASE_MOONSTONE_PER_HIT = 1,
+	BASE_MINE_INTERVAL = 0.35,
+	MINE_RANGE = 10, -- studs from node centre
+
+	-- Nebula Drift: wisps drift through the drift field; stand within siphonRange to drain them
+	BASE_NEBULA_PER_SECOND = 2,
+	BASE_SIPHON_RANGE = 9,
+	NEBULA_WISP_COUNT = 8,
+
+	-- Comet Reach: a comet is announced, lands COMET_WARNING later, can be claimed for COMET_LIFETIME
+	BASE_COMET_INTERVAL = 45,
+	MIN_COMET_INTERVAL = 12,
+	COMET_WARNING = 4,
+	COMET_LIFETIME = 15,
+	COMET_CLAIM_RANGE = 12,
+	BASE_COMET_VALUE = 25,
+
+	-- Solar Array: stand in the focus (Workspace.World.Pads/SolarFocus) to charge
+	BASE_SOLAR_PER_SECOND = 3,
+
+	-- Void Singularity: feed a fraction of one currency; void = (log10(1 + amount) ^ VOID_EXPONENT) * voidMult
+	VOID_EXPONENT = 2.2,
+	VOID_FEEDABLE = table.freeze({
+		"essence",
+		"shards",
+		"energy",
+		"runeDust",
+		"stardust",
+		"moonstone",
+		"nebulaGas",
+	}),
+
+	-- Constellation Peak: step on the lit pads in order; completing a figure gives starlight
+	CONSTELLATION_PAD_COUNT = 9,
+	BASE_STARLIGHT = 5,
+
+	-- Aura power from current essence: clamp(log10(1 + essence) / AURA_POWER_LOG_CAP, 0, 1) + auraPower stat
+	AURA_POWER_LOG_CAP = 60,
+	AURA_MIN_SCALE = 0.7, -- aura size at power 0
+	AURA_MAX_SCALE = 2.2, -- at power 1
+
+	-- Upgrade tree plazas: tiles at anchor.CFrame * (grid.X * spacing.X, 0, grid.Y * spacing.Y)
+	TREE_TILE_SPACING = Vector2.new(15, 12),
+	TREE_TILE_SIZE = Vector2.new(12, 8),
+}
+
+return table.freeze(Space)
