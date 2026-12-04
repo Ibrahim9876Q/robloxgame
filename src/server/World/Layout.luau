@@ -240,6 +240,7 @@ end
 
 local boards: { [string]: Board } = {}
 local frames: { [string]: CFrame } = {}
+local boardViews: { [string]: { activity: Vector3, approach: Vector3 } } = {}
 
 local function slot(
 	name: string,
@@ -260,7 +261,10 @@ local function slot(
 			low, high = math.min(low, ground), math.max(high, ground)
 		end
 	end
-	facing += AXIS * (high - y)
+	-- The retaining footing spans between height samples. Give the rotated
+	-- footprint room above the Blender ground between those samples.
+	local clearance = if boardViews[name] and high - low > 0.38 then 0.42 else 0
+	facing += AXIS * (high - y + clearance)
 	local frame = facing + AXIS * (height / 2 + (if info then 0.9 else 0.96))
 	boards[name] = table.freeze({
 		floor = floor,
@@ -273,37 +277,58 @@ local function slot(
 	frames[name] = frame
 end
 
-local function localBoard(
+local function activityBoard(
+	name: string,
+	floor: number,
+	base: Vector3,
+	activity: Vector3,
+	approach: Vector3,
+	width: number?,
+	height: number?
+)
+	local direction = Vector3.new(activity.X - base.X, 0, activity.Z - base.Z).Unit
+	local arrival = Vector3.new(approach.X - base.X, 0, approach.Z - base.Z).Unit
+	-- Keep the face readable from the entry, even when the activity is farther
+	-- into the district than the board.
+	boardViews[name] = table.freeze({ activity = activity, approach = approach })
+	slot(name, floor, base, direction + arrival * 0.65, width or 16, height or 10, width == nil)
+end
+
+local function districtBoard(
 	name: string,
 	id: string,
-	x: number,
-	z: number,
-	dx: number,
-	dz: number,
+	offset: Vector2,
+	target: Vector2?,
 	width: number?,
 	height: number?
 )
 	local district = districts[id]
-	slot(
+	local frame = district.frame
+	local activity = target or district.target
+	activityBoard(
 		name,
 		district.floor,
-		district.frame * v3(x, 0, z),
-		district.frame:VectorToWorldSpace(v3(dx, 0, dz)),
-		width or 16,
-		height or 10,
-		width == nil
+		frame * v3(offset.X, 0, offset.Y),
+		frame * v3(activity.X, 0, activity.Y),
+		frame * v3(district.spawn.X, 0, district.spawn.Y),
+		width,
+		height
 	)
 end
 
-slot("EssenceUpgrades", 1, v3(-72, 0, 15), Vector3.xAxis, 24, 13)
-slot("upgrades", 1, v3(-72, 0, 44), Vector3.xAxis, 16, 10, true)
-slot("Ascend", 1, v3(72, 0, 15), -Vector3.xAxis, 24, 13)
-slot("ascension", 1, v3(72, 0, 44), -Vector3.xAxis, 16, 10, true)
-slot("AscensionUpgrades", 1, v3(72, 0, -26), -Vector3.xAxis, 24, 13)
+local function fieldBoard(name: string, x: number, z: number, width: number?, height: number?)
+	activityBoard(name, 1, v3(x, 0, z), Vector3.zero, v3(0, 0, 81), width, height)
+end
+
+fieldBoard("EssenceUpgrades", -72, 15, 24, 13)
+fieldBoard("upgrades", -72, 44)
+fieldBoard("Ascend", 72, 15, 24, 13)
+fieldBoard("ascension", 72, 44)
+fieldBoard("AscensionUpgrades", 72, -26, 24, 13)
 slot("Classes", 1, v3(-54, 0, 87), -Vector3.zAxis, 24, 13)
 slot("classes", 1, v3(-83, 0, 87), -Vector3.zAxis, 16, 10, true)
 slot("Achievements", 1, v3(59, 0, 89), -Vector3.zAxis, 35, 13)
-slot("essence", 1, v3(-27, 0, -61), Vector3.zAxis, 16, 10, true)
+fieldBoard("essence", -27, -61)
 slot("teleport", 1, v3(56, 0, -80), Vector3.zAxis, 16, 10, true)
 for floor, level in Layout.floors do
 	slot(
@@ -316,43 +341,52 @@ for floor, level in Layout.floors do
 	)
 end
 
-localBoard("RuneUpgrades", "rune_sanctum", -41, 47, 0, 1, 24, 13)
-localBoard("RuneIndex", "rune_sanctum", 41, 47, 0, 1, 24, 13)
-localBoard("runes_starter", "rune_sanctum", -43, 11, 0, 1)
-localBoard("runes_advanced", "rune_sanctum", 43, 11, 0, 1)
-localBoard("Titles", "aura_shrine", -38, -2, 0, 1, 24, 13)
-localBoard("titles", "aura_shrine", -69, -2, 0, 1)
-localBoard("Rarities", "aura_shrine", 37, -34, 0, 1, 33, 15)
-localBoard("EnergyUpgrades", "storm_spire", -30, 2, 1, 0, 24, 13)
-localBoard("storm_spire", "storm_spire", -30, 31, 1, 0)
-localBoard("twilight_field", "twilight_field", -30, 48, 0, 1)
-localBoard("astral_field", "astral_field", -40, 33, 0, 1)
-localBoard("runes_ancient", "astral_field", 55, 47, 0, 1)
-localBoard("Galaxy", "starfall_isle", -72, 4, 1, 0, 24, 13)
-localBoard("galaxy", "starfall_isle", -72, 33, 1, 0)
-localBoard("stars", "starfall_isle", -30, -13, 0, 1)
-localBoard("runes_prime", "starfall_isle", -84, 67, 1, 0)
-localBoard("moon", "lunar_crater", -38, 40, 1, 1)
-localBoard("comets", "comet_reach", -49, 51, 1, 1)
-localBoard("Transcend", "rift", -30, -7, 1, 0, 24, 13)
-localBoard("transcend", "rift", -30, 22, 1, 0)
-localBoard("TranscendUpgrades", "rift", 29, -5, -1, 0, 24, 13)
-localBoard("solar", "solar_array", -36, 27, 1, 1)
-localBoard("nebula", "nebula_drift", -38, 41, 1, 1)
-localBoard("VoidFeed", "void_singularity", -68, 21, 0, 1, 24, 13)
-localBoard("void", "void_singularity", -39, 21, 0, 1)
-localBoard("constellation", "constellation_peak", -33, 31, 1, 1)
-localBoard("runes_celestial", "constellation_peak", -83, 67, 1, 0)
+local v2 = Vector2.new
+districtBoard("RuneUpgrades", "rune_sanctum", v2(-41, 47), v2(-26, -8), 24, 13)
+districtBoard("RuneIndex", "rune_sanctum", v2(41, 47), v2(26, -8), 24, 13)
+districtBoard("runes_starter", "rune_sanctum", v2(-46, 11), v2(-26, -8))
+districtBoard("runes_advanced", "rune_sanctum", v2(46, 11), v2(26, -8))
+districtBoard("Titles", "aura_shrine", v2(-38, -2), nil, 24, 13)
+districtBoard("titles", "aura_shrine", v2(-65, 18), nil)
+districtBoard("Rarities", "aura_shrine", v2(37, -34), nil, 33, 15)
+districtBoard("EnergyUpgrades", "storm_spire", v2(-30, 2), nil, 24, 13)
+districtBoard("storm_spire", "storm_spire", v2(-30, 31))
+districtBoard("twilight_field", "twilight_field", v2(-30, 48))
+districtBoard("astral_field", "astral_field", v2(-40, 33), v2(0, -21))
+districtBoard("runes_ancient", "astral_field", v2(55, 47), v2(26, 39))
+districtBoard("Galaxy", "starfall_isle", v2(-72, 4), nil, 24, 13)
+districtBoard("galaxy", "starfall_isle", v2(-72, 33))
+districtBoard("stars", "starfall_isle", v2(-73, -29), v2(-46, -42))
+districtBoard("runes_prime", "starfall_isle", v2(-84, 67), v2(-59, 73))
+districtBoard("moon", "lunar_crater", v2(-56, 45), v2(-43, 22))
+districtBoard("comets", "comet_reach", v2(-49, 51), v2(-39, 31))
+districtBoard("Transcend", "rift", v2(-30, -7), nil, 24, 13)
+districtBoard("transcend", "rift", v2(-30, 22))
+districtBoard("TranscendUpgrades", "rift", v2(29, -5), nil, 24, 13)
+districtBoard("solar", "solar_array", v2(-67, 35))
+districtBoard("nebula", "nebula_drift", v2(-67, 45))
+districtBoard("VoidFeed", "void_singularity", v2(-68, 21), nil, 24, 13)
+districtBoard("void", "void_singularity", v2(-64, 56))
+districtBoard("constellation", "constellation_peak", v2(-63, 29))
+districtBoard("runes_celestial", "constellation_peak", v2(-83, 67), v2(-58, 68))
 slot("Gate/pale_hollow", 1, v3(-66, 0, -61), Vector3.zAxis, 24, 10)
 for _, row in byFloor do
 	for _, district in row do
 		local z = if district.id == "rune_sanctum" then 64 elseif district.floor == 1 then 55 else 84
-		localBoard("Gate/" .. district.id, district.id, 24, z, 0, 1, 24, 10)
+		slot(
+			"Gate/" .. district.id,
+			district.floor,
+			district.frame * v3(24, 0, z),
+			district.frame.ZVector,
+			24,
+			10
+		)
 	end
 end
 
 table.freeze(boards)
 table.freeze(frames)
+table.freeze(boardViews)
 
 function Layout.boardSlots(): { [string]: CFrame }
 	return frames
@@ -360,6 +394,10 @@ end
 
 function Layout.boardSites(): { [string]: Board }
 	return boards
+end
+
+function Layout.boardViews(): { [string]: { activity: Vector3, approach: Vector3 } }
+	return boardViews
 end
 
 local decor: { [string]: { Slot } } = {}

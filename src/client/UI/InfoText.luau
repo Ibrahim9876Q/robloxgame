@@ -1,9 +1,5 @@
 --!strict
--- Refs 17–18 and capture-13 at 1920x1080: ~625 px projected wall width,
--- ~56 px gradient heading, ~22–34 px white lines and 13–22 px group gaps.
--- Highlights sampled from the guide: cyan (81,218,250), purple (179,66,255),
--- green (118,244,44), orange (255,172,46). InfoBoard owns the gradient,
--- square corners, 1–2 px edge inlays and 1.5–3 px dark text stroke.
+-- Guide copy and grouping shared by the world info faces.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
@@ -13,6 +9,7 @@ local Milestone = require(script.Parent.Milestone)
 local StatNames = require(script.Parent.StatNames)
 local Kit = require(script.Parent.Kit)
 local Theme = require(script.Parent.Theme)
+local Types = require(Shared.Types)
 
 export type Entry = {
 	title: string,
@@ -21,7 +18,8 @@ export type Entry = {
 	columns: number?,
 	subtitle: string?,
 	breaks: { [number]: boolean }?,
-	breakCount: number?,
+	zone: Types.ZoneId?,
+	altar: Types.RuneAltarDef?,
 }
 
 local colors = Kit.colors
@@ -54,7 +52,6 @@ local function add(
 		accent = accent,
 		lines = lines,
 		breaks = before,
-		breakCount = if breaks then #breaks else 0,
 	}
 end
 
@@ -72,6 +69,7 @@ for _, field in Config.Fields do
 			.. rich("Ascension", colors.shards)
 			.. " bar, then spend it on upgrades.",
 	}, { 3, 5 })
+	info[field.id].zone = field.zone
 end
 info.essence = table.clone(info.pale_field)
 info.essence.title = "Essence Collecting"
@@ -100,33 +98,22 @@ info.ascend = info.ascension
 
 for _, altar in Config.RuneAltars do
 	local first = Catalog.milestones[altar.id][1]
-	local requirement = altar.requirement
 	add("runes_" .. altar.id, "Runes", altar.color, {
-		rich("Runes", cyan) .. " are random drops that stack permanent boosts.",
-		if requirement.kind == "free"
-			then "Stand in the circle to start opening the " .. rich(altar.name, cyan) .. "!"
-			else Milestone.label(requirement)
-				.. " to open the "
-				.. rich(altar.name, cyan)
-				.. ". Stand in its circle to roll.",
-		"Open the " .. rich("Runes menu", cyan) .. " to see your drops, chances and boosts.",
-		"The more copies you find, the stronger the boost becomes. "
-			.. rich("[MAX]", green)
-			.. " marks the cap.",
-		rich("RPS", cyan) .. " is how many runes you open in a second.",
-		rich("Rune Bulk", purple) .. "  >  How many runes you open at once.",
-		rich("Rune Speed", cyan) .. "  >  How often you open another batch.",
-		rich("Rune Luck", green) .. "  >  Better odds for the rarer runes.",
-		rich("Rune Clone", orange) .. "  >  Clones the runes you obtain.",
+		rich("Runes", cyan) .. " stack permanent boosts.",
+		"Stand in the altar circle to roll.",
+		rich("Runes menu", cyan) .. " shows drops, odds and boosts.",
+		"Copies add boosts up to " .. rich("[MAX]", green) .. ".",
+		rich("RPS", cyan) .. "  >  Runes opened per second.",
+		rich("Rune Bulk", purple) .. "  >  Runes per batch.",
+		rich("Rune Speed", cyan) .. "  >  Faster batches.",
+		rich("Rune Luck", green) .. "  >  Better rarity odds.",
+		rich("Rune Clone", orange) .. "  >  Extra copies of a drop.",
 		if first
-			then rich("Milestones", orange) .. " unlock here as you open runes. First up: " .. fmt(
-				first.opened
-			) .. " opens."
-			else "Watch the "
-				.. rich("Milestones", orange)
-				.. " panel to see what opens here unlock.",
-		"Find new runes for the " .. rich("Rune Index", cyan) .. " and stack more Essence boosts.",
+			then "First " .. rich("Milestone", orange) .. " at " .. fmt(first.opened) .. " opens."
+			else "Check the " .. rich("Milestones", orange) .. " panel for rewards.",
+		"New " .. rich("Rune Index", cyan) .. " entries boost Essence.",
 	}, { 3, 5, 10 })
+	info["runes_" .. altar.id].altar = altar
 end
 
 do
@@ -294,13 +281,13 @@ add("constellation_peak", "Constellation Tracing", colors.starlight, {
 }, { 3 })
 
 add("teleport", "Teleport & Lifts", colors.teleport, {
-	"Open " .. rich("Teleport", cyan) .. " and choose Go beside your destination.",
-	rich("Floor 1", green) .. "  >  Essence, starter runes and the title observatory.",
-	rich("Floor 2", cyan) .. "  >  Ascension activities, the Galaxy Core and the Rift.",
-	rich("Floor 3", purple) .. "  >  Transcendence activities, richer fields and upper altars.",
-	"Step into a " .. rich("Lift Beam", orange) .. " at a floor plaza to travel up or down.",
-	"Check a mechanic's sign to see which milestones activate its rewards.",
-}, { 2, 5 })
+	rich("Teleport", cyan) .. "  >  Choose a destination and select Go.",
+	rich("Floor 1", green) .. "  >  Essence, runes and titles.",
+	rich("Floor 2", cyan) .. "  >  Energy, Galaxy and the Rift.",
+	rich("Floor 3", purple) .. "  >  Richer fields and upper altars.",
+	"Enter a plaza " .. rich("Lift Beam", orange) .. " to go up or down.",
+	"Check district signs for reward milestones.",
+}, { 2, 3, 4, 5 })
 
 add("transcend", "Transcendence", colors.aether, {
 	"Reach " .. fmt(Config.TRANSCEND_MIN_ASCENSIONS) .. " Ascensions and earn " .. fmt(
@@ -321,5 +308,16 @@ info.comets = info.comet_reach
 info.solar = info.solar_array
 info.void = info.void_singularity
 info.constellation = info.constellation_peak
+
+info.titles.zone = "aura_shrine"
+info.galaxy.zone = "starfall_isle"
+info.stars.zone = "starfall_isle"
+info.transcend.zone = "rift"
+for _, zone in Config.Zones do
+	local entry = info[zone.id]
+	if entry then
+		entry.zone = zone.id
+	end
+end
 
 return info

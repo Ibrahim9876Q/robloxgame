@@ -21,8 +21,9 @@ local RANGES: { [Kind]: number } =
 	{ FloatingBoard = 235, DecorBanner = 145, DecorOrb = 170, DecorTreeMote = 120 }
 
 local function restore(entry: Entry)
-	if entry.item:IsDescendantOf(Workspace) then
-		entry.item:PivotTo(entry.rest)
+	local item = entry.item
+	if item:IsDescendantOf(Workspace) and (not item:IsA("Model") or item.PrimaryPart) then
+		item:PivotTo(entry.rest)
 	end
 	local face, rest = entry.face, entry.faceRest
 	if face and rest and face:IsDescendantOf(Workspace) then
@@ -61,16 +62,18 @@ local function animate(entry: Entry, time: number)
 	local angle = time * TURN / entry.period + entry.phase
 	local pivot: CFrame
 	if entry.kind == "FloatingBoard" then
-		pivot = (rest + Vector3.yAxis * (0.21 + 0.21 * math.sin(angle)))
+		local origin = entry.faceRest or rest
+		local floated = (origin + Vector3.yAxis * (0.21 + 0.21 * math.sin(angle)))
 			* CFrame.Angles(
 				0.006 * math.cos(angle),
 				0.008 * math.sin(angle),
 				0.0065 * math.sin(angle + 0.8)
 			)
-		local face, faceRest = entry.face, entry.faceRest
-		if face and faceRest and face.Parent then
-			face:PivotTo(pivot * rest:ToObjectSpace(faceRest))
+		local face = entry.face
+		if face and face.Parent then
+			face:PivotTo(floated)
 		end
+		pivot = floated * origin:ToObjectSpace(rest)
 	elseif entry.kind == "DecorBanner" then
 		pivot = rest * CFrame.Angles(0.13 * math.sin(angle) + 0.04 * math.cos(angle * 2), 0, 0)
 	elseif entry.kind == "DecorTreeMote" and entry.orbitCenter then
@@ -92,9 +95,13 @@ end
 function TaggedMotion.track(): ((Vector3, boolean) -> (), (number, boolean) -> (), () -> ())
 	local tracked: { [Instance]: Entry } = {}
 	local active: { [Instance]: Entry } = {}
+	local pendingBoards: { [Model]: boolean } = {}
 	local connections: { RBXScriptConnection } = {}
 
 	local function remove(instance: Instance)
+		if instance:IsA("Model") then
+			pendingBoards[instance] = nil
+		end
 		local entry = active[instance]
 		if entry then
 			active[instance] = nil
@@ -103,48 +110,64 @@ function TaggedMotion.track(): ((Vector3, boolean) -> (), (number, boolean) -> (
 		tracked[instance] = nil
 	end
 
+	local function add(item: Instance, kind: string)
+		if not item:IsDescendantOf(Workspace) or tracked[item] then
+			return
+		end
+		if not item:IsA("Model") and not item:IsA("BasePart") then
+			return
+		end
+		if kind == "FloatingBoard" then
+			if not item:IsA("Model") then
+				return
+			end
+			local primary = item.PrimaryPart
+			if not primary or not primary:IsDescendantOf(item) then
+				-- A gate model and its tag can arrive before its sign.
+				pendingBoards[item] = true
+				return
+			end
+		elseif not item:IsA("BasePart") then
+			return
+		end
+		local rest = item:GetPivot()
+		local position = rest.Position
+		local index = (position.X * 0.67 + position.Z * 0.39 + position.Y * 0.27) % 1
+		local orbit = item:GetAttribute("OrbitCenter")
+		tracked[item] = {
+			item = item,
+			kind = kind :: Kind,
+			rest = rest,
+			phase = index * TURN,
+			period = 3.5 + index * 1.5,
+			trail = if kind == "DecorTreeMote" then item:FindFirstChildOfClass("Trail") else nil,
+			orbitCenter = if typeof(orbit) == "Vector3" then orbit else nil,
+		}
+	end
 	local tags: { Kind } = { "FloatingBoard", "DecorBanner", "DecorOrb", "DecorTreeMote" }
 	for _, kind in tags do
-		local function add(item: Instance)
-			if not item:IsDescendantOf(Workspace) or tracked[item] then
-				return
-			end
-			if
-				(kind == "FloatingBoard" and not item:IsA("Model"))
-				or (kind ~= "FloatingBoard" and not item:IsA("BasePart"))
-			then
-				return
-			end
-			if not item:IsA("Model") and not item:IsA("BasePart") then
-				return
-			end
-			local rest = item:GetPivot()
-			local position = rest.Position
-			local index = (position.X * 0.67 + position.Z * 0.39 + position.Y * 0.27) % 1
-			local orbit = item:GetAttribute("OrbitCenter")
-			local entry: Entry = {
-				item = item,
-				kind = kind :: Kind,
-				rest = rest,
-				phase = index * TURN,
-				period = 3.5 + index * 1.5,
-				trail = if kind == "DecorTreeMote"
-					then item:FindFirstChildOfClass("Trail")
-					else nil,
-				orbitCenter = if typeof(orbit) == "Vector3" then orbit else nil,
-			}
-			tracked[item] = entry
-		end
-		table.insert(connections, CollectionService:GetInstanceAddedSignal(kind):Connect(add))
+		table.insert(
+			connections,
+			CollectionService:GetInstanceAddedSignal(kind):Connect(function(item)
+				add(item, kind)
+			end)
+		)
 		table.insert(connections, CollectionService:GetInstanceRemovedSignal(kind):Connect(remove))
 		for _, instance in CollectionService:GetTagged(kind) do
-			add(instance)
+			add(instance, kind)
 		end
 	end
 
 	return function(position: Vector3, reduced: boolean)
 		if reduced then
 			return
+		end
+		for model in pendingBoards do
+			local primary = model.PrimaryPart
+			if primary and primary:IsDescendantOf(model) then
+				pendingBoards[model] = nil
+				add(model, "FloatingBoard")
+			end
 		end
 		for instance, entry in tracked do
 			local offset = position - entry.rest.Position
@@ -164,7 +187,7 @@ function TaggedMotion.track(): ((Vector3, boolean) -> (), (number, boolean) -> (
 			if reduced then
 				active[instance] = nil
 				restore(entry)
-			else
+			elseif not instance:IsA("Model") or instance.PrimaryPart then
 				animate(entry, time)
 			end
 		end
@@ -175,6 +198,7 @@ function TaggedMotion.track(): ((Vector3, boolean) -> (), (number, boolean) -> (
 		for instance in tracked do
 			remove(instance)
 		end
+		table.clear(pendingBoards)
 	end
 end
 

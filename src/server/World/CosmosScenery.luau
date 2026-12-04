@@ -65,7 +65,7 @@ function Scenery.reservations(world: Instance): { Grid }
 	for _, part in assert(world:FindFirstChild("Geometry")):GetDescendants() do
 		if
 			not part:IsA("BasePart")
-			or part.Transparency >= 1
+			or (part.Transparency >= 1 and part:GetAttribute("MapPathCollider") ~= true)
 			or part:GetAttribute("MapMeshChunk") == true
 		then
 			continue

@@ -31,12 +31,22 @@ local function civicBoards(ctx: Build.Context, parent: Instance)
 	PlazaFinish.boardCourt(parent, "Achievements", 44, 22, PINK)
 	PlazaFinish.boardCourt(parent, "floor1", 32, 19, PALE.accent)
 	PlazaFinish.boardCourt(parent, "teleport", 20, 19, Color3.fromRGB(101, 229, 206))
-	PlazaFinish.boardCourt(parent, "AscensionUpgrades", 29, 17, PALE.accent)
+	local ascension = Layout.boardSites().AscensionUpgrades.foot.Position
+	local eastCourt = CFrame.lookAlong(ascension, -Vector3.xAxis)
+	PlazaFinish.court(
+		parent,
+		"AscensionUpgrades Plaza",
+		eastCourt * CFrame.new(0, 0, -5.5),
+		29,
+		17,
+		PALE.accent
+	)
 	local classes = Layout.boardSites().Classes.foot * CFrame.new(-14, 0, -6)
 	PlazaFinish.court(parent, "Classes and Auras Plaza", classes, 58, 19, PINK)
 	for _, side in { -1, 1 } do
 		local name = if side < 0 then "EssenceUpgrades" else "Ascend"
-		local spot = Layout.boardSites()[name].foot * CFrame.new(-side * 13, 0, -8)
+		local foot = Layout.boardSites()[name].foot.Position
+		local spot = CFrame.lookAlong(foot, -side * Vector3.xAxis) * CFrame.new(-side * 13, 0, -8)
 		PlazaFinish.court(
 			parent,
 			name .. " Court",
@@ -84,17 +94,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	spawn.Duration = 0
 	spawn.Parent = world
 
-	Build.ring(
-		parent,
-		"Arrival Seal",
-		approach + Vector3.yAxis * 0.29,
-		5.25,
-		12,
-		0.23,
-		0.08,
-		Enum.Material.Neon,
-		PALE.accent
-	)
+	Props.arrivalSeal(parent, approach + Vector3.yAxis * 0.29, PALE.accent)
 	for _, side in { -1, 1 } do
 		Props.lantern(parent, approach + Vector3.new(17 * side, 0.21, -6), WARM, true)
 	end

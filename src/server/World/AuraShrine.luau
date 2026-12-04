@@ -2,9 +2,8 @@
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
-local Masonry = require(script.Parent.Masonry)
-local ModelKit = require(script.Parent.ModelKit)
 local Props = require(script.Parent.Props)
+local Visuals = require(script.Parent.PropVisuals)
 
 local AuraShrine = {}
 
@@ -13,30 +12,28 @@ function AuraShrine.build(ctx: Build.Context, _world: Folder, island: Ground.Isl
 	local color = island.accent
 	local center = Ground.at(island, 0, 0.22, 0)
 	local face = CFrame.new(center) * island.frame.Rotation * CFrame.Angles(0, math.pi, 0)
-	local rollPad = ModelKit.place("RollPad", face)
-	if rollPad then
-		ModelKit.tint(rollPad, color, Color3.fromRGB(154, 112, 255))
-		rollPad.Parent = parent
-	else
-		Masonry.circle(parent, center, 7.5, color)
-	end
+	Visuals.place(parent, "aura_dial", face, {
+		name = "Title Shrine Dial",
+		fallbackColor = Build.slate,
+		fallbackShape = "CylinderY",
+	})
+	Visuals.place(parent, "aura_dial_inlay", face, {
+		name = "Title Shrine Engraving",
+		material = Enum.Material.Neon,
+		color = color,
+		fallbackShape = "RingY",
+	})
 	Build.pad(ctx, "TitleRoll", center + Vector3.yAxis * 0.1, 7.5):SetAttribute("Radius", 7.5)
 	Build.anchor(ctx.pads, "TitleShrine", Vector3.new(5, 0.24, 5), face)
 	Build.placeBoard(ctx.boards, "Rarities", color)
 	Build.placeBoard(ctx.boards, "Titles", color)
 	Build.info(ctx, "titles", color)
 
-	Build.ring(
-		parent,
-		"Orbital Observatory Inlay",
-		center - Vector3.yAxis * 0.16,
-		18.5,
-		16,
-		0.24,
-		0.08,
-		Enum.Material.Metal,
-		Build.ash
-	)
+	Visuals.place(parent, "aura_orbit", CFrame.new(center - Vector3.yAxis * 0.16), {
+		name = "Orbital Observatory Inlay",
+		fallbackColor = Build.ash,
+		fallbackShape = "RingY",
+	})
 	for _, side in { -1, 1 } do
 		local arch = island.frame * CFrame.new(side * 22, 0, -17) * CFrame.Angles(0, math.pi, 0)
 		Props.arch(parent, arch, 9.5, 12, 1.65, color)

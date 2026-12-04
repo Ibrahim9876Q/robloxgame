@@ -10,6 +10,7 @@ local function harness(mobile: boolean)
 		end,
 	}
 	local instances, active, jobs, loaded, destroyed = {}, {}, {}, {}, {}
+	local warnings = {}
 	local added, removed = {}, {}
 	local connections = 0
 
@@ -63,7 +64,18 @@ local function harness(mobile: boolean)
 
 	local globals = getfenv()
 	local source = assert(loadstring(fs.readFile("src/client/Mesh/Hydrator.luau"), "=Hydrator"))
-	local placement = { tag = "BakedMeshVisual" }
+	local placementAudit = {
+		originIssue = function(part)
+			return if part.Position.X == 0 then "anchor is within 2 studs of the origin" else nil
+		end,
+		boundsIssue = function()
+			return nil
+		end,
+		visualIssue = function()
+			return nil
+		end,
+	}
+	local placement = { tag = "BakedMeshVisual", fallbackTag = "BakedMeshFallback" }
 	local motion = {
 		floor = function(y)
 			return math.floor(y / 220 + 0.5) + 1
@@ -72,7 +84,10 @@ local function harness(mobile: boolean)
 	setfenv(
 		source,
 		setmetatable({
-			script = { Parent = { Presentation = presentation } },
+			warn = function(message)
+				table.insert(warnings, message)
+			end,
+			script = { Parent = { Presentation = presentation, PlacementAudit = placementAudit } },
 			game = {
 				GetService = function(_, name)
 					if name == "CollectionService" then
@@ -107,6 +122,7 @@ local function harness(mobile: boolean)
 		active = active,
 		loaded = loaded,
 		destroyed = destroyed,
+		warnings = warnings,
 		update = update,
 		stop = function()
 			stop()
@@ -118,25 +134,44 @@ local function harness(mobile: boolean)
 			end
 			table.clear(jobs)
 		end,
-		place = function(key: string, x: number, floor: number, proxy: boolean?)
+		place = function(
+			key: string,
+			x: number,
+			floor: number,
+			proxy: boolean?,
+			group: string?,
+			floorWide: boolean?,
+			visibleTransparency: number?
+		)
 			local part = {
 				Parent = world,
 				Position = r.Vector3.new(x, (floor - 1) * 220, 0),
 				Transparency = 1,
+				LocalTransparencyModifier = 0,
 				IsA = function(_, className)
 					return className == "BasePart"
 				end,
 				IsDescendantOf = function(_, parent)
 					return parent == world
 				end,
+				GetFullName = function()
+					return "World.TestAnchor"
+				end,
 				GetAttribute = function(_, attribute)
 					return if attribute == "BakedMesh"
 						then key
 						elseif attribute == "Floor" then floor
+						elseif attribute == "BakedFallbackGroup" then group
+						elseif attribute == "BakedFloorWide" then floorWide
+						elseif
+							attribute == "BakedFallbackVisibleTransparency"
+						then visibleTransparency
 						else nil
 				end,
 			}
-			local tag = if proxy then "BakedMapFallback" else "BakedMeshVisual"
+			local tag = if proxy
+				then (if group then placement.fallbackTag else "BakedMapFallback")
+				else placement.tag
 			added[tag](part)
 			return part
 		end,
@@ -206,6 +241,34 @@ assert(
 )
 traveler.stop()
 
+local paths = harness(false)
+local path = paths.place("paths12/floor1", 900, 1, false, "floor1 paths", true)
+local authored = paths.place("", 400, 1, true, "floor1 paths")
+local hiddenCollider = paths.place("", 400, 1, true, "floor1 paths", false, 0)
+local incomplete = paths.place("", 400, 1, true, "floor1 partial group")
+paths.place("paths12/segment1", 900, 1, false, "floor1 partial group", true)
+paths.place("paths12/blocked", 900, 1, false, "floor1 partial group", true)
+paths.update(r.Vector3.zero)
+assert(authored.LocalTransparencyModifier == 0 and incomplete.LocalTransparencyModifier == 0)
+assert(hiddenCollider.Transparency == 0, "Missing mesh did not reveal the hidden collider locally")
+paths.flush()
+assert(paths.active[path] == "mesh" and authored.LocalTransparencyModifier == 1)
+assert(hiddenCollider.Transparency == 1 and hiddenCollider.LocalTransparencyModifier == 0)
+assert(incomplete.LocalTransparencyModifier == 0, "An incomplete path group hid its fallback")
+paths.update(r.Vector3.new(0, 220, 0))
+assert(authored.LocalTransparencyModifier == 0, "Evicted path did not restore authored fallback")
+assert(hiddenCollider.Transparency == 0)
+paths.stop()
+assert(hiddenCollider.Transparency == 1, "Stopping hydration did not restore server transparency")
+
+local a = harness(false)
+a.place("propkit/board_crest", 0, 1)
+a.update(r.Vector3.zero)
+a.flush()
+a.update(r.Vector3.zero)
+assert(#a.warnings == 1 and a.warnings[1]:find("World.TestAnchor", 1, true))
+a.stop()
+
 local presentationSource =
 	assert(loadstring(fs.readFile("src/client/Mesh/Presentation.luau"), "=Presentation"))
 local globals = getfenv()
@@ -246,13 +309,39 @@ arch.Transparency = 1
 arch.Parent = board
 local reference = r.Instance.new("MeshPart")
 local visual = presentation.attach(arch, "propkit/board_arch", reference)
-local weld = visual:FindFirstChildOfClass("WeldConstraint")
+local weld = visual:FindFirstChildOfClass("Weld")
 assert(visual.Parent == arch and visual.CFrame == arch.CFrame and visual.Size == arch.Size)
 assert(visual.Massless and not visual.Anchored and not visual.CanQuery and not visual.CanCollide)
 assert(
-	weld and weld.Part0 == arch and weld.Part1 == visual,
+	weld and weld.Part0 == arch and weld.Part1 == visual and weld.C0 == r.CFrame.identity,
 	"The hydrated crest cannot follow its board anchor"
 )
+
+for _, shape in { "RingY", "RingZ" } do
+	arch:SetAttribute("BakedFallbackShape", shape)
+	local proxy = assert(presentation.attach(arch, "props12/portal", nil))
+	assert(proxy.Transparency == 1, "Open-ring fallback filled its opening")
+	local segments = 0
+	for _, segment in proxy:GetChildren() do
+		if segment:IsA("BasePart") then
+			segments += 1
+			local joint = segment:FindFirstChildOfClass("Weld")
+			assert(joint and joint.Part0 == arch and joint.Part1 == segment)
+			local relative = arch.CFrame:PointToObjectSpace(segment.CFrame.Position)
+			assert(math.abs(if shape == "RingY" then relative.Y else relative.Z) < 0.001)
+			assert(not segment.CanCollide and not segment.CanTouch)
+		end
+	end
+	assert(segments == 8)
+	proxy:Destroy()
+end
+arch:SetAttribute("BakedFallbackShape", "None")
+assert(presentation.attach(arch, "paths12/deck", nil) == nil)
+assert(presentation.attach(arch, "paths12/deck", reference), "Fallback option hid a valid mesh")
+arch:SetAttribute("BakedFallbackShape", "CylinderY")
+local cylinder = assert(presentation.attach(arch, "props12/platform", nil))
+assert(cylinder.Shape == r.Enum.PartType.Cylinder and cylinder.Size.X == arch.Size.Y)
+assert((cylinder.CFrame.RightVector - arch.CFrame.UpVector).Magnitude < 0.001)
 
 print(
 	"Mesh streaming: same-floor selection, hysteresis, nearest phone budget, isolated fallback and template disposal passed"

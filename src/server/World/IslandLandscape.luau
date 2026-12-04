@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 local Build = require(script.Parent.Build)
 local Layout = require(script.Parent.Layout)
 local MapMesh = require(script.Parent.MapMesh)
+local Paths = require(script.Parent.MapPaths)
 local WalkSurface = require(script.Parent.MapMesh.WalkSurface)
 local Scenery = require(script.Parent.CosmosScenery)
 local Paving = require(script.Parent.TerrainPaving)
@@ -78,6 +79,7 @@ function Landscape.build(world: Folder)
 	end
 	for floor = 1, #Layout.floors do
 		local parent = assert(geometry:FindFirstChild("Floor" .. floor))
+		Paths.mount(parent, floor)
 		local features =
 			Build.model(parent, "Landscape Features", Enum.ModelStreamingMode.Persistent)
 		basin(features, floor)

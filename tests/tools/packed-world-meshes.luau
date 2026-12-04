@@ -45,17 +45,23 @@ end
 
 local mesh = "src/shared/Mesh"
 local bounds = require("../../src/shared/Mesh/WorldMeshBounds")
-local sourceDirectories = {
+local sourceDirectories: { [string]: string } = {
 	map = "src/server/World/MapMesh/Data",
 	trees = "assets/vfx-src/trees/mesh-data/trees",
 	propkit = "assets/vfx-src/trees/mesh-data/propkit",
+	paths12 = "assets/vfx-src/paths12/mesh-data",
+	props12 = "assets/vfx-src/props12/mesh-data",
 }
-local count = 0
+local count, originalCount = 0, 0
 for group, source in sourceDirectories do
-	for _, file in fs.readDir(mesh .. "/WorldData/" .. group) do
+	local packedDirectory = mesh .. "/WorldData/" .. group
+	local phase12 = group == "paths12" or group == "props12"
+	if phase12 and not fs.isDir(source) and not fs.isDir(packedDirectory) then
+		continue
+	end
+	for _, file in fs.readDir(packedDirectory) do
 		local name = assert(file:match("^(.*)%.luau$"))
-		local packed =
-			assert(loadstring(fs.readFile(mesh .. "/WorldData/" .. group .. "/" .. file)))()
+		local packed = assert(loadstring(fs.readFile(packedDirectory .. "/" .. file)))()
 		local decoded = Codec.decode(unzip(packed))
 		local baked = assert(loadstring(fs.readFile(source .. "/" .. file)))()
 		assert(decoded.quantum == baked.quantum and decoded.flatShaded == (group == "map"))
@@ -72,6 +78,16 @@ for group, source in sourceDirectories do
 			assert(placement[axis + 6] == (if baked.origin then baked.origin[axis] else 0))
 		end
 		count += 1
+		if not phase12 then
+			originalCount += 1
+		end
+	end
+	if phase12 then
+		for _, file in fs.readDir(source) do
+			if file:match("^[%w_]+%.luau$") then
+				assert(fs.isFile(packedDirectory .. "/" .. file), "Missing packed module " .. file)
+			end
+		end
 	end
 end
 
@@ -85,7 +101,7 @@ local function bytes(path: string): number
 end
 local size = bytes(mesh)
 assert(
-	count == 60 and size <= 2e6,
+	originalCount == 60 and size <= 2e6,
 	string.format("Packed mesh budget exceeded: %d assets, %d bytes", count, size)
 )
 assert(not pcall(Codec.decode, buffer.create(19)), "Malformed container was accepted")

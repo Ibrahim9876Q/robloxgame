@@ -2,65 +2,15 @@
 
 local Build = require(script.Parent.Build)
 local Layout = require(script.Parent.Layout)
-local ModelKit = require(script.Parent.ModelKit)
 local PlazaFinish = require(script.Parent.PlazaFinish)
+local Visuals = require(script.Parent.PropVisuals)
 
 local FloorPlazas = {}
 type Floor = Layout.Floor
 FloorPlazas.levels = Layout.floors
 
 local function floorDirectory(ctx: Build.Context, floor: Floor, index: number)
-	local panel = Build.placeBoard(ctx.infoBoards, "floor" .. index, floor.color)
-	local directory = Instance.new("SurfaceGui")
-	directory.Name = "Directory"
-	directory.Face = Enum.NormalId.Front
-	directory.CanvasSize = Vector2.new(1000, 600)
-	directory.LightInfluence = 0
-	directory.Brightness = 1.2
-	directory.MaxDistance = 300
-	directory.Parent = panel
-
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Vertical
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = directory
-	for _, zone in Build.zones do
-		if zone.floor ~= index then
-			continue
-		end
-		local row = Instance.new("TextLabel")
-		row.LayoutOrder = zone.order
-		row.Size = UDim2.fromScale(0.9, 0.144)
-		row.BackgroundTransparency = 1
-		row.Font = Enum.Font.GothamMedium
-		row.TextScaled = true
-		row.RichText = true
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.TextColor3 = Build.white
-		local requirement = if zone.requirement.kind == "free"
-			then "Open from arrival"
-			else zone.requirement.label
-		row.Text = string.format(
-			'<font color="#%s"><b>%s</b></font>\n%s',
-			zone.accent:ToHex(),
-			zone.name,
-			requirement
-		)
-		row.Parent = directory
-	end
-	local cap = panel.CFrame * CFrame.new(0, 9.4, 0)
-	Build.sign(
-		panel,
-		"Floor Sign",
-		cap,
-		29,
-		3,
-		string.format("Floor %d · %s", index, floor.name),
-		floor.color
-	)
-	return panel
+	Build.placeBoard(ctx.infoBoards, "floor" .. index, floor.color)
 end
 
 function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, floor: Floor)
@@ -69,35 +19,7 @@ function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, 
 		return
 	end
 	local court = Build.model(geometry, "Arrival Court", Enum.ModelStreamingMode.Persistent)
-	local center = floor.center + Vector3.new(-17, 0, 0)
 	PlazaFinish.promenade(court, floor.center, floor.color, index)
-	Build.ring(
-		court,
-		"Cardinal Inlay",
-		center + Vector3.yAxis * 0.28,
-		11.4,
-		8,
-		0.25,
-		0.07,
-		Enum.Material.Neon,
-		floor.color,
-		math.pi / 8
-	)
-	for direction = 0, 7 do
-		local angle = direction * math.pi / 4
-		local axis = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local origin = center + Vector3.yAxis * 0.26
-		Build.stroke(
-			court,
-			"Stone Compass",
-			origin + axis * 2.1,
-			origin + axis * 10.45,
-			0.32,
-			0.07,
-			Enum.Material.Granite,
-			floor.stone:Lerp(Build.black, 0.32)
-		)
-	end
 end
 local function terminal(
 	geometry: Instance,
@@ -111,41 +33,33 @@ local function terminal(
 	terminalModel:SetAttribute("MapLift", lift)
 	geometry = terminalModel
 	local front = CFrame.lookAt(base, base + toward)
-	local model = ModelKit.place("LiftFrame", front, nil, function(part)
-		return part.Name ~= "Bevel"
-	end)
-	if model then
-		ModelKit.tint(model, color, color:Lerp(Build.charcoal, 0.5))
-		model.Parent = geometry
-	else
-		local axis = front * CFrame.new(0, 9, 0.7)
-		for index = 0, 9 do
-			local angle = index * math.pi / 5 + math.pi / 10
-			local radial = Vector3.new(math.cos(angle), math.sin(angle), 0)
-			local pose = axis * CFrame.new(radial * 7.5) * CFrame.Angles(0, 0, angle + math.pi / 2)
-			Build.part(
-				geometry,
-				"Lift Ring Segment",
-				Vector3.new(5.15, 1.8, 2.1),
-				pose,
-				Enum.Material.Basalt,
-				Build.charcoal
-			)
-			Build.part(
-				geometry,
-				"Lift Inlay",
-				Vector3.new(3.9, 0.49, 0.16),
-				pose * CFrame.new(0, 0, -1.1),
-				Enum.Material.Neon,
-				color
-			)
-		end
-	end
+	Visuals.place(geometry, "lift_portal", front, {
+		name = "Lift Portal Ring",
+		fallbackShape = "RingZ",
+		fallbackColor = Build.charcoal,
+	})
+	Visuals.place(geometry, "lift_portal_inlay", front, {
+		name = "Lift Portal Engraving",
+		material = Enum.Material.Neon,
+		color = color,
+		fallbackShape = "RingZ",
+	})
 
-	-- The mainland has an actual shaft cutout. Only the inward edge is open to
-	-- players, and the lift starts just before their feet leave the stone.
+	local railGroup = "Lift Guards " .. lift .. " " .. base.Y
+	Visuals.place(geometry, "lift_guard", front, {
+		name = "Carved Shaft Guards",
+		fallbackShape = "None",
+		fallbackGroup = railGroup,
+	})
+	Visuals.place(geometry, "lift_guard_inlay", front, {
+		name = "Shaft Guard Engraving",
+		material = Enum.Material.Neon,
+		color = color,
+		fallbackShape = "None",
+	})
+	-- Leave the inward edge open. The trigger starts before the shaft cutout.
 	for _, side in { -1, 1 } do
-		Build.part(
+		local guard = Build.part(
 			geometry,
 			"Shaft Guard",
 			Vector3.new(0.65, 3.1, 15.9),
@@ -154,16 +68,9 @@ local function terminal(
 			Build.slate,
 			true
 		)
-		Build.part(
-			geometry,
-			"Shaft Guard Inlay",
-			Vector3.new(0.7, 0.13, 15.5),
-			front * CFrame.new(side * 7.6, 3.04, 0.06),
-			Enum.Material.Neon,
-			color
-		)
+		Visuals.fallback(guard, railGroup)
 	end
-	Build.part(
+	local back = Build.part(
 		geometry,
 		"Shaft Back Guard",
 		Vector3.new(15.6, 3.1, 0.65),
@@ -172,27 +79,21 @@ local function terminal(
 		Build.slate,
 		true
 	)
-	local threshold = Build.part(
+	Visuals.fallback(back, railGroup)
+	local threshold = PlazaFinish.deck(
 		geometry,
 		"Lift Approach",
-		Vector3.new(14, 1.35, 12),
 		front * CFrame.new(0, -0.49, -13.5),
-		Enum.Material.Brick,
-		Color3.fromRGB(156, 116, 97),
-		true
-	)
-	threshold:SetAttribute("MapWalkway", true)
-	Build.ring(
-		geometry,
-		"Lift Threshold",
-		base + Vector3.yAxis * 0.15,
-		7.2,
-		12,
-		0.55,
-		0.1,
-		Enum.Material.Neon,
+		Vector3.new(14, 1.35, 12),
 		color
 	)
+	threshold:SetAttribute("MapWalkway", true)
+	Visuals.place(geometry, "lift_threshold_inlay", front * CFrame.new(0, 0.15, 0), {
+		name = "Lift Threshold",
+		material = Enum.Material.Neon,
+		color = color,
+		fallbackShape = "RingY",
+	})
 	Build.sign(geometry, "Lift Destination", front * CFrame.new(0, 17, 0.3), 14, 2.4, text, color)
 	return toward
 end
@@ -257,29 +158,36 @@ function FloorPlazas.lift(
 	local shaftModel =
 		Build.model(floorGeometry[from], "Lift Shaft", Enum.ModelStreamingMode.Persistent)
 	shaftModel:SetAttribute("MapLift", from)
-	local shaft = Build.disc(
-		shaftModel,
-		"Lift Column",
-		base:Lerp(destination, 0.5),
-		4.6,
-		destination.Y - base.Y,
-		Enum.Material.Neon,
-		upper.color
-	)
-	shaft.Transparency = 0.89
-	for _, side in { -1, 1 } do
-		local rail = Build.part(
-			shaftModel,
-			"Lift Guide",
-			Vector3.new(0.18, destination.Y - base.Y, 0.18),
-			CFrame.new(
-				base:Lerp(destination, 0.5)
-					+ Layout.liftInward[from]:Cross(Vector3.yAxis) * (side * 5.15)
-			),
-			Enum.Material.Neon,
-			upper.color
-		)
-		rail.Transparency = 0.30
+	local midpoint = base:Lerp(destination, 0.5)
+	local height = destination.Y - base.Y
+	local across = Layout.liftInward[from]:Cross(Vector3.yAxis)
+	-- Culling follows the player's current floor. Both floors need the full shaft
+	-- while the player is travelling, even though only one set hydrates at a time.
+	for _, floor in { from, to } do
+		Visuals.place(shaftModel, "lift_column_beam", CFrame.new(midpoint), {
+			name = "Lift Column",
+			floor = floor,
+			scale = Vector3.new(4.6, height, 4.6),
+			material = Enum.Material.Neon,
+			color = upper.color,
+			transparency = 0.89,
+			fallbackShape = "CylinderY",
+		})
+		for _, side in { -1, 1 } do
+			Visuals.place(
+				shaftModel,
+				"lift_column_beam",
+				CFrame.new(midpoint + across * (side * 5.15)),
+				{
+					name = "Lift Guide",
+					floor = floor,
+					scale = Vector3.new(0.09, height, 0.09),
+					material = Enum.Material.Neon,
+					color = upper.color,
+					transparency = 0.30,
+				}
+			)
+		end
 	end
 end
 

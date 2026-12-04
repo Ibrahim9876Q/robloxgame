@@ -233,7 +233,7 @@ function Build.sign(
 	surface.Face = Enum.NormalId.Front
 	surface.CanvasSize = Vector2.new(750, 156)
 	surface.LightInfluence = 0
-	surface.MaxDistance = 300
+	surface.MaxDistance = 0
 	surface.Parent = panel
 
 	local label = Instance.new("TextLabel")

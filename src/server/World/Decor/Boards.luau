@@ -336,7 +336,9 @@ function Boards.frame(
 			signStone:Lerp(district.paint, 0.42)
 		)
 	end
-	emblem(assert(shield, "Board crest was not built"), district, accent)
+	local crest = assert(shield, "Board crest was not built")
+	moving.PrimaryPart = crest
+	emblem(crest, district, accent)
 
 	local plinth = Geometry.model("BoardPlinth", frame)
 	local retainingFoot = face:FindFirstChild("Board Retaining Foot")
@@ -377,6 +379,7 @@ function Boards.frame(
 
 	local animate: Model
 	if board:IsA("Model") then
+		board.PrimaryPart = face
 		moving.Parent = face
 		animate = board
 	else

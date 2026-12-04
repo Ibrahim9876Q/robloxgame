@@ -18,8 +18,8 @@ local world = fixture.services.Workspace.World
 local decor = assert(world:FindFirstChild("Decor"))
 assert(world:GetAttribute("GroundMode") == "Mesh", world:GetAttribute("GroundFallbackReason"))
 assert(decor:GetAttribute("DistrictLandmarks") >= 14, "A district lost its landmark")
-local parts, treeCount, boards, plinths, map, visuals, colliders, mapFallback =
-	0, 0, 0, 0, 0, 0, 0, 0
+local parts, treeCount, boards, plinths, map, visuals, colliders, mapFallback, liftBeams =
+	0, 0, 0, 0, 0, 0, 0, 0, 0
 
 for _, item in world:GetDescendants() do
 	if item:IsA("BasePart") then
@@ -31,13 +31,22 @@ for _, item in world:GetDescendants() do
 		assert(item:IsA("Part") and item.Anchored and item.Transparency == 1)
 		assert(not item.CanTouch and not item.CastShadow and tags:HasTag(item, "BakedMeshVisual"))
 		assert(item.CFrame and item.Size.X > 0 and item.Size.Y > 0 and item.Size.Z > 0)
-		assert(item.Color and item.Material and item:GetAttribute("BakedTransparency") == 0)
+		local visualTransparency = item:GetAttribute("BakedTransparency")
+		assert(item.Color and item.Material)
+		assert(
+			type(visualTransparency) == "number"
+				and visualTransparency >= 0
+				and visualTransparency <= 1
+		)
 		assert(type(item:GetAttribute("BakedDoubleSided")) == "boolean")
 		local group, module = key:match("^([%w_]+)/([%w_]+)$")
 		assert(group and module and packedData[group]:FindFirstChild(module), key)
 		if group == "map" then
 			map += 1
 			assert(item:GetAttribute("Floor") and not item.CanCollide and not item.CanQuery)
+		elseif key == "props12/lift_column_beam" and item.Name == "Lift Column" then
+			liftBeams += 1
+			assert(visualTransparency == 0.89, "Lift beam lost its authored transparency")
 		elseif item.Name == "Stationary Footing" then
 			plinths += 1
 			assert(not item:FindFirstAncestor("BoardFrame"))
@@ -88,6 +97,9 @@ assert(
 )
 assert(parts <= 9000 and map == 19 and mapFallback > 0 and colliders >= 28)
 assert(treeCount >= 60 and boards >= 48 and plinths == boards)
+if packedData:FindFirstChild("props12") then
+	assert(liftBeams == 4, "Missing a baked lift column on a floor")
+end
 print(
 	string.format(
 		"Server mesh placement: %d parts, %d tagged visuals, %d trees, %d frames, %d map pieces, zero server bakes",

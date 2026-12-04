@@ -51,7 +51,10 @@ function Paving.collect(world: Instance, footingsOnly: boolean?): Surfaces
 	local geometry = assert(world:FindFirstChild("Geometry"))
 	local surfaces: Surfaces = {}
 	for _, part in world:GetDescendants() do
-		if not part:IsA("Part") or part.Transparency >= 1 then
+		if
+			not part:IsA("Part")
+			or (part.Transparency >= 1 and part:GetAttribute("MapPathCollider") ~= true)
+		then
 			continue
 		end
 		local cap = graded[part.Name] == true

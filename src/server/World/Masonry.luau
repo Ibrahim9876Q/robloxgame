@@ -2,6 +2,7 @@
 
 local Build = require(script.Parent.Build)
 local FieldPaving = require(script.Parent.FieldPaving)
+local SurfaceArt = require(script.Parent.SurfaceArt)
 local Surfaces = require(script.Parent.Surfaces)
 
 local Masonry = {}
@@ -47,17 +48,17 @@ function Masonry.field(
 		width + 0.3,
 		2.6,
 		if pale then Enum.Material.Slate else Enum.Material.Concrete,
-		if pale then Build.slate else Build.ash,
+		if pale then Color3.fromRGB(11, 18, 32) else Build.ash,
 		id
 	)
 	-- The lower apron bridges the voxel clearance at the field edge.
-	Build.part(
+	local apron = Build.part(
 		parent,
 		"Field Apron",
 		Vector3.new(width + 7.6, 3.8, width + 7.6),
 		foundation.CFrame * CFrame.new(0, -0.89, 0),
 		Enum.Material.Basalt,
-		Build.charcoal,
+		if pale then Color3.fromRGB(12, 18, 30) else Build.charcoal,
 		true
 	)
 	local anchor = Build.anchor(
@@ -68,6 +69,17 @@ function Masonry.field(
 	)
 	anchor:SetAttribute("FieldId", id)
 	FieldPaving.decorate(parent, id, center, width, accent)
+	local fallback: { BasePart } = { foundation, apron }
+	for _, detail in parent:GetChildren() do
+		if
+			detail:IsA("BasePart")
+			and detail.Transparency < 1
+			and (detail.Name == "Basalt Curb" or detail.Name == "Honed Plot Tile")
+		then
+			table.insert(fallback, detail)
+		end
+	end
+	SurfaceArt.mount(parent, id, CFrame.new(center), nil, nil, fallback)
 end
 
 function Masonry.board(

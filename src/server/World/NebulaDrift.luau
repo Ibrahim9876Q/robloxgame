@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local Layout = require(script.Parent.Layout)
+local SurfaceArt = require(script.Parent.SurfaceArt)
 
 local Nebula = {}
 
@@ -21,14 +22,22 @@ function Nebula.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 	local top = high - level + 0.08
 	local depth = high - low + 0.73
 	local field = Ground.at(island, -45, top, -14)
-	Build.part(
+	local paving = Build.part(
 		parent,
 		"Drift Basin",
 		Vector3.new(62, depth, 80),
 		island.frame * CFrame.new(-45, top - depth / 2, -14),
-		Enum.Material.Marble,
-		Color3.fromRGB(140, 95, 163),
+		Enum.Material.Slate,
+		Color3.fromRGB(28, 31, 51),
 		true
+	)
+	SurfaceArt.mount(
+		parent,
+		"nebula_field",
+		CFrame.new(field) * island.frame.Rotation,
+		nil,
+		nil,
+		{ paving }
 	)
 	if top > 0.6 then
 		Build.part(
@@ -42,34 +51,6 @@ function Nebula.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 		)
 	end
 	Ground.field(ctx, island, "nebula_field", field, Vector2.new(62, 80))
-	for _, x in { -76, -14 } do
-		Build.stroke(
-			parent,
-			"Nebula Survey Line",
-			Ground.at(island, x, top + 0.06, -54),
-			Ground.at(island, x, top + 0.06, 26),
-			0.24,
-			0.1,
-			Enum.Material.Neon,
-			island.accent
-		)
-	end
-	for _, z in { -52, -36, -20, -4, 12, 24 } do
-		for _, side in { -1, 1 } do
-			local x = -45 + side * 26
-			Build.stroke(
-				parent,
-				"Drift Survey Etching",
-				Ground.at(island, x, top + 0.075, z),
-				Ground.at(island, x - side * 5.2, top + 0.075, z - 2.9),
-				0.22,
-				0.055,
-				Enum.Material.Neon,
-				island.accent:Lerp(Build.bone, 0.32)
-			).Transparency =
-				0.39
-		end
-	end
 
 	local rng = Random.new(7739)
 	for index = 1, 13 do

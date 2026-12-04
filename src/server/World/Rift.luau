@@ -2,8 +2,8 @@
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
-local ModelKit = require(script.Parent.ModelKit)
 local Props = require(script.Parent.Props)
+local Visuals = require(script.Parent.PropVisuals)
 
 local Rift = {}
 
@@ -13,46 +13,21 @@ function Rift.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 	local center = Ground.at(island, 0, 0, -20)
 	local frame = CFrame.new(center) * island.frame.Rotation * CFrame.Angles(0, math.pi, 0)
 	local axis = frame * CFrame.new(0, 10.8, 0)
-	local portal = ModelKit.place("RingPortal", frame, 1.35)
-	if portal then
-		ModelKit.tint(portal, color, Color3.fromRGB(112, 67, 221))
-		portal.Parent = parent
-	else
-		for index = 0, 15 do
-			local angle = index * math.pi / 8
-			local spoke = axis * CFrame.Angles(0, 0, angle)
-			Build.part(
-				parent,
-				"Rift Segment",
-				Vector3.new(4.55, 1.65, 2.4),
-				spoke * CFrame.new(0, 9.75, 0),
-				Enum.Material.Basalt,
-				Build.charcoal
-			)
-			Build.part(
-				parent,
-				"Rift Rune",
-				Vector3.new(3.1, 0.48, 0.26),
-				spoke * CFrame.new(0, 9.75, -1.25),
-				Enum.Material.Neon,
-				if index % 4 == 0 then Color3.fromRGB(132, 172, 255) else color
-			)
-		end
-	end
+	Props.portalRing(parent, frame, 1.35, color)
 	for index, diameter in { 17.0, 13.6, 8.3 } do
-		local dial = Build.part(
+		Props.portalHorizon(
 			parent,
-			"Event Horizon",
-			Vector3.new(0.25, diameter, diameter),
-			axis * CFrame.new(0, 0, -index * 0.43) * CFrame.Angles(0, math.pi / 2, 0),
-			if index == 3 then Enum.Material.SmoothPlastic else Enum.Material.Neon,
-			if index == 3 then Build.black else color:Lerp(Build.black, index * 0.29)
+			axis * CFrame.new(0, 0, -index * 0.43),
+			diameter,
+			0.25,
+			if index == 3 then Build.black else color:Lerp(Build.black, index * 0.29),
+			index < 3,
+			if index == 1 then 0.22 else nil
 		)
-		dial.Shape = Enum.PartType.Cylinder
-		dial.Transparency = if index == 1 then 0.22 else 0
 	end
+	local group = "Rift Approach"
 	for step = 1, 4 do
-		Build.part(
+		local collider = Build.part(
 			parent,
 			"Portal Approach Step",
 			Vector3.new(18, step * 0.42, 19 - step * 3),
@@ -61,15 +36,20 @@ function Rift.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 			Build.slate,
 			true
 		)
-		Build.part(
-			parent,
-			"Approach Step Inlay",
-			Vector3.new(17.25, 0.08, 0.13),
-			frame * CFrame.new(0, step * 0.42 + 0.025, -7.3 + step * 2),
-			Enum.Material.Neon,
-			color
-		)
+		collider.CastShadow = false
+		Visuals.fallback(collider, group)
 	end
+	Visuals.place(parent, "rift_stairs", frame, {
+		name = "Carved Rift Approach",
+		fallbackShape = "None",
+		fallbackGroup = group,
+	})
+	Visuals.place(parent, "rift_stairs_inlay", frame, {
+		name = "Rift Approach Engraving",
+		material = Enum.Material.Neon,
+		color = color,
+		fallbackShape = "None",
+	})
 	local glow =
 		Build.anchor(parent, "Rift Light Socket", Vector3.one, frame * CFrame.new(0, 10, -2))
 	Build.pointLight(glow, color, 29, 1.65)

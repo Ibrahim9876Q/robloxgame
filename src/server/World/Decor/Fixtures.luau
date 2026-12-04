@@ -2,6 +2,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 
+local Visuals = require(script.Parent.Parent.PropVisuals)
 local Geometry = require(script.Parent.Geometry)
 local Themes = require(script.Parent.Themes)
 
@@ -12,7 +13,7 @@ local stone = Enum.Material.Slate
 local metal = Enum.Material.Metal
 local wood = Enum.Material.Wood
 local neon = Enum.Material.Neon
-local white = Color3.fromRGB(247, 239, 226)
+local porcelain = Color3.fromRGB(247, 239, 226)
 
 local part = Geometry.partAt
 
@@ -137,79 +138,53 @@ function Fixtures.gate(model: Model, frame: CFrame, theme: Theme)
 	part(model, frame, "Roof Inlay", V(12.4, 0.17, 0.17), V(0, 10.43, -0.85), neon, theme.tip)
 end
 
+local function buriedFooting(
+	model: Model,
+	frame: CFrame,
+	size: Vector3,
+	position: Vector3,
+	cylinder: boolean?
+)
+	local footing = Geometry.foundationAt(
+		model,
+		frame,
+		"Foundation Anchor",
+		size,
+		position,
+		stone,
+		porcelain,
+		if cylinder then CFrame.Angles(0, 0, math.pi / 2) else nil,
+		if cylinder then Enum.PartType.Cylinder else nil
+	)
+	footing.Transparency = 1
+end
+
 function Fixtures.fence(model: Model, frame: CFrame, theme: Theme)
 	for _, side in { -1, 1 } do
-		Geometry.foundationAt(
-			model,
-			frame,
-			"Rail Post",
-			V(0.55, 2.8, 0.65),
-			V(side * 3.12, 1.27, 0),
-			wood,
-			theme.paint
-		)
+		buriedFooting(model, frame, V(0.55, 2.8, 0.65), V(side * 3.12, 1.27, 0))
 	end
-	for _, height in { 1.05, 2.15 } do
-		part(model, frame, "Wooden Rail", V(7.22, 0.29, 0.35), V(0, height, 0), wood, theme.paint)
-	end
+	Visuals.place(model, "fence", frame, {
+		name = "Cut Timber Fence",
+		color = porcelain:Lerp(theme.paint, 0.45),
+		fallbackColor = theme.paint,
+	})
 end
 
 function Fixtures.wall(model: Model, frame: CFrame, theme: Theme)
-	Geometry.foundationAt(
-		model,
-		frame,
-		"Wall Base",
-		V(7.4, 1.52, 1.42),
-		V(0, 0.66, 0),
-		stone,
-		theme.stone
-	)
-	part(
-		model,
-		frame,
-		"Stone Coping",
-		V(7.68, 0.38, 1.7),
-		V(0, 1.48, 0),
-		stone,
-		theme.stone:Lerp(white, 0.27)
-	)
-	for _, side in { -1, 1 } do
-		part(
-			model,
-			frame,
-			"Buttress",
-			V(0.84, 1.99, 1.91),
-			V(side * 3.1, 0.89, 0),
-			stone,
-			theme.paint
-		)
-	end
-	part(model, frame, "Coping Inlay", V(4.95, 0.10, 0.12), V(0, 1.5, -0.89), neon, theme.glow)
+	buriedFooting(model, frame, V(7.4, 1.52, 1.42), V(0, 0.66, 0))
+	Visuals.place(model, "wall", frame, {
+		name = "Coursed Stone Wall",
+		color = porcelain:Lerp(theme.stone, 0.35),
+		fallbackColor = theme.stone,
+	})
 end
 
 function Fixtures.stairs(model: Model, frame: CFrame, theme: Theme)
-	for index = 1, 3 do
-		part(
-			model,
-			frame,
-			"Terrace Edging",
-			V(5.65, index * 0.32 + 0.2, 1.22),
-			V(0, index * 0.16 - 0.1, index * 1.2 - 2.35),
-			stone,
-			theme.stone:Lerp(white, 0.05 + index * 0.05)
-		)
-	end
-	for _, side in { -1, 1 } do
-		part(
-			model,
-			frame,
-			"Stair Cheek",
-			V(0.45, 0.72, 3.76),
-			V(side * 2.91, 0.31, 0),
-			stone,
-			theme.paint
-		)
-	end
+	Visuals.place(model, "stairs", frame, {
+		name = "Carved Terrace Edging",
+		color = porcelain:Lerp(theme.stone, 0.35),
+		fallbackColor = theme.stone,
+	})
 end
 
 function Fixtures.bench(model: Model, frame: CFrame, theme: Theme)
@@ -238,70 +213,31 @@ function Fixtures.bench(model: Model, frame: CFrame, theme: Theme)
 end
 
 function Fixtures.crate(model: Model, frame: CFrame, theme: Theme)
-	local color = theme.bark:Lerp(theme.paint, 0.47)
-	Geometry.foundationAt(
-		model,
-		frame,
-		"Cargo Box",
-		V(2.91, 2.47, 2.75),
-		V(-0.56, 1.16, 0.06),
-		wood,
-		color
-	)
-	part(model, frame, "Box Lid", V(3.01, 0.26, 2.91), V(-0.56, 2.45, 0.06), wood, theme.paint)
-	for _, side in { -1, 1 } do
-		part(
-			model,
-			frame,
-			"Cargo Strap",
-			V(0.21, 2.22, 0.16),
-			V(-0.56 + side * 1.02, 1.25, -1.34),
-			metal,
-			theme.stone
-		)
-	end
-	Geometry.foundationAt(
-		model,
-		frame,
-		"Supply Case",
-		V(1.71, 1.43, 1.68),
-		V(1.61, 0.66, 0.41),
-		wood,
-		color,
-		CFrame.Angles(0, -0.22, 0)
-	)
+	buriedFooting(model, frame, V(2.91, 2.47, 2.75), V(-0.56, 1.16, 0.06))
+	buriedFooting(model, frame, V(1.71, 1.43, 1.68), V(1.61, 0.66, 0.41))
+	Visuals.place(model, "crate", frame, {
+		name = "Reinforced Cargo Cases",
+		color = porcelain:Lerp(theme.paint, 0.36),
+		fallbackColor = theme.paint,
+	})
 end
 
 function Fixtures.barrels(model: Model, frame: CFrame, theme: Theme)
-	local upright = CFrame.Angles(0, 0, math.pi / 2)
 	for _, side in { -1, 1 } do
 		local size = if side == -1 then 1 else 0.7
-		local center = V(side * 1.08, 1.17 * size, side * 0.27)
-		Geometry.foundationAt(
+		buriedFooting(
 			model,
 			frame,
-			"Cask",
 			V(2.52, 2.23, 2.23) * size,
-			center,
-			wood,
-			theme.bark:Lerp(theme.paint, 0.4),
-			upright,
-			Enum.PartType.Cylinder
+			V(side * 1.08, 1.17 * size, side * 0.27),
+			true
 		)
-		for _, band in { -1, 1 } do
-			part(
-				model,
-				frame,
-				"Cask Hoop",
-				V(0.16, 2.31, 2.31) * size,
-				center + V(0, band * 0.76 * size, 0),
-				metal,
-				theme.stone,
-				upright,
-				Enum.PartType.Cylinder
-			)
-		end
 	end
+	Visuals.place(model, "barrels", frame, {
+		name = "Cask Pair",
+		color = porcelain:Lerp(theme.paint, 0.35),
+		fallbackColor = theme.paint,
+	})
 end
 
 function Fixtures.banner(model: Model, frame: CFrame, theme: Theme)

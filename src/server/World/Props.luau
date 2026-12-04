@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
 local ModelKit = require(script.Parent.ModelKit)
+local Visuals = require(script.Parent.PropVisuals)
 
 local Props = {}
 
@@ -53,26 +54,13 @@ function Props.shard(
 	frame: CFrame,
 	material: Enum.Material,
 	color: Color3
-): (Part, WedgePart)
-	local pose = CFrame.new(position) * frame
-	local tip = pose * CFrame.new(0, height * 0.77, 0)
-	local prism = Build.part(
-		parent,
-		"Crystal Prism",
-		Vector3.new(width, height * 0.74, width),
-		pose * CFrame.new(0, height * 0.37, 0),
-		material,
-		color
-	)
-	local facet = Build.wedge(
-		parent,
-		"Crystal Facet",
-		Vector3.new(width, height * 0.26, width),
-		tip * CFrame.new(0, height * 0.1, 0),
-		material,
-		color
-	)
-	return prism, facet
+): Part
+	return Visuals.place(parent, "shard", CFrame.new(position) * frame, {
+		name = "Cut Crystal",
+		scale = Vector3.new(width / 0.8, height / 1.0375, width / 0.9),
+		material = material,
+		color = color,
+	})
 end
 
 function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boolean?)
@@ -84,64 +72,98 @@ function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boo
 	model:SetAttribute("MapProp", true)
 	local spread = math.max(accent.R, accent.G, accent.B) - math.min(accent.R, accent.G, accent.B)
 	local glow = if spread < 0.14 then Color3.fromRGB(255, 206, 135) else accent
-	local stone = Color3.fromRGB(99, 78, 87):Lerp(accent, 0.22)
-	local paint = Color3.fromRGB(142, 68, 70):Lerp(accent, 0.32)
-	local cap = CFrame.Angles(0, math.pi / 4, 0)
-	Build.part(
-		model,
-		"Lantern Foot",
-		Vector3.new(1.58, 0.38, 1.58),
-		frame * CFrame.new(0, 0.16, 0) * cap,
-		Enum.Material.Slate,
-		stone
-	)
-	Build.part(
-		model,
-		"Lantern Post",
-		Vector3.new(0.49, 2.24, 0.49),
-		frame * CFrame.new(0, 1.38, 0),
-		Enum.Material.Wood,
-		paint
-	)
-	Build.part(
-		model,
-		"Lantern Seat",
-		Vector3.new(1.35, 0.24, 1.35),
-		frame * CFrame.new(0, 2.56, 0) * cap,
-		Enum.Material.Slate,
-		stone
-	)
-	local lamp = Build.part(
-		model,
-		"Lantern Glass",
-		Vector3.new(0.78, 0.94, 0.78),
-		frame * CFrame.new(0, 3.07, 0) * cap,
-		Enum.Material.Neon,
-		glow
-	)
-	CollectionService:AddTag(lamp, "FxLantern")
-	for _, side in { -1, 1 } do
-		Build.part(
+	local group = "Lantern " .. tostring(base)
+	local finish = Color3.fromRGB(99, 78, 87):Lerp(accent, 0.22)
+	for _, proxy in
+		{
+			{ name = "Lantern Base Proxy", size = Vector3.new(1.6, 0.36, 1.6), y = 0.16 },
+			{ name = "Lantern Post Proxy", size = Vector3.new(0.49, 2.26, 0.49), y = 1.4 },
+			{ name = "Lantern Hood Proxy", size = Vector3.new(1.65, 0.46, 1.50), y = 3.71 },
+		}
+	do
+		local part = Build.part(
 			model,
-			"Lantern Guard",
-			Vector3.new(0.14, 1.07, 0.15),
-			frame * CFrame.new(side * 0.50, 3.1, 0),
-			Enum.Material.Metal,
-			paint
+			proxy.name,
+			proxy.size,
+			frame * CFrame.new(0, proxy.y, 0),
+			Enum.Material.Slate,
+			finish
 		)
+		Visuals.fallback(part, group)
 	end
-	Build.wedge(
-		model,
-		"Lantern Hood",
-		Vector3.new(1.67, 0.57, 1.44),
-		frame * CFrame.new(0, 3.78, 0) * cap,
-		Enum.Material.Wood,
-		paint
-	)
+	Visuals.place(model, "lantern", frame, {
+		name = "Caged Lantern Post",
+		color = Color3.fromRGB(245, 223, 208):Lerp(accent, 0.12),
+		fallbackGroup = group,
+		fallbackShape = "None",
+	})
+	local lamp = Visuals.place(model, "lantern_glass", frame, {
+		name = "Lantern Glass",
+		material = Enum.Material.Neon,
+		color = glow,
+	})
+	CollectionService:AddTag(lamp, "FxLantern")
 	if lit then
 		Build.pointLight(lamp, glow, 21, 1.7)
 	end
 	model.Parent = parent
+end
+
+function Props.arrivalSeal(parent: Instance, center: Vector3, accent: Color3)
+	local frame = CFrame.new(center)
+	Visuals.place(parent, "arrival_seal", frame, {
+		name = "Arrival Seal",
+		fallbackShape = "RingY",
+		fallbackColor = Build.slate,
+	})
+	Visuals.place(parent, "arrival_seal_inlay", frame, {
+		name = "Arrival Seal Engraving",
+		material = Enum.Material.Neon,
+		color = accent,
+		fallbackShape = "RingY",
+	})
+end
+
+function Props.portalRing(
+	parent: Instance,
+	frame: CFrame,
+	scale: number,
+	accent: Color3,
+	prismatic: boolean?
+)
+	Visuals.place(parent, "lift_portal", frame, {
+		name = "Carved Portal Ring",
+		scale = scale,
+		fallbackColor = Build.charcoal,
+		fallbackShape = "RingZ",
+	})
+	Visuals.place(parent, if prismatic then "tree_portal_inlay" else "lift_portal_inlay", frame, {
+		name = "Portal Engraving",
+		scale = scale,
+		material = Enum.Material.Neon,
+		color = if prismatic then nil else accent,
+		fallbackColor = accent,
+		fallbackShape = "RingZ",
+	})
+end
+
+function Props.portalHorizon(
+	parent: Instance,
+	frame: CFrame,
+	diameter: number,
+	depth: number,
+	color: Color3,
+	glowing: boolean,
+	transparency: number?
+)
+	Visuals.place(parent, "portal_horizon", frame * CFrame.Angles(-math.pi / 2, 0, 0), {
+		name = "Event Horizon",
+		scale = Vector3.new(diameter, depth / 1.0125, diameter),
+		material = if glowing then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+		color = color,
+		transparency = transparency,
+		fallbackShape = "CylinderY",
+	})
 end
 
 function Props.pier(
@@ -151,59 +173,16 @@ function Props.pier(
 	width: number,
 	broken: boolean?
 )
-	Build.part(
-		parent,
-		"Pier Footing",
-		Vector3.new(width * 1.48, 0.55, width * 1.52),
-		frame * CFrame.new(0, 0.275, 0),
-		Enum.Material.Basalt,
-		Build.black
-	)
-	Build.part(
-		parent,
-		"Pier Base",
-		Vector3.new(width * 1.2, 0.52, width * 1.22),
-		frame * CFrame.new(0, 0.81, 0),
-		Enum.Material.Slate,
-		Build.slate
-	)
-	Build.part(
-		parent,
-		"Pier Shaft",
-		Vector3.new(width, height - 1, width),
-		frame * CFrame.new(0, height / 2 + 0.5, 0),
-		Enum.Material.Slate,
-		Build.slate
-	)
-	for _, side in { -1, 1 } do
-		Build.part(
-			parent,
-			"Chiselled Flute",
-			Vector3.new(width * 0.13, height - 1.5, 0.055),
-			frame * CFrame.new(side * width * 0.29, height / 2 + 0.5, -width / 2 - 0.02),
-			Enum.Material.Basalt,
-			Build.black
-		)
-	end
-	if broken then
-		Build.wedge(
-			parent,
-			"Fractured Capital",
-			Vector3.new(width, width * 0.66, width),
-			frame * CFrame.new(0, height + width * 0.33, 0),
-			Enum.Material.Basalt,
-			Build.ash
-		)
-	else
-		Build.part(
-			parent,
-			"Pier Capital",
-			Vector3.new(width * 1.35, 0.6, width * 1.35),
-			frame * CFrame.new(0, height, 0),
-			Enum.Material.Basalt,
-			Build.ash
-		)
-	end
+	local cap = if broken then width * 0.66 else 0.3
+	Visuals.place(parent, if broken then "broken_pier" else "pier", frame, {
+		name = if broken then "Fractured Pier" else "Fluted Pier",
+		scale = Vector3.new(
+			width / 1.85,
+			(height + cap) / (if broken then 9.25 else 8.3),
+			width / 1.85
+		),
+		fallbackColor = Build.slate,
+	})
 end
 
 function Props.arch(
@@ -214,32 +193,21 @@ function Props.arch(
 	size: number,
 	accent: Color3?
 )
-	for _, side in { -1, 1 } do
-		Props.pier(parent, frame * CFrame.new(side * span, 0, 0), spring, size)
-	end
-	for index = 0, 10 do
-		local angle = math.pi * (index + 0.5) / 11
-		local block = frame
-			* CFrame.new(math.cos(angle) * span, spring + math.sin(angle) * span * 0.68, 0)
-			* CFrame.Angles(0, 0, angle - math.pi / 2)
-		Build.part(
-			parent,
-			"Voussoir",
-			Vector3.new(span * 0.29, size, size * 1.1),
-			block,
-			Enum.Material.Slate,
-			if index % 3 == 0 then Build.ash else Build.slate
-		)
-		if accent then
-			Build.part(
-				parent,
-				"Arch Inlay",
-				Vector3.new(span * 0.18, 0.18, 0.11),
-				block * CFrame.new(0, 0.25, -size * 0.57),
-				Enum.Material.Neon,
-				accent
-			)
-		end
+	local scale = Vector3.new(span / 9.5, (spring + span * 0.68 + size * 0.44) / 19.2, size / 1.65)
+	Visuals.place(parent, "shrine_arch", frame, {
+		name = "Shrine Arch",
+		scale = scale,
+		fallbackColor = Build.slate,
+		fallbackShape = "RingZ",
+	})
+	if accent then
+		Visuals.place(parent, "shrine_arch_inlay", frame, {
+			name = "Shrine Arch Engraving",
+			scale = scale,
+			material = Enum.Material.Neon,
+			color = accent,
+			fallbackShape = "None",
+		})
 	end
 end
 

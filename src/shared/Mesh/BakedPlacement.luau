@@ -5,6 +5,9 @@ local Bounds: { [string]: { number } } = require(script.Parent.WorldMeshBounds)
 
 local Placement = {}
 Placement.tag = "BakedMeshVisual"
+Placement.fallbackTag = "BakedMeshFallback"
+
+export type FallbackShape = "None" | "RingY" | "RingZ" | "CylinderY"
 
 export type Props = {
 	name: string?,
@@ -13,8 +16,12 @@ export type Props = {
 	scale: (number | Vector3)?,
 	size: Vector3?,
 	floor: number?,
+	floorWide: boolean?,
 	color: Color3?,
 	fallbackColor: Color3?,
+	fallbackShape: FallbackShape?,
+	fallbackGroup: string?,
+	allowOrigin: boolean?,
 	material: Enum.Material?,
 	transparency: number?,
 	doubleSided: boolean?,
@@ -48,6 +55,10 @@ function Placement.place(key: string, props: Props?): Part?
 		or (if bounds[10] == 1 then Enum.Material.Neon else Enum.Material.SmoothPlastic)
 	part:SetAttribute("BakedMesh", key)
 	part:SetAttribute("BakedFallbackColor", options.fallbackColor)
+	part:SetAttribute("BakedFallbackShape", options.fallbackShape)
+	part:SetAttribute("BakedFallbackGroup", options.fallbackGroup)
+	part:SetAttribute("BakedAllowOrigin", if options.allowOrigin then true else nil)
+	part:SetAttribute("BakedFloorWide", if options.floorWide then true else nil)
 	part:SetAttribute("BakedTransparency", options.transparency or 0)
 	part:SetAttribute("BakedDoubleSided", options.doubleSided == true)
 	part:SetAttribute("BakedCastShadow", options.castShadow == true)
@@ -55,6 +66,12 @@ function Placement.place(key: string, props: Props?): Part?
 	CollectionService:AddTag(part, Placement.tag)
 	part.Parent = options.parent
 	return part
+end
+
+function Placement.fallback(part: BasePart, group: string, visibleTransparency: number?)
+	part:SetAttribute("BakedFallbackGroup", group)
+	part:SetAttribute("BakedFallbackVisibleTransparency", visibleTransparency)
+	CollectionService:AddTag(part, Placement.fallbackTag)
 end
 
 return Placement

@@ -11,12 +11,12 @@
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BigNum = require(Shared.Util.BigNum)
-local Formulas = require(Shared.Formulas)
 local RuneFormulas = require(Shared.RuneFormulas)
 local Types = require(Shared.Types)
 local Catalog = require(script.Parent.RuneCatalog)
 local Gui = require(script.Parent.Components.Gui)
 local Kit = require(script.Parent.Kit)
+local Glyphs = require(script.Parent.Kit.Glyphs)
 local Milestone = require(script.Parent.Milestone)
 
 type Draw = (Types.ClientState) -> ()
@@ -250,18 +250,21 @@ function AltarPanels.new(parent: Frame, altar: Types.RuneAltarDef, right: boolea
 		Gui.frame(parent, "AltarPanel", UDim2.fromScale(0.98, 0.98), UDim2.fromScale(0.01, 0.01))
 	Gui.aspect(content, 12 / 9)
 	local draw = if right then milestonesView(content, altar) else statsView(content, altar)
-	if right then
-		return function(state)
-			local open = Formulas.altarUnlocked(state.data, altar.id)
-			content.Visible = open
-			if open then
-				draw(state)
-			end
-		end
+	if altar.requirement.kind == "free" then
+		return draw
 	end
 	local locked =
 		plate(parent, "LockedAltar", UDim2.fromScale(0.98, 0.466), UDim2.fromScale(0.01, 0.27))
-	line(locked, string.upper(altar.name), 0.075, 0.24, altar.color)
+	local title = line(locked, string.upper(altar.name), 0.075, 0.24, altar.color)
+	title.Size = UDim2.fromScale(0.73, 0.24)
+	title.Position = UDim2.fromScale(0.205, 0.075)
+	Glyphs.draw(
+		locked,
+		"locked",
+		UDim2.fromScale(0.15, 0.28),
+		UDim2.fromScale(0.035, 0.055),
+		YELLOW
+	)
 	rule(locked, 0.36, Color3.fromRGB(60, 62, 59))
 	line(locked, string.upper(Milestone.label(altar.requirement)), 0.43, 0.20, WHITE)
 	local progress = line(locked, "", 0.68, 0.18, altar.color)

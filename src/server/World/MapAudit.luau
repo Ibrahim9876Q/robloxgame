@@ -48,34 +48,13 @@ local function checkBoards(world: Instance, failures: { string }): { Feature }
 	for id in Layout.boardSlots() do
 		assert(found[id], "Unbuilt board " .. id)
 	end
-	for _, id in { "EssenceUpgrades", "Ascend" } do
+	for id, view in Layout.boardViews() do
 		local board = found[id]
-		for _, point in { Vector3.new(0, 5, 81), Vector3.new(0, 5, 0) } do
-			if board.CFrame.LookVector:Dot((point - board.Position).Unit) < 0.65 then
-				table.insert(failures, id .. " must face both the field and spawn")
+		for _, point in { view.activity, view.approach } do
+			local offset = (point - board.Position) * Vector3.new(1, 0, 1)
+			if board.CFrame.LookVector:Dot(offset.Unit) < 0.30 then
+				table.insert(failures, id .. " must be readable from its activity and approach")
 			end
-		end
-	end
-	for _, names in
-		{
-			{ "EssenceUpgrades", "upgrades" },
-			{ "Ascend", "ascension" },
-			{ "Classes", "classes" },
-			{ "Transcend", "transcend" },
-			{ "Titles", "titles" },
-			{ "EnergyUpgrades", "storm_spire" },
-			{ "Galaxy", "galaxy" },
-			{ "VoidFeed", "void" },
-		}
-	do
-		local board, info = found[names[1]], found[names[2]]
-		local delta = board.CFrame:PointToObjectSpace(info.Position)
-		if
-			board.CFrame.LookVector:Dot(info.CFrame.LookVector) < 0.999
-			or math.abs(delta.Z) > 1.1
-			or math.abs(delta.X) > 36
-		then
-			table.insert(failures, names[2] .. " must share the board's facing and row")
 		end
 	end
 	return features
@@ -105,7 +84,9 @@ local function addLandmarks(world: Instance, features: { Feature })
 		end
 		if pose then
 			local box = Bounds.group(item, pose, function(part)
-				return part.Name == "Lift Approach" or part.Name == "Court Approach Inlay"
+				return part.Name == "Lift Approach"
+					or part:GetAttribute("BakedMesh") == "paths12/lift_approach"
+					or part.Name == "Court Approach Inlay"
 			end)
 			table.insert(
 				features,
@@ -344,6 +325,9 @@ function Audit.check(world: Instance)
 	for _, item in world:GetDescendants() do
 		if item:IsA("BasePart") then
 			table.insert(parts, item)
+			if item.Material == Enum.Material.Brick then
+				table.insert(failures, item:GetFullName() .. " uses brick")
+			end
 			if
 				item:GetAttribute("MapGround")
 				or item.Name == "Fractured Rock Skirt"

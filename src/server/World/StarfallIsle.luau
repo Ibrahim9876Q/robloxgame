@@ -3,34 +3,31 @@
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local Props = require(script.Parent.Props)
+local SurfaceArt = require(script.Parent.SurfaceArt)
 
 local Starfall = {}
 
 function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island)
 	local parent = island.geometry
 	local field = Ground.at(island, -46, 0.055, -42)
-	Build.part(
+	local paving = Build.part(
 		parent,
 		"Starfall Paving",
 		Vector3.new(64, 0.5, 47),
 		island.frame * CFrame.new(-46, -0.195, -42),
-		Enum.Material.Concrete,
-		Color3.fromRGB(154, 143, 131),
+		Enum.Material.Slate,
+		Color3.fromRGB(20, 30, 48),
 		true
 	)
+	SurfaceArt.mount(
+		parent,
+		"star_field",
+		CFrame.new(field) * island.frame.Rotation,
+		nil,
+		nil,
+		{ paving }
+	)
 	Ground.field(ctx, island, "star_field", field, Vector2.new(64, 47))
-	for _, x in { -77, -15 } do
-		Build.stroke(
-			parent,
-			"Star Field Guide",
-			Ground.at(island, x, 0.09, -64),
-			Ground.at(island, x, 0.09, -19),
-			0.22,
-			0.08,
-			Enum.Material.Neon,
-			island.accent
-		)
-	end
 	local dais = Ground.at(island, -43, 0.22, 8)
 	Build.disc(
 		parent,

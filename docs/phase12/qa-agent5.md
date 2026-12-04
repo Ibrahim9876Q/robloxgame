@@ -1,0 +1,20 @@
+# Phase 12 Studio QA for pathways, decks, and fields
+
+Play the integrated Rojo place with **Allow Mesh / Image APIs** enabled. Use the normal spawn, then use the existing `/devhelp`, `/unlockall`, and `/tp <zone>` commands for the other districts. Keep the mesh placement warnings visible in Output.
+
+| Check | Studio walkthrough and expected result | Blender preview |
+| --- | --- | --- |
+| Pale Hollow arrival | Look down from the arrival plaza, then walk through the south spoke, across the field, and out through the north spoke. Both spokes meet the midnight rim. The plaza has a thin rose seal, and the board courts have bevelled slate edges with narrow inlay. Watch the three contact lines while walking and rotating the camera. | [Pale aerial](../../build/screenshots/phase12/blender/agent5/01-pale-hollow-aerial.png) |
+| Pale essence contrast | Follow a real green orb across the center and along the edge at avatar height. Orbs pop against the glassy navy floor, the silver-blue flecks stay faint, and collisions and collection work across the entire 92-by-92 spawn area. Check that neither a glowing perimeter bar nor a pink tile pattern returns. | [Orb-level view](../../build/screenshots/phase12/blender/agent5/02-pale-field-orb-level.png) |
+| Curved paths and grades | Walk the Rune Sanctum and Aura Shrine approaches in both directions. Look side-on through each bend and walk each step without jumping. Inspect the narrower district paving at both joins. Check for gaps, flicker, terrain poking through, or avatar feet visibly floating. | [Rune curve](../../build/screenshots/phase12/blender/agent5/03-rune-causeway-sweep.png), [Low-angle stairs](../../build/screenshots/phase12/blender/agent5/04-rune-ribbon-low.png) |
+| Decks and thresholds | Look along all seven Pale board courts. Use both lifts and walk the Lift Approach slabs, arrival plazas and the tree court paths. The floor 2 and 3 compass inlays should be centered on the original offset marks. Newly oriented boards and portal triggers stay usable. | [Compass and lift threshold](../../build/screenshots/phase12/blender/agent5/05-arrival-plaza-compass.png) |
+| Other fields and upper paths | Visit Twilight, Starfall, Astral, and Nebula. Compare each soft rim against its local sky and district accent. Walk along the straight district links, the high Solar and Constellation approaches, and the descending Twilight and Void approaches. Look for legacy brick, bright survey rectangles, and buried edge trim. | [Astral and Nebula finishes](../../build/screenshots/phase12/blender/agent5/06-upper-field-finishes.png) |
+| Client lifetime and fallback | With two test clients on different floors, return through both lifts and verify each floor's ribbon chunks rehydrate. In a separate test session with mesh creation unavailable, verify the attached slate fallback surfaces remain visible and the path colliders remain walkable. Check for misplaced `Local Baked Visual` warnings and giant rectangular fallback slabs. |
+
+## Integration reference
+
+- [Placement manifest](../../assets/models/paths12/placement.json) lists the seven path chunk bounds, 21 original deck poses, and all five authored field top planes. Agent 2's final world builders derive deck positions from the live board sites.
+- The playable Pale top remains Y `0.18`. The square glass footprint covers the 92-stud playable field and the lower dark apron spans about 99.6 studs. The thin bevel and field inlay are color geometry.
+- Path tops follow the preserved collider grade at a nominal `+0.035` studs. The Phase 11 polygon terrain is cut deeper under the paths, so an integrated skirt reaches down to the existing terrain. Check the visible walking plane against the avatar and the skirt against the terrain separately.
+- All paths hydrate from packed vertex colors. Blender-only materials supply the preview lighting and reflections. The review orbs are scene stand-ins.
+- Authoring command is `lune run assets/vfx-src/paths12/export_layout.luau`, then Blender headless with `--python assets/vfx-src/paths12/bake.py -- --render --publish`, followed by `lune run assets/vfx-src/pack_world_meshes.luau paths12`.

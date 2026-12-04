@@ -6,8 +6,7 @@ local WorldContext = require(script.Parent.WorldContext)
 local WorldGuiBudget = {
 	ENABLE_RANGE = 120,
 	DESTROY_RANGE = 180,
-	BOARD_RANGE = 400,
-	BOARD_DETAIL_RANGE = 72,
+	INTERACTION_RANGE = 72,
 	REFRESH = 0.2,
 }
 
@@ -15,7 +14,12 @@ local LIMIT = 3000
 local WORLD_LIMIT = 1500 -- Leave space for the active menu, HUD, toasts and effects.
 local EFFECT_HEADROOM = 200
 local REPLACE_MARGIN = 24
-type Allocation = { cost: number, anchor: BasePart }
+type Allocation = {
+	cost: number,
+	anchor: BasePart,
+	originalQuery: boolean?,
+	destroying: RBXScriptConnection,
+}
 local allocations: { [LayerCollector]: Allocation } = {}
 local mountedCost = 0
 local available = WORLD_LIMIT
@@ -25,6 +29,18 @@ local function release(gui: LayerCollector)
 	if allocation then
 		mountedCost -= allocation.cost
 		allocations[gui] = nil
+		allocation.destroying:Disconnect()
+		if allocation.originalQuery ~= nil and allocation.anchor.Parent then
+			allocation.anchor.CanQuery = allocation.originalQuery
+		end
+	end
+end
+
+function WorldGuiBudget.park(gui: LayerCollector, anchor: BasePart)
+	release(gui)
+	gui.Parent = anchor
+	if gui:IsA("SurfaceGui") then
+		gui.Active = false
 	end
 end
 
@@ -48,8 +64,12 @@ local function makeRoom(cost: number, cutoff: number, position: Vector3, limit: 
 		return a.distance > b.distance
 	end)
 	for _, other in distant do
-		release(other.gui)
-		other.gui:Destroy()
+		local allocation = allocations[other.gui]
+		if allocation.originalQuery ~= nil then
+			WorldGuiBudget.park(other.gui, allocation.anchor)
+		else
+			WorldGuiBudget.detach(other.gui)
+		end
 		if mountedCost + cost <= limit then
 			break
 		end
@@ -61,7 +81,8 @@ function WorldGuiBudget.attach(
 	gui: LayerCollector,
 	playerGui: PlayerGui,
 	anchor: BasePart,
-	position: Vector3
+	position: Vector3,
+	resident: boolean?
 ): boolean
 	local cost = 1 + #gui:GetDescendants()
 	if mountedCost + cost > available then
@@ -74,10 +95,18 @@ function WorldGuiBudget.attach(
 		end
 	end
 	mountedCost += cost
-	allocations[gui] = { cost = cost, anchor = anchor }
-	gui.Destroying:Once(function()
-		release(gui)
-	end)
+	allocations[gui] = {
+		cost = cost,
+		anchor = anchor,
+		originalQuery = if resident then anchor.CanQuery else nil,
+		destroying = gui.Destroying:Once(function()
+			release(gui)
+		end),
+	}
+	if resident and gui:IsA("SurfaceGui") then
+		anchor.CanQuery = true
+		gui.Active = true
+	end
 	gui.Parent = playerGui
 	return true
 end

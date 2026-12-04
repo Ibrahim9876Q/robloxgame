@@ -1,12 +1,15 @@
 --!strict
 
+local Placement = require(game:GetService("ReplicatedStorage").Shared.Mesh.BakedPlacement)
+
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local Layout = require(script.Parent.Layout)
 
 local Paths = {}
 local AXIS = Vector3.yAxis
-local STARDUST = Color3.fromRGB(174, 153, 169)
+local SLATE = Color3.fromRGB(31, 38, 52)
+local CHUNKS = { 1, 3, 3 }
 
 local function deck(
 	parent: Instance,
@@ -14,10 +17,7 @@ local function deck(
 	to: Vector3,
 	width: number,
 	stone: Color3,
-	accent: Color3,
-	name: string,
-	step: boolean?,
-	trim: number?
+	name: string
 )
 	local delta = to - from
 	local length = delta.Magnitude
@@ -30,29 +30,13 @@ local function deck(
 		name,
 		Vector3.new(width, 1.7, length),
 		pose * CFrame.new(0, -0.85, 0),
-		if step then Enum.Material.Brick else Enum.Material.Sandstone,
+		Enum.Material.Slate,
 		stone,
 		true
 	)
 	part.CastShadow = false
 	part:SetAttribute("MapWalkway", true)
-	if step then
-		return
-	end
-	for _, side in { -1, 1 } do
-		if trim and trim ~= side and trim ~= 0 then
-			continue
-		end
-		local x = side * (width / 2 - 0.52)
-		Build.part(
-			parent,
-			"Path Edge Inlay",
-			Vector3.new(0.24, 0.075, length - 0.04),
-			pose * CFrame.new(x, 0.055, 0),
-			Enum.Material.Neon,
-			accent
-		)
-	end
+	part:SetAttribute("MapPathCollider", true)
 end
 
 function Paths.point(from: Vector3, to: Vector3, bend: number, progress: number): Vector3
@@ -76,7 +60,6 @@ local function ribbons(
 	bend: number,
 	width: number,
 	stone: Color3,
-	accent: Color3,
 	label: string
 )
 	local count = math.max(1, math.ceil((to - from).Magnitude / (if bend == 0 then 23 else 12)))
@@ -114,7 +97,6 @@ local function ribbons(
 		local delta = b - a
 		local run = Vector2.new(delta.X, delta.Z).Magnitude
 		local rise = delta.Y
-		local color = stone:Lerp(Color3.fromRGB(226, 197, 203), (index % 3) * 0.072)
 		if math.abs(rise) / run > 0.27 then
 			local treads = math.ceil(math.abs(rise) / 0.70)
 			for step = 1, treads do
@@ -126,20 +108,12 @@ local function ribbons(
 					Vector3.new(start.X, y, start.Z),
 					Vector3.new(finish.X, y, finish.Z),
 					width,
-					color,
-					accent,
-					"Terrace Stair",
-					true
+					stone,
+					"Terrace Stair"
 				)
 			end
 		else
-			-- Stagger the inlaid edge where it curves alongside terrain.
-			local trim = if bend == 0
-					or index == 2
-					or index == #points
-				then 0
-				else (index % 2) * 2 - 1
-			deck(parent, a, b, width, color, accent, label, false, trim)
+			deck(parent, a, b, width, stone, label)
 		end
 	end
 end
@@ -162,8 +136,7 @@ function Paths.pave(
 		finish,
 		0,
 		width,
-		STARDUST:Lerp(island.stone, 0.3),
-		island.accent,
+		SLATE:Lerp(island.stone, 0.12),
 		"District Paving"
 	)
 end
@@ -183,10 +156,40 @@ function Paths.curved(
 		to,
 		bend,
 		width,
-		STARDUST:Lerp(district.stone, 0.36),
-		district.accent,
+		SLATE:Lerp(district.stone, 0.12),
 		"Curved Causeway"
 	)
+end
+
+function Paths.mount(floor: Instance, index: number)
+	local group = string.format("floor%d_paths", index)
+	local art = Instance.new("Model")
+	art.Name = "Baked Path Ribbons"
+	art.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	for chunk = 1, CHUNKS[index] do
+		local key = string.format("%s%02d", group, chunk)
+		local options: Placement.Props = {
+			name = "Baked " .. key,
+			parent = art,
+			floor = index,
+			floorWide = true,
+			fallbackShape = "None",
+			fallbackGroup = group,
+		}
+		if not Placement.place("paths12/" .. key, options) then
+			art:Destroy()
+			return
+		end
+	end
+	-- Publish a complete ribbon set before making the physical slabs invisible.
+	-- A client that cannot hydrate the set can reveal the same slabs locally.
+	for _, part in floor:GetDescendants() do
+		if part:IsA("BasePart") and part:GetAttribute("MapPathCollider") == true then
+			part.Transparency = 1
+			Placement.fallback(part, group, 0)
+		end
+	end
+	art.Parent = floor
 end
 
 return Paths

@@ -1,6 +1,7 @@
 --!strict
 
 local Bounds = require(script.Parent.Parent.MapBounds)
+local Visuals = require(script.Parent.Parent.PropVisuals)
 local Geometry = require(script.Parent.Geometry)
 local Placement = require(script.Parent.Placement)
 local Relics = require(script.Parent.Relics)
@@ -202,36 +203,7 @@ function Clusters.ruin(model: Model, frame: CFrame, theme: Theme)
 end
 
 function Clusters.mushroomRing(model: Model, frame: CFrame, theme: Theme)
-	for index = 0, 4 do
-		local angle = index * math.pi * 2 / 5
-		local radius = 4.15 + index % 2 * 0.53
-		local stem = 2.6 + (index * 7 % 4) * 0.74
-		local pose = frame
-			* CFrame.new(math.sin(angle) * radius, -0.18, math.cos(angle) * radius)
-			* CFrame.Angles(0, angle, 0.13)
-		part(
-			model,
-			pose,
-			"Spore Stalk",
-			V(stem, 0.61, 0.61),
-			V(0, stem / 2, 0),
-			stone,
-			theme.tip,
-			disk,
-			Enum.PartType.Cylinder
-		)
-		part(
-			model,
-			pose,
-			"Luminous Mushroom Crown",
-			V(3.1, 1.48 + stem * 0.13, 2.98),
-			V(0, stem, 0),
-			neon,
-			theme.leaf:Lerp(theme.glow, 0.44 + index % 2 * 0.25),
-			nil,
-			Enum.PartType.Ball
-		)
-	end
+	Relics.mushroom(model, frame, theme, true)
 end
 
 function Clusters.monument(model: Model, frame: CFrame, theme: Theme)
@@ -309,11 +281,12 @@ function Clusters.heroStatue(model: Model, frame: CFrame, theme: Theme)
 	)
 end
 
-function Clusters.pool(model: Model, frame: CFrame, theme: Theme)
-	Geometry.foundationAt(
+local function mineralSpring(model: Model, frame: CFrame, theme: Theme, falls: boolean)
+	local key = if falls then "waterfall" else "pool"
+	local foundation = Geometry.foundationAt(
 		model,
 		frame,
-		"Mineral Basin",
+		"Foundation Anchor",
 		V(0.52, 14.4, 11.7),
 		V(0, 0.09, 0),
 		rock,
@@ -321,81 +294,30 @@ function Clusters.pool(model: Model, frame: CFrame, theme: Theme)
 		disk,
 		Enum.PartType.Cylinder
 	)
-	local water = part(
-		model,
-		frame,
-		"Glow Pool",
-		V(0.11, 12.65, 10.14),
-		V(0, 0.36, 0),
-		neon,
-		theme.glow:Lerp(theme.leaf, 0.6),
-		disk,
-		Enum.PartType.Cylinder
-	)
-	water.Transparency = 0.21
-	for _, side in { -1, 1 } do
-		part(
-			model,
-			frame,
-			"Pool Shore",
-			V(4.6, 1.15, 4.1),
-			V(side * 4.05, 0.14, side * 2.56),
-			rock,
-			theme.stone,
-			CFrame.Angles(0.18, side * 0.73, 0.08),
-			Enum.PartType.Wedge
-		)
-	end
+	local fallbackGroup = key .. tostring(frame.Position)
+	Visuals.fallback(foundation, fallbackGroup)
+	Visuals.place(model, key, frame, {
+		name = if falls then "Spring Escarpment" else "Mineral Basin",
+		color = pale:Lerp(theme.stone, 0.32),
+		fallbackShape = "None",
+		fallbackGroup = fallbackGroup,
+	})
+	Visuals.place(model, key .. "_water", frame, {
+		name = if falls then "Spring Cascade" else "Reflecting Pool",
+		material = if falls then Enum.Material.Glass else Enum.Material.SmoothPlastic,
+		color = theme.glow:Lerp(theme.leaf, 0.29),
+		transparency = if falls then 0.17 else 0.05,
+		doubleSided = falls,
+		fallbackShape = "None",
+	})
+end
+
+function Clusters.pool(model: Model, frame: CFrame, theme: Theme)
+	mineralSpring(model, frame, theme, false)
 end
 
 function Clusters.waterfall(model: Model, frame: CFrame, theme: Theme)
-	Clusters.pool(model, frame, theme)
-	for _, side in { -1, 1 } do
-		part(
-			model,
-			frame,
-			"Spring Escarpment",
-			V(5.1, 13.2 - side * 1.7, 5.5),
-			V(side * 4.3, 5.5, 3.19),
-			rock,
-			theme.stone,
-			CFrame.Angles(0.04, side * 0.2, side * 0.13),
-			Enum.PartType.Wedge
-		)
-	end
-	part(model, frame, "Spring Ledge", V(7.24, 2.05, 3.87), V(0, 9.63, 3.71), rock, theme.stone)
-	local sheet = part(
-		model,
-		frame,
-		"Luminous Cascade",
-		V(5.46, 10.52, 0.59),
-		V(0, 5.47, 1.46),
-		Enum.Material.Glass,
-		theme.glow,
-		CFrame.Angles(0.12, 0, 0)
-	)
-	sheet.Transparency = 0.28
-	local glint = part(
-		model,
-		sheet.CFrame,
-		"Falling Water Glint",
-		V(0.28, 8.8, 0.07),
-		V(-1.34, -0.18, -0.32),
-		neon,
-		theme.tip
-	)
-	glint.Transparency = 0.3
-	part(
-		model,
-		frame,
-		"Cascade Foam",
-		V(4.72, 0.38, 2.09),
-		V(0, 0.48, 0.4),
-		neon,
-		theme.tip,
-		nil,
-		Enum.PartType.Ball
-	)
+	mineralSpring(model, frame, theme, true)
 end
 
 return Clusters

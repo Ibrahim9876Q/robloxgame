@@ -60,16 +60,6 @@ local function retainingWalls(
 			Enum.Material.Limestone,
 			rock:Lerp(Build.bone, 0.3)
 		)
-		Build.stroke(
-			parent,
-			"Terrace Lip",
-			(top * CFrame.new(side * 1.2, 1.97, length * 0.34)).Position,
-			(top * CFrame.new(side * 1.2, 1.97, -length * 0.34)).Position,
-			0.23,
-			0.14,
-			Enum.Material.Neon,
-			district.accent
-		)
 	end
 end
 
@@ -78,7 +68,7 @@ function Routes.sign(ctx: Build.Context, id: Build.ZoneId)
 	local site = Layout.boardSites()["Gate/" .. id]
 	gate:SetAttribute("ZoneId", id)
 	gate:SetAttribute("Floor", site.floor)
-	Build.placeBoard(gate, "Gate/" .. id, Build.zone(id).accent, "Sign")
+	gate.PrimaryPart = Build.placeBoard(gate, "Gate/" .. id, Build.zone(id).accent, "Sign")
 end
 
 function Routes.connect(
