@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
 local AuraLayers = require(script.Parent.AuraLayers)
+local ClassAuraShapes = require(script.Parent.ClassAuraShapes)
 local Cosmos = require(script.Parent.Cosmos)
 local Fx = require(script.Parent.Primitives)
 local Geometry = require(script.Parent.Geometry)
@@ -84,51 +85,18 @@ local styles: { [string]: Style } = {
 		spin = 1.24,
 		tilt = 0.46,
 	},
-	abyssal = {
-		body = "nebula",
-		seal = "galaxy",
-		radius = 4.0,
-		lobes = 3,
-		orbitHeight = 3.8,
-		spin = -1.65,
-		tilt = 0.5,
-		lightning = true,
-	},
 }
 
-type Mode = "full" | "layered" | "distant"
-
-local function build(
-	character: Model,
-	classId: string,
-	getPower: () -> number,
-	mode: Mode
-): () -> ()
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if not RunService:IsClient() or not root or not root:IsA("BasePart") then
-		return function() end
-	end
-	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
-	local chest = if torso and torso:IsA("BasePart") then torso else root
-	local class = classes[classId] or Config.Classes[1]
+local function buildLayers(
+	pivot: BasePart,
+	root: BasePart,
+	chest: BasePart,
+	class: Types.ClassDef,
+	player: Player?,
+	full: boolean
+): (number, number) -> ()
 	local id = class.id
 	local style = styles[id] or styles.wanderer
-	local player = Players:GetPlayerFromCharacter(character)
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local foot = root.Size.Y * 0.5
-		+ (
-			if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15
-				then humanoid.HipHeight
-				else 2
-		)
-	local old = character:FindFirstChild("CosmosClassAura")
-	if old then
-		old:Destroy()
-	end
-	local pivot =
-		Fx.pivot("CosmosClassAura", CFrame.new(root.Position - Vector3.yAxis * foot), character)
-	local reduced = Motion.isReduced()
-	local full = mode == "full" and not reduced
 	local body = AuraLayers.volume(pivot, root, "PlasmaVolume", Vector3.new(2.6, 2.3, 2.35))
 	local mantle = AuraLayers.volume(pivot, chest, "MantleVolume", Vector3.new(1.95, 1.6, 1.5))
 	local palette = ColorSequence.new(class.primary, class.secondary)
@@ -148,9 +116,16 @@ local function build(
 	if full then
 		local ripple = AuraLayers.floor(pivot, groundPalette, style.radius * 1.38, 5)
 		table.insert(layers, { emitter = ripple, size = style.radius * 1.38 })
+		local streakPalette = if id == "prism" then ClassAuraShapes.prismSpectrum else palette
 		for _ = 1, style.lobes do
-			local arc =
-				Geometry.circle(pivot, palette, if id == "arcanist" then 4 else 2, 0.62, 0.2, 0.78)
+			local arc = Geometry.circle(
+				pivot,
+				streakPalette,
+				if id == "arcanist" then 4 else 2,
+				0.62,
+				0.2,
+				0.78
+			)
 			for _, beam in arc.beams do
 				Textures.bind(beam, "ray")
 				beam.TextureSpeed = 0.35
@@ -168,22 +143,9 @@ local function build(
 	local core: Part?
 	local coreRim: Part?
 	local falling: Attachment?
-	if full and (id == "celestial" or id == "abyssal") then
-		local nucleus = Cosmos.orb(
-			pivot,
-			"ClassCore",
-			pivot.CFrame,
-			1.5,
-			if id == "abyssal" then class.secondary else class.primary,
-			0.04
-		)
-		if id == "abyssal" then
-			nucleus.Material = Enum.Material.SmoothPlastic
-		end
-		core = nucleus
-		coreRim = Cosmos.orb(pivot, "CoreCorona", pivot.CFrame, 1.8, class.primary, 0.53)
-	end
 	if full and id == "celestial" then
+		core = Cosmos.orb(pivot, "ClassCore", pivot.CFrame, 1.5, class.primary, 0.04)
+		coreRim = Cosmos.orb(pivot, "CoreCorona", pivot.CFrame, 1.8, class.primary, 0.53)
 		local rain = Fx.attach(pivot, Vector3.yAxis * 6)
 		falling = rain
 		local stars = AuraLayers.mote(
@@ -200,23 +162,11 @@ local function build(
 		stars.SpreadAngle = Vector2.new(36, 36)
 		table.insert(layers, { emitter = stars, size = 0.65 })
 	end
-	if full and id == "prism" then
-		local axis = Fx.beam(
-			Fx.attach(pivot, Vector3.zero),
-			Fx.attach(pivot, Vector3.yAxis * 11),
-			palette,
-			2.8,
-			0.05
-		)
-		Textures.bind(axis, "ray")
-		axis.Transparency = NumberSequence.new(0.46, 0.96)
-	end
+	local updatePrism = if full and id == "prism" then ClassAuraShapes.prism(pivot) else nil
 
-	local scale = Config.Space.AURA_MIN_SCALE
 	local drawnScale, lastTier = -1, -1
 	local bloomLift = 0
-	Motion.watch(pivot, if full then 60 else 30, function(t, dt)
-		pivot.CFrame = CFrame.new(root.Position - Vector3.yAxis * foot)
+	return function(t, scale)
 		local raw = if player then player:GetAttribute("EssenceTier") else nil
 		local index = if typeof(raw) == "number" then raw else 1
 		if index ~= lastTier then
@@ -235,13 +185,6 @@ local function build(
 				end
 			end
 		end
-		local power = math.clamp(getPower(), 0, 1)
-		local goal = Config.Space.AURA_MIN_SCALE
-			+ (Config.Space.AURA_MAX_SCALE - Config.Space.AURA_MIN_SCALE) * power
-		if mode == "distant" then
-			goal = math.min(goal, 1.25)
-		end
-		scale += (goal - scale) * (1 - math.exp(-7 * dt))
 		if math.abs(drawnScale - scale) > 0.025 then
 			drawnScale = scale
 			plate.Size =
@@ -269,7 +212,9 @@ local function build(
 					0,
 					style.tilt * math.cos(angle * 0.67)
 				)
-			arcs[i].width = (if id == "solar" or id == "demon" then 0.27 else 0.14) * scale
+			arcs[i].width = (
+				if id == "solar" or id == "demon" then 0.27 elseif id == "prism" then 0.21 else 0.14
+			) * scale
 			Geometry.resize(
 				arcs[i],
 				style.radius * scale * spread,
@@ -286,6 +231,56 @@ local function build(
 		if falling then
 			falling.Position = Vector3.new(2.6 * math.sin(t), 5.6, 2.6 * math.cos(t)) * scale
 		end
+		if updatePrism then
+			updatePrism(t, scale)
+		end
+	end
+end
+
+type Mode = "full" | "layered" | "distant"
+
+local function build(
+	character: Model,
+	classId: string,
+	getPower: () -> number,
+	mode: Mode
+): () -> ()
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not RunService:IsClient() or not root or not root:IsA("BasePart") then
+		return function() end
+	end
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	local chest = if torso and torso:IsA("BasePart") then torso else root
+	local class = classes[classId] or Config.Classes[1]
+	local player = Players:GetPlayerFromCharacter(character)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local foot = root.Size.Y * 0.5
+		+ (
+			if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15
+				then humanoid.HipHeight
+				else 2
+		)
+	local old = character:FindFirstChild("CosmosClassAura")
+	if old then
+		old:Destroy()
+	end
+	local pivot =
+		Fx.pivot("CosmosClassAura", CFrame.new(root.Position - Vector3.yAxis * foot), character)
+	local full = mode == "full" and not Motion.isReduced()
+	local update: (number, number) -> () = if class.id == "abyssal"
+		then ClassAuraShapes.abyssal(pivot, root, class.primary, full)
+		else buildLayers(pivot, root, chest, class, player, full)
+	local scale = Config.Space.AURA_MIN_SCALE
+	Motion.watch(pivot, if full then 60 else 30, function(t, dt)
+		pivot.CFrame = CFrame.new(root.Position - Vector3.yAxis * foot)
+		local power = math.clamp(getPower(), 0, 1)
+		local goal = Config.Space.AURA_MIN_SCALE
+			+ (Config.Space.AURA_MAX_SCALE - Config.Space.AURA_MIN_SCALE) * power
+		if mode == "distant" then
+			goal = math.min(goal, 1.25)
+		end
+		scale += (goal - scale) * (1 - math.exp(-7 * dt))
+		update(t, scale)
 	end)
 	return function()
 		pivot:Destroy()
