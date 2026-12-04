@@ -119,7 +119,7 @@ function Particles.track(world: Instance): ((Vector3?, boolean) -> (), () -> ())
 			local now = os.clock()
 			local totalCount, totalRate = count + ambientCount, rate + ambientRate
 			if
-				(now - lastLog > 3 or loggedReduced ~= reduced)
+				(now - lastLog > 60 or loggedReduced ~= reduced)
 				and (
 					totalCount ~= loggedCount
 					or math.abs(totalRate - loggedRate) > 0.1
