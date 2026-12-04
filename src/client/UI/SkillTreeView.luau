@@ -176,7 +176,7 @@ local function build(
 		textSize = 20,
 	})
 	hint.FontFace = Kit.font("Bold")
-	local field = Gui.frame(root, "Nodes", scale(0.96, 0.704), scale(0.02, 0.218))
+	local field = Gui.frame(root, "Nodes", scale(0.96, 0.77), scale(0.02, 0.218))
 
 	Artwork.exit(fill, close)
 
