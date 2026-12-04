@@ -38,7 +38,7 @@ type Node = {
 	locked: boolean?,
 }
 type Branch = { line: Frame, parent: string }
-local CANVAS = Vector2.new(1000, 460)
+local CANVAS = Vector2.new(1000, 540)
 local HEX = 70
 local HOLD = 0.46
 local INK = Color3.fromRGB(13, 9, 18)
@@ -75,7 +75,7 @@ local function center(def: NodeDef): Vector2
 	-- Flat-top axial coordinates give odd columns a half-row stagger.
 	local q = def.grid.X
 	local r = def.grid.Y - math.ceil(q / 2)
-	return Vector2.new(CANVAS.X / 2 + q * 55, 36 + (r + q / 2) * 62)
+	return Vector2.new(CANVAS.X / 2 + q * 76, 40 + (r + q / 2) * 76)
 end
 
 local function inRange(tree: Types.TreeId, lastRow: number): boolean

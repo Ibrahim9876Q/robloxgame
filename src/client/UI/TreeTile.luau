@@ -176,7 +176,7 @@ function TreeTile.mount(
 	local focus = Gui.stroke(card, WHITE, 8, 1)
 
 	local name =
-		inkText(card, "", UDim2.fromScale(0.73, 0.25), UDim2.fromScale(0.04, 0.035), 82, true)
+		inkText(card, "", UDim2.fromScale(0.66, 0.25), UDim2.fromScale(0.04, 0.035), 82, true)
 	local badge: TextLabel? = nil
 	if def.tag then
 		badge = inkText(
@@ -189,7 +189,7 @@ function TreeTile.mount(
 		)
 	end
 	local level =
-		inkText(card, "", UDim2.fromScale(0.21, 0.19), UDim2.fromScale(0.75, 0.07), 54, true)
+		inkText(card, "", UDim2.fromScale(0.24, 0.19), UDim2.fromScale(0.72, 0.07), 54, true)
 	level.TextXAlignment = Enum.TextXAlignment.Right
 	local field =
 		Gui.frame(card, "EffectPanel", UDim2.fromScale(0.924, 0.26), UDim2.fromScale(0.038, 0.31))
@@ -288,7 +288,7 @@ function TreeTile.mount(
 			if badge then
 				badge.Visible = not state.hidden
 				name.Position = UDim2.fromScale(0.04, if state.hidden then 0.035 else 0.096)
-				name.Size = UDim2.fromScale(0.73, if state.hidden then 0.25 else 0.19)
+				name.Size = UDim2.fromScale(0.66, if state.hidden then 0.25 else 0.19)
 			end
 			level.Visible = not state.locked and not state.maxed
 			level.Text = string.format("%d / %d", state.level, def.maxLevel)
