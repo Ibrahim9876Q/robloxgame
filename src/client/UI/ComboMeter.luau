@@ -42,14 +42,14 @@ function ComboMeter.new(parent: Frame, player: Player): Frame
 		colors = { Color3.fromRGB(255, 241, 131), Color3.fromRGB(255, 154, 36) },
 	})
 	local track =
-		Gui.frame(root, "Timer", UDim2.fromScale(141 / 468, 7 / 76), UDim2.fromScale(0.5, 0.92))
+		Gui.frame(root, "Timer", UDim2.fromScale(152 / 468, 9 / 76), UDim2.fromScale(0.5, 0.91))
 	track.AnchorPoint = Vector2.new(0.5, 0)
-	track.BackgroundColor3 = Color3.fromRGB(14, 13, 16)
-	Gui.corner(track, 4)
-	Gui.stroke(track, Style.black, 1.5)
+	Gui.panelFace(track, Color3.fromRGB(117, 78, 41), Style.fill)
+	track.ClipsDescendants = true
 	local fill = Gui.frame(track, "Remaining", UDim2.fromScale(1, 1))
 	fill.BackgroundColor3 = Style.white
-	Gui.corner(fill, 4)
+	fill.BackgroundTransparency = 0
+	Gui.corner(fill, 2)
 	local rainbow = Instance.new("UIGradient")
 	rainbow.Color = Style.gradient({
 		Color3.fromRGB(54, 255, 132),

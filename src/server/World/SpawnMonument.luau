@@ -1,12 +1,14 @@
 --!strict
 
 local Build = require(script.Parent.Build)
+local Layout = require(script.Parent.Layout)
 local Masonry = require(script.Parent.Masonry)
 local PaleHollow = require(script.Parent.PaleHollow)
 local Props = require(script.Parent.Props)
 
 local SpawnMonument = {}
-local BASE = Vector3.new(62, 0.43, 73)
+local base = Layout.monument
+local BASE = Vector3.new(base.X, (Layout.heightOnFloor(1, base) or 0) + 0.43, base.Z)
 local ARRIVAL = PaleHollow.arrival
 local FRAME = CFrame.lookAt(BASE, Vector3.new(ARRIVAL.X, BASE.Y, ARRIVAL.Z))
 local ICE = Color3.fromRGB(173, 223, 255)

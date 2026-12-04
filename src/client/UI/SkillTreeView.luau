@@ -224,14 +224,14 @@ local function build(
 		})
 		tab.Size = scale(0.135, 1)
 		tab.Position = scale((index - 1) / #treeIds + 0.004, 0)
-		highlights[treeId] = Gui.stroke(tab, rgb(247, 226, 255), 1.3, 1)
+		highlights[treeId] = Gui.stroke(tab, rgb(247, 226, 255), 3, 1)
 		local lock = Gui.frame(tab, "Locked", scale(0.06, 0.26), scale(0.94, 0.24))
 		lock.AnchorPoint = Vector2.new(0.5, 0.5)
 		lock.BackgroundColor3 = rgb(236, 182, 109)
 		lock.BackgroundTransparency = 0
 		lock.Rotation = 45
 		Gui.square(lock)
-		Gui.stroke(lock, rgb(37, 19, 33), 1)
+		Gui.stroke(lock, rgb(37, 19, 33), 3)
 		marks[treeId] = lock
 	end
 

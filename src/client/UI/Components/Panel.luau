@@ -4,6 +4,8 @@ local Gui = require(script.Parent.Gui)
 local Button = require(script.Parent.Button)
 local Scope = require(script.Parent.Parent.Scope)
 local Icons = require(script.Parent.Parent.Icons)
+local Style = require(script.Parent.Parent.Kit.Style)
+local Glyphs = require(script.Parent.Parent.Kit.Glyphs)
 
 local Panel = {}
 export type Panel = {
@@ -28,22 +30,28 @@ function Panel.new(
 		UDim2.fromScale(0.967, if world then 0.205 else 0.17),
 		UDim2.fromScale(0.0165, 0.022)
 	)
-	header.BackgroundColor3 = Color3.new(1, 1, 1)
-	Gui.corner(header, 14)
-	local stroke = Gui.stroke(header, accent, 2, 0.38)
-	local gradient = Gui.gradient(header, accent, Theme.ink, 15)
+	local gradient, stripes = Style.ribbon(header, accent)
+	local stroke = Gui.stroke(header, Theme.ink, 4)
+	stroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	if not close then
+		local sparkle =
+			Glyphs.draw(header, "sparkle", UDim2.fromScale(0.07, 0.55), UDim2.fromScale(0.98, 0.5))
+		sparkle.AnchorPoint = Vector2.new(1, 0.5)
+	end
 	local heading = Gui.left(
 		Gui.text(
 			header,
 			title,
-			UDim2.fromScale(if close then 0.76 else 0.93, if world then 0.87 else 0.80),
+			UDim2.fromScale(if close then 0.76 else 0.86, if world then 0.87 else 0.80),
 			UDim2.fromScale(0.036, if world then 0.065 else 0.10),
-			if world then 84 else Theme.typeSize.heading,
+			if world then 96 else Theme.typeSize.heading,
 			true
 		)
 	)
 	if world then
 		heading.TextXAlignment = Enum.TextXAlignment.Center
+		heading.TextWrapped = false
+		heading.TextScaled = true
 	end
 	local lettering = Gui.gradient(heading, Theme.text, Theme.text, 88)
 	if close then
@@ -76,11 +84,17 @@ function Panel.new(
 	local function setHeading(text: string, tint: Color3, icon: string?)
 		heading.Text = text
 		local color = Theme.vivid(tint)
-		stroke.Color = color:Lerp(Theme.text, 0.40)
-		stroke.Transparency = 0.06
-		stroke.Thickness = if world then 4 else 3
-		gradient.Color = ColorSequence.new(color:Lerp(Theme.ink, 0.12), color:Lerp(Theme.ink, 0.71))
-		lettering.Color = ColorSequence.new(Theme.text, color:Lerp(Theme.text, 0.58))
+		stroke.Color = Theme.ink:Lerp(color, 0.22)
+		gradient.Color = if world
+			then ColorSequence.new({
+				ColorSequenceKeypoint.new(0, color:Lerp(Theme.ink, 0.34)),
+				ColorSequenceKeypoint.new(0.48, color:Lerp(Theme.ink, 0.56)),
+				ColorSequenceKeypoint.new(0.53, color:Lerp(Theme.ink, 0.76)),
+				ColorSequenceKeypoint.new(1, color:Lerp(Theme.ink, 0.51)),
+			})
+			else Style.ribbonColors(color)
+		stripes.BackgroundColor3 = color:Lerp(Theme.ink, 0.49)
+		lettering.Color = ColorSequence.new(Theme.text, color:Lerp(Theme.text, 0.83))
 		if badge then
 			badge.root:Destroy()
 			badge = nil
@@ -97,7 +111,7 @@ function Panel.new(
 		heading.Position =
 			UDim2.fromScale(if icon then 0.14 else 0.036, if world then 0.065 else 0.10)
 		heading.Size = UDim2.fromScale(
-			if icon then 0.68 elseif close then 0.76 else 0.93,
+			if icon then 0.68 elseif close then 0.76 else 0.86,
 			if world then 0.87 else 0.80
 		)
 	end
@@ -128,12 +142,8 @@ function Panel.window(parent: Frame, close: () -> ()): Window
 	scaleRoot.AnchorPoint = Vector2.new(0.5, 0.5)
 	scaleRoot.ZIndex = 2
 	local viewportScale = Gui.scale(scaleRoot)
-	local group = Instance.new("CanvasGroup")
-	group.BackgroundTransparency = 1
-	group.Size = UDim2.fromScale(1, 1)
-	group.Parent = scaleRoot
 	local panel = Panel.new(
-		group,
+		scaleRoot,
 		UDim2.fromScale(0.975, 0.96),
 		UDim2.fromScale(0.0125, 0.017),
 		"",
@@ -146,7 +156,6 @@ function Panel.window(parent: Frame, close: () -> ()): Window
 	local motion: Tween? = nil
 	local fade: Tween? = nil
 	local zoomTween: Tween? = nil
-	local blend: Tween? = nil
 	local completion: RBXScriptConnection? = nil
 	local aspect = Gui.aspect(scaleRoot, 820 / 570)
 	local restPosition = UDim2.fromScale(0.0125, 0.017)
@@ -178,9 +187,6 @@ function Panel.window(parent: Frame, close: () -> ()): Window
 		if zoomTween then
 			zoomTween:Cancel()
 		end
-		if blend then
-			blend:Cancel()
-		end
 	end
 	scope.onDestroy(cancel)
 	resize()
@@ -191,14 +197,12 @@ function Panel.window(parent: Frame, close: () -> ()): Window
 		if open then
 			parent.Visible = true
 			shade.BackgroundTransparency = if reduced then 0.37 else 1
-			group.GroupTransparency = if reduced then 0 else 1
 			zoom.Scale = if reduced then 1 else 0.96
 			panel.root.Position = if reduced then restPosition else slidePosition
 			if not reduced then
 				motion = Theme.tween(panel.root, Theme.soft, { Position = restPosition })
 				fade = Theme.tween(shade, Theme.soft, { BackgroundTransparency = 0.37 })
 				zoomTween = Theme.tween(zoom, Theme.pop, { Scale = 1 })
-				blend = Theme.tween(group, Theme.soft, { GroupTransparency = 0 })
 			end
 			return
 		end
@@ -214,8 +218,8 @@ function Panel.window(parent: Frame, close: () -> ()): Window
 		else
 			motion = Theme.tween(panel.root, Theme.quick, { Position = slidePosition })
 			fade = Theme.tween(shade, Theme.quick, { BackgroundTransparency = 1 })
-			local exit = Theme.tween(group, Theme.quick, { GroupTransparency = 1 })
-			blend = exit
+			local exit = Theme.tween(zoom, Theme.quick, { Scale = 0.94 })
+			zoomTween = exit
 			completion = exit.Completed:Once(hide)
 		end
 	end

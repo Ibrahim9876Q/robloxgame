@@ -30,6 +30,7 @@ for _, name in
 		"RuneAltars",
 		"RuneMilestones",
 		"Runes",
+		"ScreenShake",
 		"Shop",
 		"Space",
 		"Titles",
@@ -45,6 +46,7 @@ local achievements = configTree.Achievements
 local shop = configTree.Shop
 local configModule = (table.clone(config) :: unknown) :: { [string]: unknown }
 configModule.Achievements = achievements
+configModule.ScreenShake = configTree.ScreenShake
 configModule.Shop = shop
 local bigNum =
 	load("Util/BigNum", { Parent = { Parent = { Types = Types } } }) :: typeof(require("../src/shared/Util/BigNum"))

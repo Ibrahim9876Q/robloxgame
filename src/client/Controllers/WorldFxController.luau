@@ -17,6 +17,7 @@ local Spectacle = require(Shared.Effects.WorldSpectacle)
 local StationFx = require(Shared.Effects.StationFx)
 local WorldHardware = require(Shared.Effects.WorldHardware)
 local WorldMotion = require(Shared.Effects.WorldMotion)
+local TaggedMotion = require(Shared.Effects.Atmosphere.TaggedMotion)
 
 local WorldFxController = {}
 type Builder = (BasePart, Color3, boolean) -> Part
@@ -97,9 +98,11 @@ function WorldFxController.start()
 	local StateController = require(script.Parent.StateController)
 	local snapshot: Types.ClientState? = StateController.get()
 	local reduced = snapshot ~= nil and snapshot.data.settings.reducedEffects
+	Motion.setReducedEffects(reduced)
 	local clearWorldMotion = WorldMotion.start(function()
 		return reduced
 	end)
+	local scanMotion, animateMotion, closeTaggedMotion = TaggedMotion.track()
 	local records: { [BasePart]: Record } = {}
 	local connections: { RBXScriptConnection } = {}
 	local world: Instance? = nil
@@ -164,6 +167,7 @@ function WorldFxController.start()
 			return
 		end
 		local cameraPosition = camera.CFrame.Position
+		scanMotion(cameraPosition, reduced)
 		local character = player.Character
 		local root = character and character.PrimaryPart
 		local floor = Motion.floor(if root then root.Position.Y else cameraPosition.Y)
@@ -277,7 +281,14 @@ function WorldFxController.start()
 			end
 		end
 	end)
-	Motion.watch(script, 5, refresh)
+	local nextScan = 0
+	Motion.watch(script, 0, function(time)
+		if time >= nextScan then
+			nextScan = time + 0.2
+			task.defer(refresh)
+		end
+		animateMotion(time, reduced or Workspace.CurrentCamera == nil)
+	end)
 	bind(Workspace:FindFirstChild("World"))
 
 	local active = true
@@ -289,6 +300,7 @@ function WorldFxController.start()
 		changed:Disconnect()
 		Motion.unwatch(script)
 		clearWorldMotion()
+		closeTaggedMotion()
 		for _, reward in rewards do
 			reward:Disconnect()
 		end

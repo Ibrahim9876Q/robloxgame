@@ -97,7 +97,7 @@ local function mount(parent: Frame): (Types.ClientState) -> ()
 	local frames: { Frame } = {}
 	for index, def in rarity do
 		local row = Kit.panel(scroll, {
-			size = UDim2.new(1, -9, 0, 61),
+			size = UDim2.new(1, 0, 0, 61),
 			position = UDim2.fromScale(0, 0),
 			border = Theme.line,
 		})
@@ -153,7 +153,7 @@ local function mount(parent: Frame): (Types.ClientState) -> ()
 				name.Text = if owned or def.chance < 1000 then def.name else "???"
 				name.TextColor3 = if owned then Theme.readable(def.primary) else Theme.muted
 				if border then
-					border.Color = tint
+					border.Color = Theme.ink:Lerp(tint, 0.42)
 				end
 				wash.Color =
 					ColorSequence.new(Theme.ink:Lerp(tint, if owned then 0.22 else 0.08), Theme.ink)
@@ -170,7 +170,7 @@ local function mount(parent: Frame): (Types.ClientState) -> ()
 		local factor = math.clamp(parent.AbsoluteSize.Y / 450, 0.52, 1.18)
 		layout.Padding = UDim.new(0, math.round(9 * factor))
 		for _, row in frames do
-			row.Size = UDim2.new(1, -9, 0, math.round(61 * factor))
+			row.Size = UDim2.new(1, 0, 0, math.round(61 * factor))
 		end
 	end
 	scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))

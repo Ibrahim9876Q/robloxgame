@@ -1,7 +1,60 @@
 --!strict
 local Theme = require(script.Parent.Parent.Theme)
+local Workspace = game:GetService("Workspace")
 
 local Gui = {}
+local screenStrokes: { [UIStroke]: number } = {}
+setmetatable(screenStrokes, { __mode = "k" })
+local viewportScale = 1
+local viewportChanged: RBXScriptConnection? = nil
+
+local function pixelThickness(thickness: number): number
+	return math.max(if thickness >= 3.5 then 2 else 1, math.round(thickness * viewportScale))
+end
+
+local function resizeStrokes()
+	local camera = Workspace.CurrentCamera
+	viewportScale = if camera then math.clamp(camera.ViewportSize.Y / 1080, 0.42, 1.25) else 1
+	for stroke, thickness in pairs(screenStrokes) do
+		stroke.Thickness = pixelThickness(thickness)
+	end
+end
+
+local function watchCamera()
+	if viewportChanged then
+		viewportChanged:Disconnect()
+	end
+	local camera = Workspace.CurrentCamera
+	viewportChanged = if camera
+		then camera:GetPropertyChangedSignal("ViewportSize"):Connect(resizeStrokes)
+		else nil
+	resizeStrokes()
+end
+
+local cameraChanged = Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+watchCamera()
+script.Destroying:Once(function()
+	cameraChanged:Disconnect()
+	if viewportChanged then
+		viewportChanged:Disconnect()
+	end
+end)
+
+local function isWorld(parent: Instance): boolean
+	return parent:IsA("SurfaceGui")
+		or parent:IsA("BillboardGui")
+		or parent:FindFirstAncestorWhichIsA("SurfaceGui") ~= nil
+		or parent:FindFirstAncestorWhichIsA("BillboardGui") ~= nil
+end
+
+local function sizeStroke(stroke: UIStroke, parent: Instance, thickness: number)
+	if isWorld(parent) then
+		stroke.Thickness = thickness
+	else
+		screenStrokes[stroke] = thickness
+		stroke.Thickness = pixelThickness(thickness)
+	end
+end
 
 function Gui.screen(parent: PlayerGui, name: string, order: number): (ScreenGui, Frame)
 	local screen = Instance.new("ScreenGui")
@@ -27,8 +80,8 @@ function Gui.frame(parent: Instance, name: string, size: UDim2, position: UDim2?
 end
 
 function Gui.corner(object: GuiObject, radius: number): UICorner
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
+	local corner = object:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, math.clamp(radius, 0, 4))
 	corner.Parent = object
 	return corner
 end
@@ -37,9 +90,23 @@ function Gui.stroke(object: GuiObject, color: Color3, thickness: number, fade: n
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Color = color
-	stroke.Thickness = thickness
+	sizeStroke(stroke, object, thickness)
 	stroke.Transparency = fade or 0
 	stroke.Parent = object
+	return stroke
+end
+
+function Gui.textStroke(label: TextLabel, thickness: number, parent: Instance): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Theme.ink
+	if parent:IsA("SurfaceGui") or parent:FindFirstAncestorWhichIsA("SurfaceGui") then
+		stroke.Thickness = math.clamp(thickness * 0.45, 0.75, 1.35)
+		stroke.Transparency = 0.22
+	else
+		stroke.Transparency = 0.08
+		sizeStroke(stroke, parent, math.clamp(thickness, 2, 3))
+	end
+	stroke.Parent = label
 	return stroke
 end
 
@@ -49,7 +116,7 @@ function Gui.gradient(
 	bottom: Color3,
 	rotation: number?
 ): UIGradient
-	local gradient = Instance.new("UIGradient")
+	local gradient = object:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
 	gradient.Color = ColorSequence.new(top, bottom)
 	gradient.Rotation = rotation or 90
 	gradient.Parent = object
@@ -72,15 +139,12 @@ function Gui.text(
 	label.FontFace = if display then Theme.display else Theme.body
 	label.Text = text
 	label.TextColor3 = Theme.text
-	label.TextScaled = true
 	label.TextWrapped = true
-	if display then
-		label.TextStrokeColor3 = Theme.ink
-		label.TextStrokeTransparency = 0.32
-	end
+	label.TextScaled = true
+	Gui.textStroke(label, if display then 2.7 else 2, parent)
 	local constraint = Instance.new("UITextSizeConstraint")
 	constraint.MinTextSize = 1
-	local world = parent:IsA("SurfaceGui") or parent:FindFirstAncestorWhichIsA("SurfaceGui") ~= nil
+	local world = isWorld(parent)
 	constraint.MaxTextSize = if world then math.round(maxSize * 1.25) else maxSize
 	constraint.Parent = label
 	label.Parent = parent
@@ -151,13 +215,37 @@ end
 
 function Gui.grid(parent: GuiObject, columns: number, height: number, gap: number): UIGridLayout
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.new(1 / columns, -gap, 0, height)
+	layout.CellSize = UDim2.new(1 / columns, -gap * (columns - 1) / columns, 0, height)
 	layout.CellPadding = UDim2.fromOffset(gap, gap)
 	layout.FillDirectionMaxCells = columns
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = parent
 	return layout
+end
+
+function Gui.panelFace(
+	object: GuiObject,
+	accent: Color3,
+	fill: Color3?,
+	bold: boolean?
+): (UIGradient, UIStroke)
+	object.BackgroundColor3 = Color3.new(1, 1, 1)
+	object.BackgroundTransparency = 0
+	Gui.corner(object, 2)
+	local base = fill or Theme.surface
+	local gradient = Gui.gradient(
+		object,
+		base:Lerp(accent, if bold then 0.38 else 0.21),
+		base:Lerp(Theme.ink, 0.52)
+	)
+	local border = Gui.stroke(
+		object,
+		Theme.ink:Lerp(accent, if bold then 0.43 else 0.28),
+		if bold then 4 else 3.5
+	)
+	border.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	return gradient, border
 end
 
 function Gui.slab(
@@ -168,21 +256,8 @@ function Gui.slab(
 	accent: Color3
 ): (Frame, Frame, UIGradient, UIStroke)
 	local outer = Gui.frame(parent, name, size, position)
-	local penumbra = Gui.frame(outer, "Penumbra", UDim2.new(1, 6, 1, 6), UDim2.fromOffset(-3, 2))
-	penumbra.BackgroundColor3 = Theme.ink
-	penumbra.BackgroundTransparency = 0.72
-	Gui.corner(penumbra, 19)
-	local shadow = Gui.frame(outer, "Shadow", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 4))
-	shadow.BackgroundColor3 = Theme.ink
-	shadow.BackgroundTransparency = 0.41
-	Gui.corner(shadow, 17)
 	local plate = Gui.frame(outer, "Plate", UDim2.fromScale(1, 1))
-	plate.BackgroundColor3 = Color3.new(1, 1, 1)
-	plate.BackgroundTransparency = 0.12
-	Gui.corner(plate, 17)
-	local gradient = Gui.gradient(plate, Theme.raised:Lerp(accent, 0.19), Theme.ink, 31)
-	Gui.stroke(plate, accent, 5, 0.88)
-	local stroke = Gui.stroke(plate, accent, 1.5, 0.40)
+	local gradient, stroke = Gui.panelFace(plate, accent)
 	return outer, plate, gradient, stroke
 end
 
@@ -194,21 +269,16 @@ function Gui.tintedSlab(
 	accent: Color3,
 	bold: boolean
 ): (Frame, (Color3) -> ())
-	local outer, plate, gradient, stroke = Gui.slab(parent, name, size, position, accent)
-	local glow = Gui.stroke(plate, accent, if bold then 6 else 5, 0.74)
-	plate.BackgroundTransparency = if bold then 0.08 else 0.13
-	stroke.Thickness = if bold then 2 else 1.5
-	stroke.Transparency = 0.24
+	local outer, _, gradient, stroke = Gui.slab(parent, name, size, position, accent)
 	gradient.Rotation = 27
 	local function paint(color: Color3)
 		local tint = Theme.vivid(color)
 		gradient.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, tint:Lerp(Theme.raised, if bold then 0.62 else 0.73)),
-			ColorSequenceKeypoint.new(0.44, tint:Lerp(Theme.surface, 0.88)),
+			ColorSequenceKeypoint.new(0, tint:Lerp(Theme.raised, if bold then 0.52 else 0.70)),
+			ColorSequenceKeypoint.new(0.56, tint:Lerp(Theme.surface, 0.82)),
 			ColorSequenceKeypoint.new(1, Theme.ink),
 		})
-		stroke.Color = tint:Lerp(Theme.text, 0.35)
-		glow.Color = tint
+		stroke.Color = Theme.ink:Lerp(tint, if bold then 0.52 else 0.35)
 	end
 	paint(accent)
 	return outer, paint

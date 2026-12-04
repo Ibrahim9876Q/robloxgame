@@ -2,10 +2,8 @@
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
-local Props = require(script.Parent.Props)
 
 local Lunar = {}
-local REGOLITH = Color3.fromRGB(154, 161, 177)
 
 local NODE_SITES = {
 	Vector2.new(-69, 22),
@@ -78,26 +76,12 @@ end
 function Lunar.build(_ctx: Build.Context, world: Folder, island: Ground.Island)
 	local moon = Build.model(world, "Moon", Enum.ModelStreamingMode.Persistent)
 	for index, site in NODE_SITES do
-		local at = Ground.at(island, site.X, 0, site.Y)
+		local at = Ground.surface(island, site.X, site.Y)
 		Build.anchor(
 			moon,
 			"Node" .. index,
 			Vector3.new(2, 0.4, 2),
 			CFrame.new(at - Vector3.yAxis * 0.2)
-		)
-		Ground.crater(island, at, if index % 3 == 0 then 9.1 else 6.2, REGOLITH)
-	end
-	Ground.crater(island, Ground.at(island, -79, 0, -45), 12, REGOLITH)
-	Ground.crater(island, Ground.at(island, -31, 0, 48), 11, REGOLITH)
-	local rng = Random.new(8711)
-	for index = 1, 16 do
-		local z = -57 + index * 6.2
-		local edge = math.sqrt(island.radius ^ 2 - z ^ 2)
-		Props.rock(
-			island.geometry,
-			Ground.at(island, -edge + rng:NextNumber(8, 18), 0, z),
-			rng:NextNumber(1.4, 3.6),
-			rng
 		)
 	end
 	earthrise(island)

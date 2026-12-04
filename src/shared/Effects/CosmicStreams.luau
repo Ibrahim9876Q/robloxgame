@@ -4,6 +4,7 @@ local Workspace = game:GetService("Workspace")
 
 local Cosmos = require(script.Parent.Cosmos)
 local Fx = require(script.Parent.Primitives)
+local Meshes = require(script.Parent.Atmosphere.Meshes)
 local Motion = require(script.Parent.Motion)
 
 local Streams = {}
@@ -50,4 +51,113 @@ function Streams.feed(from: Vector3, center: Vector3, color: Color3, amount: num
 	end)
 end
 
+export type Streak = {
+	mesh: MeshPart?,
+	anchor: BasePart?,
+	direction: Vector3,
+	from: Vector3,
+	tail: Attachment?,
+	core: Beam?,
+	glow: Beam?,
+	period: number,
+	phase: number,
+	duration: number,
+	length: number,
+}
+
+local streakMask = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.68, 0.94),
+	NumberSequenceKeypoint.new(0.9, 0.84),
+	NumberSequenceKeypoint.new(1, 0.76),
+})
+
+function Streams.streak(
+	parent: Instance,
+	from: Vector3,
+	direction: Vector3,
+	color: Color3,
+	period: number,
+	phase: number,
+	duration: number,
+	length: number
+): Streak
+	local mesh = Meshes.part(
+		"orbit_ribbon",
+		parent,
+		"Blender Meteor",
+		CFrame.lookAlong(from, direction),
+		Vector3.new(0.67, 0.58, length / 4.9),
+		color
+	)
+	if mesh then
+		mesh.Transparency = 1
+		return {
+			mesh = mesh,
+			from = from,
+			direction = direction,
+			period = period,
+			phase = phase,
+			duration = duration,
+			length = length,
+		}
+	end
+
+	local anchor = Fx.pivot("Sky Streak", CFrame.new(from), parent)
+	local tail = Fx.attach(anchor, -direction.Unit * length)
+	local head = Fx.attach(anchor, Vector3.zero)
+	local glow = Fx.beam(tail, head, ColorSequence.new(color), 0, 0.87)
+	local core = Fx.beam(tail, head, ColorSequence.new(color, color:Lerp(Fx.white, 0.35)), 0, 0.32)
+	for _, beam in { core, glow } do
+		beam.Name = "Meteor Tail"
+		beam.Transparency = streakMask
+		beam.Enabled = false
+	end
+	glow.Brightness = 0.23
+	core.Brightness = 0.7
+	return {
+		anchor = anchor,
+		from = from,
+		direction = direction,
+		tail = tail,
+		core = core,
+		glow = glow,
+		period = period,
+		phase = phase,
+		duration = duration,
+		length = length,
+	}
+end
+
+function Streams.stepStreak(streak: Streak, origin: Vector3, time: number, reduced: boolean)
+	local age = (time + streak.phase) % streak.period
+	local visible = not reduced and age < streak.duration
+	local mesh = streak.mesh
+	if mesh then
+		if visible then
+			local progress = age / streak.duration
+			local head = origin + streak.from + streak.direction * progress
+			mesh:PivotTo(CFrame.lookAlong(head, streak.direction))
+			mesh.Transparency = 1 - math.sin(progress * math.pi) ^ 0.72 * 0.36
+		elseif mesh.Transparency < 1 then
+			mesh.Transparency = 1
+		end
+		return
+	end
+
+	local anchor, tail, core, glow = streak.anchor, streak.tail, streak.core, streak.glow
+	if not anchor or not tail or not core or not glow then
+		return
+	end
+	if visible then
+		local progress = age / streak.duration
+		anchor.Position = origin + streak.from + streak.direction * progress
+		tail.Position = -streak.direction.Unit
+			* (streak.length * math.sin(progress * math.pi) ^ 0.64)
+	end
+	if core.Enabled ~= visible then
+		core.Enabled = visible
+		glow.Enabled = visible
+	end
+end
 return Streams

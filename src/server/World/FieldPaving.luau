@@ -14,13 +14,13 @@ local function tiles(parent: Instance, center: Vector3, width: number, id: strin
 	local pale = id == "pale_field"
 	local astral = id == "astral_field"
 	local light = if pale
-		then Color3.fromRGB(124, 130, 140)
-		elseif astral then Color3.fromRGB(133, 150, 169)
-		else Color3.fromRGB(149, 132, 133)
+		then Color3.fromRGB(161, 142, 145)
+		elseif astral then Color3.fromRGB(130, 160, 178)
+		else Color3.fromRGB(167, 126, 111)
 	local dark = if pale
-		then Color3.fromRGB(89, 97, 109)
-		elseif astral then Color3.fromRGB(104, 119, 141)
-		else Color3.fromRGB(116, 103, 115)
+		then Color3.fromRGB(128, 113, 128)
+		elseif astral then Color3.fromRGB(98, 129, 150)
+		else Color3.fromRGB(131, 105, 111)
 	for row = 0, 5 do
 		for column = 0, 5 do
 			local x = (column - 2.5) * pitch
@@ -33,7 +33,10 @@ local function tiles(parent: Instance, center: Vector3, width: number, id: strin
 					"Honed Plot Tile",
 					Vector3.new(pitch - 0.17, 0.11, pitch - 0.17),
 					plot,
-					if pale then Enum.Material.Marble else Enum.Material.Concrete,
+					if pale
+						then Enum.Material.Limestone
+						elseif astral then Enum.Material.Slate
+						else Enum.Material.Sandstone,
 					tone
 				)
 				if
@@ -58,9 +61,19 @@ local function tiles(parent: Instance, center: Vector3, width: number, id: strin
 	end
 end
 
-local function cornerPillars(parent: Instance, center: Vector3, half: number, accent: Color3)
+local function cornerPillars(
+	parent: Instance,
+	center: Vector3,
+	half: number,
+	accent: Color3,
+	id: string
+)
 	for _, x in { -1, 1 } do
 		for _, z in { -1, 1 } do
+			-- Twilight's diagonal approach arrives at the northeast corner.
+			if id == "twilight_field" and x == 1 and z == 1 then
+				continue
+			end
 			local frame = CFrame.new(center + Vector3.new((half + 1.7) * x, 0, (half + 1.7) * z))
 				* CFrame.Angles(0, math.pi / 4, 0)
 			Build.part(
@@ -132,12 +145,13 @@ function FieldPaving.decorate(
 		local nextAngle = angle + math.pi / 4
 		local from = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local to = Vector3.new(math.cos(nextAngle), 0, math.sin(nextAngle))
+		local along = (to - from).Unit
 		local outer = center + Vector3.yAxis * 0.48
 		local edge = Build.stroke(
 			rim,
 			"Luminous Field Rim",
-			outer + from * radius,
-			outer + to * radius,
+			outer + from * radius + along * 0.32,
+			outer + to * radius - along * 0.32,
 			1.45,
 			0.23,
 			Enum.Material.Neon,
@@ -150,8 +164,8 @@ function FieldPaving.decorate(
 		Build.stroke(
 			rim,
 			"Inner Field Rim",
-			inner + from * (radius - 2.7),
-			inner + to * (radius - 2.7),
+			inner + from * (radius - 2.7) + along * 0.08,
+			inner + to * (radius - 2.7) - along * 0.08,
 			0.32,
 			0.13,
 			Enum.Material.Neon,
@@ -207,7 +221,7 @@ function FieldPaving.decorate(
 		)
 	end
 
-	cornerPillars(parent, center, half, accent)
+	cornerPillars(parent, center, half, accent, id)
 end
 
 return FieldPaving

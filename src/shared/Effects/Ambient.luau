@@ -103,14 +103,14 @@ function Ambient.field(anchor: BasePart, color: Color3, reduced: boolean): Part
 		Vector3.new(-x, 0, -z + cut),
 		Vector3.new(-x + cut, 0, -z),
 	}
-	rim(pivot, corners, palette, if reduced then 0.11 else 0.26, if reduced then 0.68 else 0.25)
+	rim(pivot, corners, palette, if reduced then 0.10 else 0.18, if reduced then 0.73 else 0.42)
 	for i = 1, #corners, if reduced then 4 else 1 do
 		local from = corners[i]
 		local to = corners[i % #corners + 1]
 		local star = motes(
 			Fx.attach(pivot, from:Lerp(to, 0.5)),
 			palette,
-			if reduced then 1 else 2,
+			if reduced then 0.7 else 1.65,
 			4.4,
 			0.63,
 			2.35
@@ -341,7 +341,7 @@ function Ambient.ascend(anchor: BasePart, color: Color3, reduced: boolean): Part
 	local pivot = Fx.pivot("AscensionAltarVFX", CFrame.new(floorOf(center)), anchor)
 	local palette = ColorSequence.new(Fx.white:Lerp(color, 0.58), color)
 	circle(pivot, palette, 2.36, 0.13, 0.72)
-	pillar(pivot, palette, 2.6, 13.8, reduced)
+	pillar(pivot, palette, 1.9, 7.8, reduced)
 	motes(pivot, palette, if reduced then 4 else 11, 3.6, 0.49, 1.65)
 	if not reduced then
 		local seal = Sigil.canvas(pivot, 9.8, CFrame.new(0, 0.08, 0))

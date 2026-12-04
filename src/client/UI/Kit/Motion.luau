@@ -53,7 +53,7 @@ local function bindEffect(
 		stop
 end
 
-function Motion.shine(parent: GuiObject): () -> ()
+function Motion.sweep(parent: GuiObject, peakTransparency: number?): (() -> (), () -> ())
 	local wash = Gui.frame(parent, "Shine", UDim2.fromScale(1, 1))
 	wash.Visible = false
 	Gui.corner(wash, 3)
@@ -64,18 +64,22 @@ function Motion.shine(parent: GuiObject): () -> ()
 	gradient.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
 		NumberSequenceKeypoint.new(0.37, 1),
-		NumberSequenceKeypoint.new(0.49, 0.72),
+		NumberSequenceKeypoint.new(0.49, peakTransparency or 0.72),
 		NumberSequenceKeypoint.new(0.63, 1),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	gradient.Parent = wash
-	local play, stop = bindEffect(wash, function()
+	return bindEffect(wash, function()
 		wash.Visible = false
 	end, function()
 		gradient.Offset = Vector2.new(-1.2, 0)
 		wash.Visible = true
 		return Theme.tween(gradient, SWEEP, { Offset = Vector2.new(1.2, 0) })
 	end)
+end
+
+function Motion.shine(parent: GuiObject): () -> ()
+	local play, stop = Motion.sweep(parent)
 	local scope = Scope.new(parent)
 	scope.add(parent.MouseEnter:Connect(play))
 	scope.add(parent.InputBegan:Connect(function(input)

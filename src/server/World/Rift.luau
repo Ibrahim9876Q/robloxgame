@@ -2,7 +2,6 @@
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
-local Masonry = require(script.Parent.Masonry)
 local ModelKit = require(script.Parent.ModelKit)
 local Props = require(script.Parent.Props)
 
@@ -82,23 +81,9 @@ function Rift.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 			true
 		)
 	end
-	Masonry.board(
-		ctx,
-		parent,
-		"Transcend",
-		Ground.at(island, -27, 0, -7),
-		Ground.at(island, -8, 0, 18),
-		color
-	)
-	Masonry.board(
-		ctx,
-		parent,
-		"TranscendUpgrades",
-		Ground.at(island, 27, 0, -7),
-		Ground.at(island, 8, 0, 18),
-		color
-	)
-	Build.info(ctx, "transcend", Ground.at(island, 19, 0, 24), Ground.at(island, 0, 0, 40), color)
+	Build.placeBoard(ctx.boards, "Transcend", color)
+	Build.placeBoard(ctx.boards, "TranscendUpgrades", color)
+	Build.info(ctx, "transcend", color)
 end
 
 return Rift

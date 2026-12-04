@@ -14,16 +14,17 @@
 -- Buy button ~184×44, with green highlights sampled (145, 209, 135)
 -- and shadows (36, 123, 26). Kit supplies the gloss, motion, and Robux glyph.
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
+local BigNum = require(Shared.Util.BigNum)
 local Net = require(Shared.Net)
 local Shop = require(Shared.Config.Shop)
 local Types = require(Shared.Types)
 local Gui = require(script.Parent.Components.Gui)
+local Counter = require(script.Parent.Components.Counter)
 local Kit = require(script.Parent.Kit)
 local Cards = require(script.Parent.ShopCards)
 local Scope = require(script.Parent.Scope)
-local Theme = require(script.Parent.Theme)
+local ShakeController = require(script.Parent.Parent.Controllers.ScreenShakeController)
 
 type Render = (Types.ClientState) -> ()
 type OfferPaint = { button: GuiButton, cost: number }
@@ -34,12 +35,11 @@ local HEADER = Color3.fromRGB(224, 56, 117)
 local closeActive: (() -> ())? = nil
 
 local ASPECT = 936 / 586
-local EDGE = 16 / 930
-local GAP = 16 / 930
-local CARD_HEIGHT = 244 / 930
+local EDGE = 10 / 930
+local GAP = 10 / 930
+local CARD_HEIGHT = 231 / 930
 local PANEL = Color3.fromRGB(12, 4, 6)
 local PANEL_RIM = Color3.fromRGB(93, 47, 57)
-local COUNT_MOTION = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local function groupDigits(value: number): string
 	local digits = string.format("%.0f", value)
@@ -62,6 +62,9 @@ local function buyRobux(
 		price = priceText,
 		robux = true,
 		onClick = function()
+			if isPass and id then
+				ShakeController.expectPass(key)
+			end
 			Net.event("ShopPurchase"):FireServer(key)
 		end,
 	})
@@ -76,7 +79,7 @@ local function buyRobux(
 	local icon = button:FindFirstChild("Icon_robux", true)
 	local function draw()
 		local owned = isPass and player:GetAttribute(ownershipAttribute) == true
-		button.Active = not owned
+		button.Interactable = not owned
 		button.Selectable = not owned
 		if label then
 			label.Text = if owned then "OWNED" else originalText
@@ -120,7 +123,7 @@ local function section(
 		local gapHeight = math.round(width * GAP)
 		local gridHeight = rows * cardHeight + (rows - 1) * gapHeight
 		local columnGap = GAP / (1 - 2 * EDGE)
-		layout.CellSize = UDim2.new((1 - 2 * columnGap) / 3, -1, 0, cardHeight)
+		layout.CellSize = UDim2.new((1 - 2 * columnGap) / 3, 0, 0, cardHeight)
 		layout.CellPadding = UDim2.new(columnGap, 0, 0, gapHeight)
 		group.Size = UDim2.new(1, 0, 0, titleHeight + gridHeight)
 		group.Position = UDim2.fromOffset(0, top)
@@ -134,11 +137,11 @@ end
 
 function ShopView.new(parent: Frame): Render
 	local scope = Scope.new(parent)
-	local scroll = Gui.scroll(parent, UDim2.fromScale(1, 0.89), UDim2.fromScale(0, 0.107))
+	local scroll = Gui.scroll(parent, UDim2.fromScale(0.99, 0.84), UDim2.fromScale(0.005, 0.15))
 	scroll.Name = "Catalog"
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.None
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-	scroll.ScrollBarThickness = 0
+	scroll.ScrollBarThickness = 5
 	local onLayout: { (number, number) -> number } = {}
 	local productGrid = section(scroll, "TOKENS", onLayout, #Shop.Products)
 	local offerGrid, offerSection = section(scroll, "TOKEN BOOSTS", onLayout, #Shop.Offers)
@@ -189,8 +192,8 @@ function ShopView.new(parent: Frame): Render
 		scroll.CanvasPosition = Vector2.new(0, y)
 	end
 	local strip = Kit.panel(parent, {
-		size = UDim2.fromScale(0.95, 0.068),
-		position = UDim2.fromScale(0.02, 0.021),
+		size = UDim2.fromScale(0.678, 0.109),
+		position = UDim2.fromScale(0.012, 0.022),
 		fill = Color3.new(1, 1, 1),
 		border = Color3.fromRGB(81, 111, 59),
 	})
@@ -201,7 +204,7 @@ function ShopView.new(parent: Frame): Render
 		Color3.fromRGB(48, 75, 33)
 	)
 	local info = Kit.text(strip, "Earn Star Tokens as you play.", {
-		size = UDim2.fromScale(0.47, 0.88),
+		size = UDim2.fromScale(0.57, 0.88),
 		position = UDim2.fromScale(0.017, 0.055),
 		align = Enum.TextXAlignment.Left,
 		textSize = 15,
@@ -218,15 +221,14 @@ function ShopView.new(parent: Frame): Render
 			jump(offerSection.Position.Y.Offset)
 		end,
 	})
-	jumpToOffers.Size = UDim2.fromScale(0.185, 0.84)
-	jumpToOffers.Position = UDim2.fromScale(0.61, 0.92)
+	jumpToOffers.Size = UDim2.fromScale(0.37, 0.87)
+	jumpToOffers.Position = UDim2.fromScale(0.795, 0.935)
 	local balance = Kit.panel(parent, {
-		size = UDim2.fromScale(0.279, 0.127),
-		position = UDim2.fromScale(0.702, 0.018),
+		size = UDim2.fromScale(0.286, 0.109),
+		position = UDim2.fromScale(0.702, 0.022),
 		fill = PANEL,
 		border = PANEL_RIM,
 	})
-	balance.BackgroundTransparency = 0
 	local add = Kit.tab(balance, {
 		label = "+",
 		color = Color3.fromRGB(250, 146, 18),
@@ -250,7 +252,7 @@ function ShopView.new(parent: Frame): Render
 		string.format("+1 EVERY %dM%dS", Shop.TOKEN_INTERVAL // 60, Shop.TOKEN_INTERVAL % 60)
 	local earn = Kit.text(balance, earnLine, {
 		size = UDim2.fromScale(0.85, 0.29),
-		position = UDim2.fromScale(0.135, 0.81),
+		position = UDim2.fromScale(0.125, 0.66),
 		align = Enum.TextXAlignment.Right,
 		stroke = 1.5,
 		textSize = 14,
@@ -259,40 +261,24 @@ function ShopView.new(parent: Frame): Render
 
 	local function resize()
 		local top = 0
+		local width = math.round(scroll.AbsoluteWindowSize.X)
 		for _, arrange in onLayout do
-			top += arrange(top, scroll.AbsoluteSize.X)
+			top += arrange(top, width)
 		end
 		scroll.CanvasSize = UDim2.fromOffset(0, top)
 	end
-	scope.add(scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+	scope.add(scroll:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(resize))
 	resize()
 
-	local count = Instance.new("NumberValue")
-	count.Parent = amount
-	local motion: Tween? = nil
-	local displayed: number? = nil
-	scope.add(count.Changed:Connect(function(value)
-		amount.Text = groupDigits(math.round(value))
-	end))
-	scope.onDestroy(function()
-		if motion then
-			motion:Cancel()
-		end
+	local setTokens = Counter.bind(amount, BigNum.zero(), function(value)
+		return groupDigits(math.round(BigNum.toNumber(value)))
 	end)
+	local displayed: number? = nil
 	return function(state)
 		local tokens = state.data.tokens
+		setTokens(BigNum.new(tokens), displayed == nil or state.data.settings.reducedEffects)
 		if tokens == displayed then
 			return
-		end
-		if motion then
-			motion:Cancel()
-		end
-		if displayed == nil or Theme.reduced() then
-			count.Value = tokens
-		else
-			local countUp = TweenService:Create(count, COUNT_MOTION, { Value = tokens })
-			motion = countUp
-			countUp:Play()
 		end
 		displayed = tokens
 		for _, paint in offerPaint do
@@ -311,7 +297,7 @@ function ShopView.open(parent: Instance)
 	local window =
 		Kit.window("Shop", { title = "Shop", icon = "shop", color = HEADER, size = WINDOW_SIZE })
 	Gui.aspect(window.root, ASPECT)
-	window.body.BackgroundColor3 = PANEL
+	Gui.gradient(window.body, Color3.fromRGB(37, 14, 22), PANEL)
 	window.root.Parent = parent
 	local scope = Scope.new(window.root)
 	if parent:IsA("GuiObject") then

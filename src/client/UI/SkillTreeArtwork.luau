@@ -59,7 +59,7 @@ function Artwork.backdrop(parent: PlayerGui, order: number): ScreenGui
 				local edge = Gui.frame(
 					pattern,
 					"HexEdge",
-					offset(radius + 0.25, 1.15),
+					offset(radius, 3),
 					offset(
 						x + (index - 2) * radius * 0.75,
 						y - step * (if index == 2 then 0.5 else 0.25)
@@ -67,7 +67,7 @@ function Artwork.backdrop(parent: PlayerGui, order: number): ScreenGui
 				)
 				edge.AnchorPoint = Vector2.new(0.5, 0.5)
 				edge.BackgroundColor3 = rgb(78, 53, 103)
-				edge.BackgroundTransparency = 0.955
+				edge.BackgroundTransparency = 0.86
 				edge.Rotation = angle
 			end
 		end
@@ -98,15 +98,15 @@ function Artwork.node(
 	maxed: boolean
 ): GuiButton
 	local button = Instance.new("TextButton")
-	button.Size = offset(width, width * math.sqrt(3) / 2)
+	button.Size = offset(math.round(width), math.round(width * math.sqrt(3) / 2))
 	button.BackgroundTransparency = 1
 	button.BorderSizePixel = 0
 	button.AutoButtonColor = false
 	button.Text = ""
 	button.Parent = parent
 	Gui.aspect(button, 2 / math.sqrt(3))
-	hexLayer(button, tint:Lerp(ink, 0.24), 1, 1)
-	hexLayer(button, tint:Lerp(ink, 0.89), 0.934, 2)
+	hexLayer(button, tint:Lerp(ink, 0.53), 1, 1)
+	hexLayer(button, tint:Lerp(ink, 0.73), 0.85, 2)
 	local effect = Glyphs.draw(
 		button,
 		icon,
@@ -119,7 +119,7 @@ function Artwork.node(
 		size = scale(0.78, 0.20),
 		position = scale(0.11, 0.727),
 		stroke = 1.2,
-		textSize = 11,
+		textSize = 13,
 		colors = if maxed then { rgb(159, 151, 168) } else nil,
 	})
 	rank.ZIndex = 4
@@ -163,7 +163,7 @@ function Artwork.exit(parent: Frame, close: () -> ())
 	face.BackgroundColor3 = white
 	face.BackgroundTransparency = 0
 	Gui.corner(face, 3)
-	Gui.stroke(face, rgb(169, 98, 120), 1.8)
+	Gui.stroke(face, rgb(41, 13, 28), 4).BorderStrokePosition = Enum.BorderStrokePosition.Inner
 	local gloss = Gui.gradient(face, rgb(166, 71, 76), rgb(36, 9, 28), 13)
 	gloss.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, rgb(170, 83, 87)),

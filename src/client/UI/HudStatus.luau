@@ -38,13 +38,13 @@ function HudStatus.progress(root: Frame, fill: Frame, player: Player): Draw
 		position = UDim2.fromScale(0, 0),
 		colors = { Color3.fromRGB(255, 222, 111), Color3.fromRGB(255, 155, 36) },
 		stroke = 2.5,
-		textSize = 23,
+		textSize = 27,
 	})
 	local sub = Kit.text(area, "", {
 		size = UDim2.fromScale(1, 27 / 136),
 		position = UDim2.fromScale(0, 28 / 136),
 		stroke = 2.1,
-		textSize = 21,
+		textSize = 23,
 	})
 	local combo = Gui.frame(area, "ComboDisplay", UDim2.fromScale(1, 1))
 	ComboMeter.new(combo, player)
@@ -54,8 +54,9 @@ function HudStatus.progress(root: Frame, fill: Frame, player: Player): Draw
 		local view = root.AbsoluteSize
 		local compact = view.Y > 0 and view.Y < 600 and view.X > view.Y
 		area.Size = if compact
-			then UDim2.fromScale(0.39, 0.19)
-			else UDim2.fromScale(468 / 1920, 136 / 1080)
+			then UDim2.fromScale(0.43, 0.22)
+			elseif view.X < view.Y then UDim2.fromScale(0.86, 0.14)
+			else UDim2.fromScale(500 / 1920, 145 / 1080)
 		area.Position = UDim2.fromScale(0.5, if compact then 0.044 else 30 / 1080)
 		combo.Visible = not compact or not menuOpen
 	end
@@ -103,8 +104,7 @@ function HudStatus.strip(playerGui: PlayerGui, lifetime: Scope.Scope): (Frame, S
 	screen.ScreenInsets = Enum.ScreenInsets.None
 	screen.ClipToDeviceSafeArea = false
 	local track = Gui.frame(root, "GoldProgress", UDim2.fromScale(1, 23 / 1080))
-	track.BackgroundColor3 = Color3.fromRGB(36, 25, 7)
-	Gui.stroke(track, Color3.fromRGB(156, 112, 35), 1.5, 0.15)
+	Gui.panelFace(track, gold, Color3.fromRGB(36, 25, 7))
 	track.ClipsDescendants = true
 	local fill = Gui.frame(track, "Fill", UDim2.fromScale(0, 1))
 	Style.ribbon(fill, gold, 90)
@@ -120,17 +120,12 @@ function HudStatus.eventPill(playerGui: PlayerGui, player: Player, lifetime: Sco
 	local pill =
 		Gui.frame(root, "EventPill", UDim2.fromScale(0.7, 0.9), UDim2.fromScale(0.008, 0.5))
 	pill.AnchorPoint = Vector2.new(0, 0.5)
-	pill.BackgroundColor3 = Color3.fromRGB(18, 17, 18)
-	pill.BackgroundTransparency = 0.13
+	Gui.panelFace(pill, gold, Style.fill)
 	local aspect = Gui.aspect(pill, 6.5)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = pill
 	local label = Kit.text(pill, "", {
 		size = UDim2.fromScale(0.91, 0.83),
 		position = UDim2.fromScale(0.045, 0.085),
 		textSize = 13,
-		stroke = 0,
 	})
 	label.FontFace = Kit.font("Bold")
 

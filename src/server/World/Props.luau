@@ -6,9 +6,6 @@ local Build = require(script.Parent.Build)
 local ModelKit = require(script.Parent.ModelKit)
 
 local Props = {}
-local FROST_GLASS = Color3.fromRGB(158, 195, 227)
-local PALE_CRYSTAL = Color3.fromRGB(192, 210, 228)
-local FAINT_ICE = Color3.fromRGB(161, 211, 245)
 
 function Props.rock(parent: Instance, position: Vector3, scale: number, rng: Random)
 	local packed = ModelKit.place(
@@ -78,171 +75,73 @@ function Props.shard(
 	return prism, facet
 end
 
-local function crystalLeaf(
-	parent: Instance,
-	pose: CFrame,
-	length: number,
-	width: number,
-	clear: boolean
-): WedgePart
-	local facet = Build.wedge(
-		parent,
-		"Crystal Leaf Facet",
-		Vector3.new(width, length, width * 1.36),
-		pose * CFrame.new(0, length / 2, 0),
-		if clear then Enum.Material.Glass else Enum.Material.SmoothPlastic,
-		if clear then FROST_GLASS else PALE_CRYSTAL
-	)
-	facet.Transparency = if clear then 0.24 else 0.08
-	facet.Reflectance = if clear then 0.04 else 0.1
-	return facet
-end
-
-local function iceTip(parent: Instance, pose: CFrame, length: number, width: number)
-	local tip = Build.wedge(
-		parent,
-		"Crystal Leaf Tip",
-		Vector3.new(width * 0.33, length * 0.22, width * 0.42),
-		pose * CFrame.new(0, length * 0.92, width * 0.62),
-		Enum.Material.Neon,
-		FAINT_ICE
-	)
-	tip.Transparency = 0.22
-end
-
-function Props.crystalTree(parent: Instance, base: Vector3, height: number, rng: Random)
-	local leaning = CFrame.Angles(
-		rng:NextNumber(-0.18, 0.18),
-		rng:NextNumber(0, 2 * math.pi),
-		rng:NextNumber(-0.18, 0.18)
-	)
-	local trunk = CFrame.new(base) * leaning
-	local packed = ModelKit.place("CrystalTree", trunk, height / 11)
-	if packed then
-		packed.Parent = parent
-		return
-	end
-	Props.shard(parent, base, height, height * 0.11, leaning, Enum.Material.Marble, Build.bone)
-
-	for index = 1, 3 do
-		local azimuth = 2 * math.pi * index / 3 + rng:NextNumber(-0.25, 0.25)
-		local radial = Vector3.new(math.cos(azimuth), 0, math.sin(azimuth))
-		local rootTip = base + radial * height * 0.2 + Vector3.new(0, 0.18, 0)
-		Build.stroke(
-			parent,
-			"Pale Root",
-			base + Vector3.new(0, height * 0.15, 0),
-			rootTip,
-			height * 0.045,
-			height * 0.05,
-			Enum.Material.Marble,
-			Build.ash
-		)
-
-		local branchStart =
-			trunk:PointToWorldSpace(Vector3.new(0, height * rng:NextNumber(0.38, 0.7), 0))
-		local branchEnd = branchStart
-			+ radial * height * rng:NextNumber(0.21, 0.31)
-			+ Vector3.new(0, height * 0.23, 0)
-		Build.stroke(
-			parent,
-			"Porcelain Branch",
-			branchStart,
-			branchEnd,
-			height * 0.043,
-			height * 0.065,
-			Enum.Material.Marble,
-			Build.bone
-		)
-		local length = height * rng:NextNumber(0.21, 0.32)
-		local width = height * 0.064
-		local pose = CFrame.new(branchEnd) * CFrame.Angles(0.62, azimuth, 0.28)
-		crystalLeaf(parent, pose, length, width, index ~= 2)
-		iceTip(parent, pose, length, width)
-	end
-	local crownPose = trunk * CFrame.new(0, height * 0.83, 0)
-	crystalLeaf(parent, crownPose, height * 0.22, height * 0.055, true)
-	iceTip(parent, crownPose, height * 0.22, height * 0.055)
-end
-
 function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boolean?)
 	local frame = CFrame.new(base)
+	local model = Instance.new("Model")
+	model.Name = "Lantern"
+	model.WorldPivot = frame
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model:SetAttribute("MapProp", true)
 	local spread = math.max(accent.R, accent.G, accent.B) - math.min(accent.R, accent.G, accent.B)
-	local glow = if spread < 0.14 then Color3.fromRGB(255, 218, 157) else accent
-	local packed = ModelKit.place("Lantern", frame)
-	if packed then
-		ModelKit.tint(packed, glow, accent)
-		if lit then
-			local mount =
-				Build.anchor(packed, "Lamp Socket", Vector3.one, frame * CFrame.new(0, 3, 0))
-			Build.pointLight(mount, glow, 21, 1.7)
-		end
-		packed.Parent = parent
-		return
-	end
+	local glow = if spread < 0.14 then Color3.fromRGB(255, 206, 135) else accent
+	local stone = Color3.fromRGB(99, 78, 87):Lerp(accent, 0.22)
+	local paint = Color3.fromRGB(142, 68, 70):Lerp(accent, 0.32)
+	local cap = CFrame.Angles(0, math.pi / 4, 0)
 	Build.part(
-		parent,
+		model,
 		"Lantern Foot",
-		Vector3.new(1.7, 0.38, 1.7),
-		frame * CFrame.new(0, 0.19, 0),
-		Enum.Material.Basalt,
-		Build.black
-	)
-	Build.part(
-		parent,
-		"Lantern Stem",
-		Vector3.new(0.52, 2.24, 0.52),
-		frame * CFrame.new(0, 1.4, 0),
-		Enum.Material.Metal,
-		Build.ash
-	)
-	Build.part(
-		parent,
-		"Lantern Seat",
-		Vector3.new(1.28, 0.24, 1.28),
-		frame * CFrame.new(0, 2.46, 0),
+		Vector3.new(1.58, 0.38, 1.58),
+		frame * CFrame.new(0, 0.16, 0) * cap,
 		Enum.Material.Slate,
-		Build.black
+		stone
 	)
-	local glass = Build.part(
-		parent,
-		"Lantern Core",
-		Vector3.new(0.78, 0.92, 0.78),
-		frame * CFrame.new(0, 3, 0),
+	Build.part(
+		model,
+		"Lantern Post",
+		Vector3.new(0.49, 2.24, 0.49),
+		frame * CFrame.new(0, 1.38, 0),
+		Enum.Material.Wood,
+		paint
+	)
+	Build.part(
+		model,
+		"Lantern Seat",
+		Vector3.new(1.35, 0.24, 1.35),
+		frame * CFrame.new(0, 2.56, 0) * cap,
+		Enum.Material.Slate,
+		stone
+	)
+	local lamp = Build.part(
+		model,
+		"Lantern Glass",
+		Vector3.new(0.78, 0.94, 0.78),
+		frame * CFrame.new(0, 3.07, 0) * cap,
 		Enum.Material.Neon,
 		glow
 	)
-	CollectionService:AddTag(glass, "FxLantern")
+	CollectionService:AddTag(lamp, "FxLantern")
 	for _, side in { -1, 1 } do
 		Build.part(
-			parent,
-			"Lantern Cage",
-			Vector3.new(0.12, 1.15, 0.12),
-			frame * CFrame.new(side * 0.48, 3, side * 0.48),
+			model,
+			"Lantern Guard",
+			Vector3.new(0.14, 1.07, 0.15),
+			frame * CFrame.new(side * 0.50, 3.1, 0),
 			Enum.Material.Metal,
-			Build.slate
+			paint
 		)
 	end
-	Build.part(
-		parent,
-		"Lantern Cap",
-		Vector3.new(1.27, 0.29, 1.27),
-		frame * CFrame.new(0, 3.57, 0),
-		Enum.Material.Basalt,
-		Build.black
+	Build.wedge(
+		model,
+		"Lantern Hood",
+		Vector3.new(1.67, 0.57, 1.44),
+		frame * CFrame.new(0, 3.78, 0) * cap,
+		Enum.Material.Wood,
+		paint
 	)
-	Build.part(
-		parent,
-		"Lantern Finial",
-		Vector3.new(0.31, 0.4, 0.31),
-		frame * CFrame.new(0, 3.8, 0) * CFrame.Angles(0, math.pi / 4, 0),
-		Enum.Material.Metal,
-		Build.ash
-	)
-
 	if lit then
-		Build.pointLight(glass, glow, 23, 2.15)
+		Build.pointLight(lamp, glow, 21, 1.7)
 	end
+	model.Parent = parent
 end
 
 function Props.pier(

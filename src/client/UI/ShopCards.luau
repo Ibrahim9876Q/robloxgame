@@ -26,15 +26,13 @@ Cards.gold = GOLD
 Cards.goldRing = GOLD_RING
 Cards.roseRing = ROSE_RING
 
-function Cards.gradient(parent: Instance, top: Color3, middle: Color3, bottom: Color3)
-	local tone = Instance.new("UIGradient")
-	tone.Rotation = 90
+function Cards.gradient(parent: GuiObject, top: Color3, middle: Color3, bottom: Color3)
+	local tone = Gui.gradient(parent, top, bottom)
 	tone.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, top),
 		ColorSequenceKeypoint.new(0.46, middle),
 		ColorSequenceKeypoint.new(1, bottom),
 	})
-	tone.Parent = parent
 end
 
 function Cards.coin(
@@ -110,7 +108,6 @@ function Cards.tile(parent: Frame, order: number, name: string, rose: boolean): 
 	})
 	card.LayoutOrder = order
 	card.Name = name
-	card.BackgroundTransparency = 0.06
 	Cards.gradient(card, stops[1], stops[2], stops[3])
 	Kit.text(card, name, {
 		size = UDim2.fromScale(0.95, 0.14),

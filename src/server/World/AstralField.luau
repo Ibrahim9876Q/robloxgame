@@ -12,14 +12,8 @@ function AstralField.build(ctx: Build.Context, _world: Folder, island: Ground.Is
 		Build.model(island.geometry, "Astral Field Plot", Enum.ModelStreamingMode.Persistent)
 	field:SetAttribute("Floor", 3)
 	Masonry.field(ctx, field, "astral_field", Ground.at(island, 0, 0.18, -21), 76, island.accent)
-	Build.info(
-		ctx,
-		"astral_field",
-		Ground.at(island, -45, 0, 28),
-		Ground.at(island, -11, 0, 43),
-		island.accent
-	)
-	RuneSanctum.altar(ctx, island, "ancient", Vector2.new(14, 38), Vector2.new(14, 69), -1)
+	Build.info(ctx, "astral_field", island.accent)
+	RuneSanctum.altar(ctx, island, "ancient", Vector2.new(26, 39), Vector2.new(26, 69))
 end
 
 return AstralField

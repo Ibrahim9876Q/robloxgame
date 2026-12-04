@@ -14,7 +14,7 @@ local Toast = {}
 
 function Toast.stack(parent: Frame): (string, Kind, Color3?, boolean?) -> ()
 	local list = Gui.list(parent, 0)
-	list.Padding = UDim.new(0.032, 0)
+	list.Padding = UDim.new(0.022, 0)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	local visible: { Frame } = {}
 	local order = 0
@@ -26,25 +26,25 @@ function Toast.stack(parent: Frame): (string, Kind, Color3?, boolean?) -> ()
 			end
 		end
 		order += 1
-		local row = Gui.frame(parent, "Toast", UDim2.fromScale(1, 0.20))
+		local row = Gui.frame(parent, "Toast", UDim2.fromScale(1, 0.233))
 		row.LayoutOrder = -order
-		local layer = Instance.new("CanvasGroup")
-		layer.BackgroundTransparency = 1
-		layer.Size = UDim2.fromScale(1, 1)
-		layer.GroupTransparency = if reduced then 0 else 1
-		layer.Position = UDim2.fromScale(if reduced then 0 else 0.22, 0)
-		layer.Parent = row
+		local layer = Gui.frame(
+			row,
+			"Motion",
+			UDim2.fromScale(1, 1),
+			UDim2.fromScale(if reduced then 0 else 1, 0)
+		)
 		local tint = color or Kit.colors[kind] or Kit.colors.info
 		local plaque = Kit.panel(layer, {
-			size = UDim2.fromScale(0.984, 0.90),
-			position = UDim2.fromScale(0.009, 0.05),
+			size = UDim2.fromScale(1, 0.99),
+			position = UDim2.fromScale(0, 0),
 			border = tint,
 		})
 		Glyphs.draw(plaque, kind, UDim2.fromScale(0.115, 0.65), UDim2.fromScale(0.028, 0.175), tint)
 		local label = Kit.text(plaque, text, {
 			size = UDim2.fromScale(0.81, 0.82),
 			position = UDim2.fromScale(0.155, 0.09),
-			textSize = 18,
+			textSize = 20,
 			align = Enum.TextXAlignment.Left,
 			stroke = 1.75,
 		})
@@ -58,11 +58,7 @@ function Toast.stack(parent: Frame): (string, Kind, Color3?, boolean?) -> ()
 		local motion: Tween? = nil
 		local timer: thread? = nil
 		if not reduced then
-			motion = Theme.tween(
-				layer,
-				Theme.soft,
-				{ GroupTransparency = 0, Position = UDim2.fromScale(0, 0) }
-			)
+			motion = Theme.tween(layer, Theme.soft, { Position = UDim2.fromScale(0, 0) })
 		end
 		timer = task.delay(if kind == "rare" then 4.9 else 3.3, function()
 			timer = nil
@@ -70,11 +66,7 @@ function Toast.stack(parent: Frame): (string, Kind, Color3?, boolean?) -> ()
 				row:Destroy()
 				return
 			end
-			local exit = Theme.tween(
-				layer,
-				Theme.soft,
-				{ GroupTransparency = 1, Position = UDim2.fromScale(0.22, 0) }
-			)
+			local exit = Theme.tween(layer, Theme.soft, { Position = UDim2.fromScale(1, 0) })
 			motion = exit
 			scope.add(exit.Completed:Once(function(playback)
 				if playback == Enum.PlaybackState.Completed then

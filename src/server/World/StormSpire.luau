@@ -2,7 +2,6 @@
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
-local Masonry = require(script.Parent.Masonry)
 local Props = require(script.Parent.Props)
 
 local StormSpire = {}
@@ -12,8 +11,8 @@ function StormSpire.build(ctx: Build.Context, _world: Folder, island: Ground.Isl
 	local color = island.accent
 	local pad = Ground.at(island, 0, 0.22, 5)
 	local padAnchor = Ground.pad(ctx, island, "EnergyPad", pad, 10, color)
-	Masonry.board(ctx, parent, "EnergyUpgrades", Ground.at(island, -28, 0, 2), pad, color)
-	Build.info(ctx, "storm_spire", Ground.at(island, 24, 0, 5), Ground.at(island, 0, 0, 28), color)
+	Build.placeBoard(ctx.boards, "EnergyUpgrades", color)
+	Build.info(ctx, "storm_spire", color)
 
 	local center = Ground.at(island, 0, 0, -27)
 	Build.disc(

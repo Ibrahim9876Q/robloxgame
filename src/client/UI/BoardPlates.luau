@@ -1,25 +1,35 @@
 --!strict
--- Phase 10 review aerials show dark slabs on floors 2 and 3. The far plate
--- covers 96% of the face, with an RGB (12,10,14) fill and a 4 px accent rim
--- on an 18 px/stud canvas. A single Montserrat title fills the middle half.
 local BoardViews = require(script.Parent.BoardViews)
 local Budget = require(script.Parent.WorldGuiBudget)
 local Gui = require(script.Parent.Components.Gui)
 local InfoText = require(script.Parent.InfoText)
-local Kit = require(script.Parent.Kit)
 local Theme = require(script.Parent.Theme)
-local WorldPanels = require(script.Parent.WorldPanels)
 
 local BoardPlates = {}
 local range = Budget.BOARD_RANGE
 local defaultTitleColor = Color3.fromRGB(222, 224, 245)
 local achievementColor = Color3.fromRGB(244, 66, 170)
 
+type Plates = { front: SurfaceGui, back: SurfaceGui }
+
 local function metadata(anchor: BasePart, isInfo: boolean): (string, Color3)
+	local accent = anchor:GetAttribute("BoardAccent")
+	local fallback = if typeof(accent) == "Color3" then accent else defaultTitleColor
+	local site = anchor:GetAttribute("MapBoard")
+	local zoneId = if typeof(site) == "string" then site:match("^Gate/(.+)$") else nil
+	if zoneId then
+		local zone = Theme.zones[zoneId]
+		local title = if zone then zone.name else zoneId:gsub("_", " ")
+		return string.upper(title), fallback
+	end
 	if isInfo then
 		local info = InfoText[anchor.Name]
 		if info then
 			return string.upper(info.title), info.accent
+		end
+		local floor = anchor.Name:match("^floor(%d+)$")
+		if floor then
+			return "FLOOR " .. floor .. " DIRECTORY", fallback
 		end
 	else
 		local board = BoardViews[anchor.Name]
@@ -30,158 +40,128 @@ local function metadata(anchor: BasePart, isInfo: boolean): (string, Color3)
 			return "ACHIEVEMENTS", achievementColor
 		end
 	end
-	local trim = anchor:FindFirstChild("Rail Inlay") or anchor:FindFirstChild("Info Inlay")
-	local accent = if trim and trim:IsA("BasePart") then trim.Color else defaultTitleColor
-	local floor = anchor:GetAttribute("Floor")
-	if typeof(floor) == "number" then
-		return string.format("FLOOR %d DIRECTORY", floor), accent
-	end
 	local title = anchor.Name:gsub("(%l)(%u)", "%1 %2"):gsub("_", " ")
-	return string.upper(title), accent
+	return string.upper(title), fallback
 end
 
-local function mount(anchor: BasePart, isInfo: boolean): SurfaceGui
+local function mount(anchor: BasePart, isInfo: boolean): Plates
 	local title, accent = metadata(anchor, isInfo)
-	local surface = WorldPanels.surface("Plate_" .. anchor.Name, anchor)
-	surface.Enabled = false
-	surface.PixelsPerStud = 18
-	surface.MaxDistance = range
+	local front = Instance.new("SurfaceGui")
+	front.Name = "FarPlateFront"
+	front.Face = Enum.NormalId.Front
+	front.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	front.PixelsPerStud = 12
+	front.MaxDistance = range
+	front.LightInfluence = 0
+	front.Brightness = 1.15
+	front.Active = false
+	-- Above the static directory until its full view is in range.
+	front.ZOffset = 1
+
 	local panel =
-		Gui.frame(surface, "Plate", UDim2.fromScale(0.96, 0.94), UDim2.fromScale(0.02, 0.03))
-	panel.BackgroundColor3 = Color3.fromRGB(12, 10, 14)
-	panel.BackgroundTransparency = 0
-	Gui.stroke(panel, accent, 4, 0.06)
-	local label = Instance.new("TextLabel")
+		Gui.frame(front, "Plate", UDim2.fromScale(0.98, 0.97), UDim2.fromScale(0.01, 0.015))
+	local _, border = Gui.panelFace(panel, accent, Color3.fromRGB(12, 10, 14), true)
+	border.Color = accent:Lerp(Theme.ink, 0.27)
+	local label =
+		Gui.text(panel, title, UDim2.fromScale(0.89, 0.66), UDim2.fromScale(0.055, 0.17), 150, true)
 	label.Name = "Title"
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(0.9, 0.52)
-	label.Position = UDim2.fromScale(0.05, 0.24)
-	label.FontFace = Kit.font()
-	label.Text = title
+	label.TextWrapped = false
 	label.TextScaled = true
 	label.TextColor3 = Theme.readable(accent)
-	label.TextStrokeTransparency = 0.34
-	label.Parent = panel
-	return surface
+
+	local back = front:Clone()
+	back.Name = "FarPlateBack"
+	back.Face = Enum.NormalId.Back
+	front.Parent = anchor
+	back.Parent = anchor
+	return { front = front, back = back }
 end
 
-local function withinDrawRange(surface: LayerCollector, distance: number): boolean
-	return surface.Enabled
-		and (
-			not surface:IsA("SurfaceGui")
-			or surface.MaxDistance == 0
-			or distance <= surface.MaxDistance
-		)
+local function showsFront(surface: SurfaceGui?, distance: number, parent: Instance): boolean
+	return surface ~= nil
+		and surface.Parent == parent
+		and surface.Face == Enum.NormalId.Front
+		and surface.Enabled
+		and (surface.MaxDistance == 0 or distance <= surface.MaxDistance)
 end
 
 function BoardPlates.new(playerGui: PlayerGui)
-	local mounted: { [BasePart]: SurfaceGui } = {}
-	local covered: { [BasePart]: LayerCollector? } = {}
-	local viewPosition: Vector3? = nil
+	local mounted: { [BasePart]: Plates } = {}
+	local covered: { [BasePart]: SurfaceGui } = {}
 	local function remove(anchor: BasePart)
-		local plate = mounted[anchor]
-		if plate then
+		local pair = mounted[anchor]
+		if pair then
 			mounted[anchor] = nil
-			Budget.detach(plate)
+			pair.front:Destroy()
+			pair.back:Destroy()
 		end
 	end
-	local function updateFolder(
-		folder: Instance?,
-		isInfo: boolean,
-		position: Vector3,
-		camera: Vector3
-	)
-		if not folder then
+	local function updateFace(anchor: BasePart, isInfo: boolean, eye: Vector3)
+		local distance = (eye - anchor.Position).Magnitude
+		if distance > range then
 			return
 		end
-		for _, child in folder:GetChildren() do
-			if not child:IsA("BasePart") then
-				continue
-			end
-			local fromCamera = camera - child.Position
-			local cameraDistance = fromCamera.Magnitude
-			if cameraDistance > range and (position - child.Position).Magnitude > range then
-				remove(child)
-				continue
-			end
-			local existing: SurfaceGui? = mounted[child]
-			local plate: SurfaceGui
-			if existing then
-				plate = existing
-			else
-				local created = mount(child, isInfo)
-				if not Budget.attach(created, playerGui, child, position, true) then
-					created:Destroy()
-					continue
+		local pair = mounted[anchor]
+		if not pair then
+			pair = mount(anchor, isInfo)
+			mounted[anchor] = pair
+		end
+		local directory = anchor:FindFirstChild("Directory")
+		local nativeNear = distance <= Budget.BOARD_DETAIL_RANGE
+			and directory ~= nil
+			and directory:IsA("SurfaceGui")
+			and showsFront(directory, distance, anchor)
+		pair.front.Enabled = not nativeNear and not showsFront(covered[anchor], distance, playerGui)
+	end
+	local function updateFolder(folder: Instance?, isInfo: boolean, eye: Vector3)
+		if folder then
+			for _, child in folder:GetChildren() do
+				if child:IsA("BasePart") then
+					updateFace(child, isInfo, eye)
 				end
-				mounted[child], plate = created, created
 			end
-			-- The same plate serves both sides. Only the front shares the detailed GUI.
-			local front = child.CFrame.LookVector:Dot(fromCamera) >= 0
-			local face = if front then Enum.NormalId.Front else Enum.NormalId.Back
-			if plate.Face ~= face then
-				plate.Face = face
-			end
-			local visible = true
-			if front then
-				local detail = covered[child]
-				local native = child:FindFirstChildOfClass("SurfaceGui")
-				local hasDetail = (
-					detail
-					and detail.Parent == playerGui
-					and withinDrawRange(detail, cameraDistance)
-				)
-					or (
-						native
-						and native.Face == Enum.NormalId.Front
-						and withinDrawRange(native, cameraDistance)
-					)
-				visible = not hasDetail
-			end
-			if plate.Enabled ~= visible then
-				plate.Enabled = visible
+		end
+	end
+	local function updateGates(gates: Instance?, eye: Vector3)
+		if gates then
+			for _, gate in gates:GetChildren() do
+				local sign = gate:FindFirstChild("Sign")
+				if sign and sign:IsA("BasePart") then
+					updateFace(sign, false, eye)
+				end
 			end
 		end
 	end
 	return {
-		update = function(boards: Instance?, info: Instance?, position: Vector3?, camera: Vector3?)
-			viewPosition = camera or position
-			for anchor, plate in mounted do
+		update = function(boards: Instance?, info: Instance?, gates: Instance?, eye: Vector3?)
+			for anchor in mounted do
 				local folder = anchor.Parent
+				local isGate = gates ~= nil and folder ~= nil and folder.Parent == gates
+				-- Keep recently drawn plates resident just outside the renderer's cutoff.
 				if
-					not position
+					not eye
 					or not folder
-					or (folder ~= boards and folder ~= info)
-					or plate.Parent ~= playerGui
+					or (folder ~= boards and folder ~= info and not isGate)
+					or (eye - anchor.Position).Magnitude > range + 24
 				then
 					remove(anchor)
 				end
 			end
-			if position then
-				updateFolder(boards, false, position, camera or position)
-				updateFolder(info, true, position, camera or position)
+			if eye then
+				updateFolder(boards, false, eye)
+				updateFolder(info, true, eye)
+				updateGates(gates, eye)
 			end
 		end,
-		coverFront = function(anchor: BasePart, detail: LayerCollector)
+		coverFront = function(anchor: BasePart, detail: SurfaceGui)
 			covered[anchor] = detail
-			local plate = mounted[anchor]
-			local position = viewPosition
-			if
-				plate
-				and plate.Face == Enum.NormalId.Front
-				and position
-				and withinDrawRange(detail, (position - anchor.Position).Magnitude)
-			then
-				plate.Enabled = false
-			end
 			detail.Destroying:Once(function()
-				if covered[anchor] ~= detail then
-					return
-				end
-				covered[anchor] = nil
-				local current = mounted[anchor]
-				if current then
-					current.Enabled = true
+				if covered[anchor] == detail then
+					covered[anchor] = nil
+					local pair = mounted[anchor]
+					if pair then
+						pair.front.Enabled = true
+					end
 				end
 			end)
 		end,

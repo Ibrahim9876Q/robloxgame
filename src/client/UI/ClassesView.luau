@@ -17,17 +17,9 @@ local MenuView = require(script.Parent.MenuView)
 local Milestone = require(script.Parent.Milestone)
 local Gui = require(script.Parent.Components.Gui)
 local ProgressBar = require(script.Parent.Components.ProgressBar)
+local ClassStyle = require(script.Parent.ClassStyle)
 
 local ClassesView = {}
-local motifs: { [Types.ClassId]: string } = {
-	wanderer = "essence",
-	demon = "cometShards",
-	arcanist = "runes",
-	celestial = "galaxy",
-	prism = "shards",
-	solar = "solarFlux",
-	abyssal = "voidMatter",
-}
 
 local function buildCard(parent: ScrollingFrame, class: Types.ClassDef): (Types.ClientState) -> ()
 	local card = Kit.panel(parent, {
@@ -40,7 +32,7 @@ local function buildCard(parent: ScrollingFrame, class: Types.ClassDef): (Types.
 	card.LayoutOrder = class.order
 	Glyphs.draw(
 		card,
-		motifs[class.id],
+		ClassStyle.motifs[class.id],
 		UDim2.fromScale(0.20, 0.49),
 		UDim2.fromScale(0.04, 0.073),
 		Theme.readable(class.primary)
@@ -115,8 +107,12 @@ function ClassesView.new(parent: Frame): (Types.ClientState) -> ()
 	local function resize()
 		local columns = if parent.AbsoluteSize.X >= 270 then 2 else 1
 		grid.FillDirectionMaxCells = columns
-		grid.CellSize =
-			UDim2.new(1 / columns, -10, 0, math.max(86, math.round(parent.AbsoluteSize.Y * 0.33)))
+		grid.CellSize = UDim2.new(
+			1 / columns,
+			-10 * (columns - 1) / columns,
+			0,
+			math.max(86, math.round(parent.AbsoluteSize.Y * 0.33))
+		)
 	end
 	scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()

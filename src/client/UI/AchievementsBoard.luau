@@ -15,6 +15,8 @@ local BigNum = require(Shared.Util.BigNum)
 local Counter = require(script.Parent.Components.Counter)
 local Gui = require(script.Parent.Components.Gui)
 local Kit = require(script.Parent.Kit)
+local Style = require(script.Parent.Kit.Style)
+local Glyphs = require(script.Parent.Kit.Glyphs)
 local StatNames = require(script.Parent.StatNames)
 local Theme = require(script.Parent.Theme)
 local WorldPanels = require(script.Parent.WorldPanels)
@@ -140,11 +142,7 @@ local function card(
 		fill = rgb(12, 10, 14),
 	})
 	panel.Name = def.id
-	local glass = Gui.frame(panel, "Tint", UDim2.fromScale(1, 1))
-	glass.BackgroundColor3 = white
-	glass.BackgroundTransparency = 0.7
-	Gui.corner(glass, 3)
-	Gui.gradient(glass, tint:Lerp(rgb(12, 10, 14), 0.62), rgb(12, 10, 14), 90)
+	Gui.gradient(panel, tint:Lerp(rgb(12, 10, 14), 0.62), rgb(12, 10, 14), 90)
 	local nameColors = if def.id == "essenceCollected"
 		then { white, rgb(187, 226, 240) }
 		else { tint:Lerp(white, 0.55), tint }
@@ -159,14 +157,12 @@ local function card(
 	reward.Name = "Reward"
 	local track =
 		Gui.frame(panel, "Progress", UDim2.fromScale(0.90, 0.081), UDim2.fromScale(0.05, 0.875))
-	track.BackgroundColor3 = rgb(26, 39, 14)
-	local trackCorner = Instance.new("UICorner")
-	trackCorner.CornerRadius = UDim.new(0.5, 0)
-	trackCorner.Parent = track
-	Gui.stroke(track, rgb(89, 145, 28), 1.8, 0.15)
+	Gui.panelFace(track, rgb(89, 145, 28), rgb(26, 39, 14))
+	track.ClipsDescendants = true
 	local fill = Gui.frame(track, "Fill", UDim2.fromScale(0, 1))
 	fill.BackgroundColor3 = white
-	trackCorner:Clone().Parent = fill
+	fill.BackgroundTransparency = 0
+	Gui.corner(fill, 2)
 	local gradient = Instance.new("UIGradient")
 	gradient.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, rgb(223, 255, 131)),
@@ -238,18 +234,21 @@ function AchievementsBoard.new(anchor: BasePart): WorldPanels.View
 	local surface = WorldPanels.surface("Achievements", anchor)
 	surface.Brightness = 1
 	surface.PixelsPerStud = 35
-	local root =
-		Gui.frame(surface, "Achievements", UDim2.fromScale(0.99, 0.98), UDim2.fromScale(0.5, 0.5))
+	local accent = rgb(244, 66, 170)
+	local root = Kit.panel(surface, {
+		size = UDim2.fromScale(0.99, 0.98),
+		position = UDim2.fromScale(0.5, 0.5),
+		border = accent,
+	})
+	root.Name = "Achievements"
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
 	Gui.aspect(root, aspect)
-	line(
-		root,
-		"ACHIEVEMENTS",
-		0.006,
-		0.191,
-		81,
-		{ rgb(255, 158, 217), rgb(244, 66, 170), rgb(196, 23, 133) }
-	)
+	local header =
+		Gui.frame(root, "Ribbon", UDim2.fromScale(0.98, 0.181), UDim2.fromScale(0.01, 0.018))
+	Style.ribbon(header, accent)
+	Gui.stroke(header, Style.black, 4).BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	Glyphs.draw(header, "sparkle", UDim2.fromScale(0.06, 0.62), UDim2.fromScale(0.922, 0.19))
+	line(header, "ACHIEVEMENTS", 0.06, 0.88, 81)
 	local cards: { (Types.ClientState) -> () } = {}
 	for index, def in Achievements.Definitions do
 		cards[index] = card(root, def, index)

@@ -1,25 +1,148 @@
 --!strict
+
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
+local Layout = require(script.Parent.Layout)
 
 local Paths = {}
-local POINT = Vector2.new
-local treeSpurs: { [string]: { Vector2 } } = {
-	galaxy = { POINT(-27, 27), POINT(-18, -32) },
-	lunar = { POINT(-25, 27), POINT(-19, -13) },
-	comet = { POINT(-23, 30), POINT(-24, -26) },
-	solar = { POINT(-22, -13) },
-	nebula = { POINT(-20, 13), POINT(-20, -40) },
-	void = { POINT(-27, 2) },
-	constellation = { POINT(-24, -13) },
-}
-local interiors: { [string]: { Vector2 } } = {
-	storm_spire = { POINT(0, 38), POINT(0, 17) },
-	twilight_field = { POINT(0, 48), POINT(0, 34) },
-	rift = { POINT(0, 39), POINT(0, -3) },
-	astral_field = { POINT(0, 70), POINT(-11, 61), POINT(-8, 45), POINT(-8, 18) },
-	rune_sanctum = { POINT(0, 43), POINT(0, 25), POINT(0, -10) },
-}
+local AXIS = Vector3.yAxis
+local STARDUST = Color3.fromRGB(174, 153, 169)
+
+local function deck(
+	parent: Instance,
+	from: Vector3,
+	to: Vector3,
+	width: number,
+	stone: Color3,
+	accent: Color3,
+	name: string,
+	step: boolean?,
+	trim: number?
+)
+	local delta = to - from
+	local length = delta.Magnitude
+	if length < 0.05 then
+		return
+	end
+	local pose = CFrame.lookAt(from:Lerp(to, 0.5), to)
+	local part = Build.part(
+		parent,
+		name,
+		Vector3.new(width, 1.7, length),
+		pose * CFrame.new(0, -0.85, 0),
+		if step then Enum.Material.Brick else Enum.Material.Sandstone,
+		stone,
+		true
+	)
+	part.CastShadow = false
+	part:SetAttribute("MapWalkway", true)
+	if step then
+		return
+	end
+	for _, side in { -1, 1 } do
+		if trim and trim ~= side and trim ~= 0 then
+			continue
+		end
+		local x = side * (width / 2 - 0.52)
+		Build.part(
+			parent,
+			"Path Edge Inlay",
+			Vector3.new(0.24, 0.075, length - 0.04),
+			pose * CFrame.new(x, 0.055, 0),
+			Enum.Material.Neon,
+			accent
+		)
+	end
+end
+
+function Paths.point(from: Vector3, to: Vector3, bend: number, progress: number): Vector3
+	local side = (to - from).Unit:Cross(AXIS)
+	local curve = math.sin(math.pi * progress) ^ 2
+	return from:Lerp(to, progress) + side * (bend * curve)
+end
+
+local function height(floor: number, position: Vector3, side: Vector3): number
+	local center = assert(Layout.heightOnFloor(floor, position), "Path center off ground")
+	local left = Layout.heightOnFloor(floor, position + side) or center
+	local right = Layout.heightOnFloor(floor, position - side) or center
+	return math.max(center, left, right)
+end
+
+local function ribbons(
+	parent: Instance,
+	floor: number,
+	from: Vector3,
+	to: Vector3,
+	bend: number,
+	width: number,
+	stone: Color3,
+	accent: Color3,
+	label: string
+)
+	local count = math.max(1, math.ceil((to - from).Magnitude / (if bend == 0 then 23 else 12)))
+	local function station(t: number): Vector3
+		local p = Paths.point(from, to, bend, t)
+		local before = Paths.point(from, to, bend, math.max(0, t - 0.005))
+		local after = Paths.point(from, to, bend, math.min(1, t + 0.005))
+		local side = (after - before).Unit:Cross(AXIS) * width / 2
+		local y = height(floor, p, side)
+		return Vector3.new(p.X, y + 0.25, p.Z)
+	end
+	local points: { Vector3 } = { station(0) }
+	local function sample(left: number, right: number, a: Vector3, b: Vector3, split: number)
+		if split > 0 then
+			local t = (left + right) / 2
+			local middle = station(t)
+			if math.abs(middle.Y - (a.Y + b.Y) / 2) > 0.2 then
+				sample(left, t, a, middle, split - 1)
+				sample(t, right, middle, b, split - 1)
+				return
+			end
+		end
+		table.insert(points, b)
+	end
+	local previous = points[1]
+	for index = 1, count do
+		local finish = station(index / count)
+		sample((index - 1) / count, index / count, previous, finish, if bend == 0 then 2 else 1)
+		previous = finish
+	end
+	for index = 2, #points do
+		-- A shallow joint separates adjacent slabs around the turn.
+		local a = points[index - 1] + AXIS * (((index - 1) % 2) * 0.043)
+		local b = points[index] + AXIS * ((index % 2) * 0.043)
+		local delta = b - a
+		local run = Vector2.new(delta.X, delta.Z).Magnitude
+		local rise = delta.Y
+		local color = stone:Lerp(Color3.fromRGB(226, 197, 203), (index % 3) * 0.072)
+		if math.abs(rise) / run > 0.27 then
+			local treads = math.ceil(math.abs(rise) / 0.70)
+			for step = 1, treads do
+				local start = a:Lerp(b, (step - 1) / treads)
+				local finish = a:Lerp(b, step / treads)
+				local y = math.max(start.Y, finish.Y)
+				deck(
+					parent,
+					Vector3.new(start.X, y, start.Z),
+					Vector3.new(finish.X, y, finish.Z),
+					width,
+					color,
+					accent,
+					"Terrace Stair",
+					true
+				)
+			end
+		else
+			-- Stagger the inlaid edge where it curves alongside terrain.
+			local trim = if bend == 0
+					or index == 2
+					or index == #points
+				then 0
+				else (index % 2) * 2 - 1
+			deck(parent, a, b, width, color, accent, label, false, trim)
+		end
+	end
+end
 
 function Paths.pave(
 	island: Ground.Island,
@@ -28,66 +151,42 @@ function Paths.pave(
 	to: Vector2,
 	width: number
 )
-	local start = Ground.at(island, from.X, 0.14, from.Y)
-	local finish = Ground.at(island, to.X, 0.14, to.Y)
-	local frame = CFrame.lookAt(start:Lerp(finish, 0.5), finish)
-	local distance = (finish - start).Magnitude
-	local stone = island.stone:Lerp(Build.bone, 0.28)
-	local paving = Build.part(
+	local start = Ground.at(island, from.X, 0, from.Y)
+	local finish = Ground.at(island, to.X, 0, to.Y)
+	local floor = math.clamp(math.floor(start.Y / 220 + 0.5) + 1, 1, #Layout.floors)
+	-- Stay tangent to the short connecting approach at the district entrance.
+	ribbons(
 		parent,
-		"Processional Paving",
-		Vector3.new(width, 0.48, distance + 1.1),
-		frame * CFrame.new(0, -0.24, 0),
-		Enum.Material.Cobblestone,
-		stone,
-		true
+		floor,
+		start,
+		finish,
+		0,
+		width,
+		STARDUST:Lerp(island.stone, 0.3),
+		island.accent,
+		"District Paving"
 	)
-	paving.CastShadow = false
-	paving:SetAttribute("MapWalkway", true)
-	for _, side in { -1, 1 } do
-		local edge = Build.part(
-			parent,
-			"Path Inset",
-			Vector3.new(0.24, 0.07, distance),
-			frame * CFrame.new(side * (width / 2 - 0.56), 0.04, 0),
-			Enum.Material.Neon,
-			island.accent:Lerp(stone, 0.39)
-		)
-		edge.Transparency = 0.22
-	end
 end
 
-function Paths.interior(island: Ground.Island, id: string)
-	local points = interiors[id]
-	if not points then
-		return
-	end
-	local parent =
-		Build.model(island.geometry, "Processional Route", Enum.ModelStreamingMode.Persistent)
-	local previous = POINT(0, island.radius - 4)
-	for _, nextPoint in points do
-		Paths.pave(island, parent, previous, nextPoint, 11)
-		previous = nextPoint
-	end
-	if id == "astral_field" then
-		Paths.pave(island, parent, POINT(0, 70), POINT(14, 62), 7)
-	elseif id == "rune_sanctum" then
-		for _, side in { -1, 1 } do
-			Paths.pave(island, parent, POINT(0, 35), POINT(side * 26, 22), 7)
-			Paths.pave(island, parent, POINT(0, 49), POINT(side * 30, 48), 7)
-		end
-	end
-end
-
-function Paths.treeSpurs(island: Ground.Island, parent: Instance, treeId: string)
-	for _, destination in treeSpurs[treeId] do
-		Paths.pave(island, parent, POINT(-11, destination.Y), destination, 6)
-	end
-	if treeId == "galaxy" or treeId == "constellation" then
-		local landing = if treeId == "galaxy" then 73 else 68
-		Paths.pave(island, parent, POINT(0, 92), POINT(-23, 88), 7)
-		Paths.pave(island, parent, POINT(-23, 88), POINT(-36, landing), 7)
-	end
+function Paths.curved(
+	parent: Instance,
+	district: Layout.District,
+	from: Vector3,
+	to: Vector3,
+	width: number,
+	bend: number
+)
+	ribbons(
+		parent,
+		district.floor,
+		from,
+		to,
+		bend,
+		width,
+		STARDUST:Lerp(district.stone, 0.36),
+		district.accent,
+		"Curved Causeway"
+	)
 end
 
 return Paths

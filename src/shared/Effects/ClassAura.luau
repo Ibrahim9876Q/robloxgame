@@ -3,8 +3,11 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Config = require(script.Parent.Parent.Config)
+local Assets = require(script.Parent.Parent.Config.Assets)
 local Types = require(script.Parent.Parent.Types)
 local AuraLayers = require(script.Parent.AuraLayers)
+local BlenderVfx = require(script.Parent.BlenderVfx)
+local ClassAuraMeshes = require(script.Parent.ClassAuraMeshes)
 local ClassAuraShapes = require(script.Parent.ClassAuraShapes)
 local Cosmos = require(script.Parent.Cosmos)
 local Fx = require(script.Parent.Primitives)
@@ -20,7 +23,6 @@ for _, class in Config.Classes do
 end
 
 type Style = {
-	body: Textures.Key,
 	seal: Textures.Key,
 	radius: number,
 	lobes: number,
@@ -31,7 +33,6 @@ type Style = {
 }
 local styles: { [string]: Style } = {
 	wanderer = {
-		body = "wisp",
 		seal = "shockwave",
 		radius = 2.6,
 		lobes = 1,
@@ -40,7 +41,6 @@ local styles: { [string]: Style } = {
 		tilt = 0.2,
 	},
 	demon = {
-		body = "flameFlipbook",
 		seal = "vortex",
 		radius = 3.3,
 		lobes = 3,
@@ -49,7 +49,6 @@ local styles: { [string]: Style } = {
 		tilt = 0.2,
 	},
 	arcanist = {
-		body = "flameFlipbook",
 		seal = "rune",
 		radius = 3.9,
 		lobes = 3,
@@ -58,7 +57,6 @@ local styles: { [string]: Style } = {
 		tilt = 0.1,
 	},
 	celestial = {
-		body = "nebula",
 		seal = "galaxy",
 		radius = 3.9,
 		lobes = 2,
@@ -67,7 +65,6 @@ local styles: { [string]: Style } = {
 		tilt = 0.55,
 	},
 	prism = {
-		body = "glow",
 		seal = "shockwave",
 		radius = 3.3,
 		lobes = 2,
@@ -77,7 +74,6 @@ local styles: { [string]: Style } = {
 		lightning = true,
 	},
 	solar = {
-		body = "flameFlipbook",
 		seal = "rune",
 		radius = 4.7,
 		lobes = 4,
@@ -87,13 +83,61 @@ local styles: { [string]: Style } = {
 	},
 }
 
+local sheets = Assets.Flipbooks
+local haze: AuraLayers.Sheet = { id = sheets.orb.glow, fallback = Fx.soft }
+local bodyStyles: { [string]: AuraLayers.BodyStyle } = {
+	wanderer = {
+		plasma = { id = sheets.smoke.body, fallback = Fx.smoke, mode = "OneShot" },
+		haze = { id = sheets.smoke.glow, fallback = Fx.smoke, mode = "OneShot" },
+		spin = NumberRange.new(-30, 30),
+		drift = NumberRange.new(0.75, 1.4),
+		brightness = 0.72,
+	},
+	demon = {
+		plasma = { id = sheets.wisp.rim, fallback = Fx.fire },
+		haze = { id = sheets.smoke.glow, fallback = Fx.smoke, mode = "OneShot" },
+		spin = NumberRange.new(-45, 20),
+		drift = NumberRange.new(1.9, 3.1),
+		brightness = 1.35,
+	},
+	arcanist = {
+		plasma = { id = sheets.rune.body, fallback = Fx.spark },
+		haze = haze,
+		spin = NumberRange.new(-30, 48),
+		drift = NumberRange.new(0.7, 1.45),
+		brightness = 1.1,
+	},
+	celestial = {
+		plasma = { id = sheets.spiral.body, fallback = Fx.smoke },
+		haze = haze,
+		spin = NumberRange.new(-40, 16),
+		drift = NumberRange.new(0.66, 1.5),
+		brightness = 1.28,
+	},
+	prism = {
+		plasma = { id = sheets.orb.body, fallback = Fx.spark },
+		haze = haze,
+		spin = NumberRange.new(-60, 60),
+		drift = NumberRange.new(1.6, 2.4),
+		brightness = 1.55,
+	},
+	solar = {
+		plasma = { id = sheets.wisp.body, fallback = Fx.fire },
+		haze = { id = sheets.wisp.glow, fallback = Fx.soft },
+		spin = NumberRange.new(-22, 22),
+		drift = NumberRange.new(2.1, 3.7),
+		brightness = 1.65,
+	},
+}
+
 local function buildLayers(
 	pivot: BasePart,
 	root: BasePart,
 	chest: BasePart,
 	class: Types.ClassDef,
 	player: Player?,
-	full: boolean
+	full: boolean,
+	blender: boolean
 ): (number, number) -> ()
 	local id = class.id
 	local style = styles[id] or styles.wanderer
@@ -103,7 +147,9 @@ local function buildLayers(
 	local ground = if id == "arcanist" then class.secondary else class.primary
 	local groundPalette = ColorSequence.new(ground, class.secondary)
 	local intensity = if full then (if id == "wanderer" then 0.65 else 1) else 0.34
-	local layers = AuraLayers.body(body, mantle, palette, style.body, intensity, full)
+	local bodyStyle = bodyStyles[id] or bodyStyles.wanderer
+	local bodyPalette = if id == "prism" then ClassAuraShapes.prismSpectrum else palette
+	local layers = AuraLayers.body(body, mantle, bodyPalette, bodyStyle, intensity, full)
 	local canvas = Sigil.canvas(pivot, style.radius * 2.65, CFrame.new(0, 0.18, 0))
 	local plate = canvas.Parent
 	assert(plate and plate:IsA("BasePart"), "Sigil surface requires a plate")
@@ -114,10 +160,10 @@ local function buildLayers(
 	table.insert(arcs, inlay)
 
 	if full then
-		local ripple = AuraLayers.floor(pivot, groundPalette, style.radius * 1.38, 5)
+		local ripple = AuraLayers.floor(pivot, groundPalette, style.radius * 1.38, 5, true)
 		table.insert(layers, { emitter = ripple, size = style.radius * 1.38 })
 		local streakPalette = if id == "prism" then ClassAuraShapes.prismSpectrum else palette
-		for _ = 1, style.lobes do
+		for _ = 1, if blender then 0 else style.lobes do
 			local arc = Geometry.circle(
 				pivot,
 				streakPalette,
@@ -133,8 +179,8 @@ local function buildLayers(
 			table.insert(arcs, arc)
 		end
 		if style.lightning then
-			local large = AuraLayers.lightning(body, palette, 4.7, 12)
-			local small = AuraLayers.lightning(mantle, palette, 2.65, 9)
+			local large = AuraLayers.lightning(body, bodyPalette, 4.7, 12, true)
+			local small = AuraLayers.lightning(mantle, bodyPalette, 2.65, 9, true)
 			table.insert(layers, { emitter = large, size = 4.7 })
 			table.insert(layers, { emitter = small, size = 2.65 })
 		end
@@ -144,8 +190,10 @@ local function buildLayers(
 	local coreRim: Part?
 	local falling: Attachment?
 	if full and id == "celestial" then
-		core = Cosmos.orb(pivot, "ClassCore", pivot.CFrame, 1.5, class.primary, 0.04)
-		coreRim = Cosmos.orb(pivot, "CoreCorona", pivot.CFrame, 1.8, class.primary, 0.53)
+		if not blender then
+			core = Cosmos.orb(pivot, "ClassCore", pivot.CFrame, 1.5, class.primary, 0.04)
+			coreRim = Cosmos.orb(pivot, "CoreCorona", pivot.CFrame, 1.8, class.primary, 0.53)
+		end
 		local rain = Fx.attach(pivot, Vector3.yAxis * 6)
 		falling = rain
 		local stars = AuraLayers.mote(
@@ -156,13 +204,26 @@ local function buildLayers(
 			8,
 			NumberRange.new(0.65, 1.1),
 			NumberRange.new(4, 6),
-			0.65
+			0.65,
+			{ id = sheets.star.core, fallback = Fx.spark }
 		)
 		stars.EmissionDirection = Enum.NormalId.Bottom
 		stars.SpreadAngle = Vector2.new(36, 36)
 		table.insert(layers, { emitter = stars, size = 0.65 })
 	end
-	local updatePrism = if full and id == "prism" then ClassAuraShapes.prism(pivot) else nil
+	local updatePrism = if full
+			and not blender
+			and id == "prism"
+		then ClassAuraShapes.prism(pivot)
+		else nil
+	local updateRunes = if full
+			and not blender
+			and id == "arcanist"
+		then ClassAuraShapes.runes(pivot, class.secondary)
+		else nil
+	local updateSolar = if full and id == "solar"
+		then AuraLayers.solarFlare(pivot, class.primary, class.secondary)
+		else nil
 
 	local drawnScale, lastTier = -1, -1
 	local bloomLift = 0
@@ -234,6 +295,12 @@ local function buildLayers(
 		if updatePrism then
 			updatePrism(t, scale)
 		end
+		if updateRunes then
+			updateRunes(t, scale)
+		end
+		if updateSolar then
+			updateSolar(t, scale)
+		end
 	end
 end
 
@@ -267,12 +334,47 @@ local function build(
 	local pivot =
 		Fx.pivot("CosmosClassAura", CFrame.new(root.Position - Vector3.yAxis * foot), character)
 	local full = mode == "full" and not Motion.isReduced()
-	local update: (number, number) -> () = if class.id == "abyssal"
-		then ClassAuraShapes.abyssal(pivot, root, class.primary, full)
-		else buildLayers(pivot, root, chest, class, player, full)
+	local useMesh = mode ~= "distant" and not Motion.isReduced()
+	local geometry = Fx.pivot("ClassAuraGeometry", pivot.CFrame, pivot)
+	local authored = if useMesh
+		then ClassAuraMeshes.apply(geometry, class.id, class.primary, full)
+		else nil
+	local function layers(): (number, number) -> ()
+		return if class.id == "abyssal"
+			then ClassAuraShapes.abyssal(geometry, root, class.primary, full and authored == nil)
+			else buildLayers(geometry, root, chest, class, player, full, authored ~= nil)
+	end
+	local update = layers()
+	local connection: RBXScriptConnection?
+	if useMesh and not authored then
+		connection = BlenderVfx.loaded:Connect(function(asset: string)
+			if not geometry.Parent or not ClassAuraMeshes.uses(class.id, asset) then
+				return
+			end
+			local staging = Fx.pivot("ClassAuraGeometry", pivot.CFrame, pivot)
+			local mesh = ClassAuraMeshes.apply(staging, class.id, class.primary, full)
+			if not mesh then
+				staging:Destroy()
+				return
+			end
+			geometry:Destroy()
+			geometry, authored = staging, mesh
+			update = layers()
+			if connection then
+				connection:Disconnect()
+				connection = nil
+			end
+		end)
+		pivot.Destroying:Once(function()
+			if connection then
+				connection:Disconnect()
+			end
+		end)
+	end
 	local scale = Config.Space.AURA_MIN_SCALE
 	Motion.watch(pivot, if full then 60 else 30, function(t, dt)
 		pivot.CFrame = CFrame.new(root.Position - Vector3.yAxis * foot)
+		geometry.CFrame = pivot.CFrame
 		local power = math.clamp(getPower(), 0, 1)
 		local goal = Config.Space.AURA_MIN_SCALE
 			+ (Config.Space.AURA_MAX_SCALE - Config.Space.AURA_MIN_SCALE) * power
@@ -281,6 +383,9 @@ local function build(
 		end
 		scale += (goal - scale) * (1 - math.exp(-7 * dt))
 		update(t, scale)
+		if authored then
+			authored(t, scale)
+		end
 	end)
 	return function()
 		pivot:Destroy()

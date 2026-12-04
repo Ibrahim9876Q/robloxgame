@@ -26,7 +26,8 @@ function Ring.new(
 		mark.AnchorPoint = Vector2.new(0.5, 0.5)
 		mark.Rotation = math.deg(angle)
 		mark.BackgroundColor3 = accent
-		Gui.corner(mark, 5)
+		mark.BackgroundTransparency = 0
+		Gui.corner(mark, 2)
 		table.insert(segments, mark)
 	end
 	local clock = Instance.new("NumberValue")

@@ -61,8 +61,8 @@ function MenuView.new(
 		local inset = Gui.frame(
 			window.body,
 			"Content",
-			UDim2.fromScale(0.967, 0.936),
-			UDim2.fromScale(0.0165, 0.032)
+			UDim2.fromScale(0.982, 0.96),
+			UDim2.fromScale(0.009, 0.02)
 		)
 		scope.state(build(inset, window.close))
 		window.open()

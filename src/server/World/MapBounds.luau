@@ -5,6 +5,9 @@ export type Box = { frame: CFrame, size: Vector3, radius: number? }
 
 local Bounds = {}
 local EPSILON = 0.04
+local CELL = 36
+
+export type Grid = { [number]: { [number]: { Box } } }
 
 function Bounds.part(part: BasePart): Box
 	local frame, size = part.CFrame, part.Size
@@ -34,6 +37,22 @@ end
 
 function Bounds.extent(box: Box): Vector3
 	return extents(box.frame, box.size / 2)
+end
+
+function Bounds.footprint(box: Box, clearance: number?): Box
+	local grow = (clearance or 0) * 2
+	local point = Vector3.new(box.frame.X, 0, box.frame.Z)
+	local size, frame = box.size, box.frame
+	if math.abs(frame.UpVector.Y) > 0.99 then
+		local horizontal = frame.LookVector * Vector3.new(1, 0, 1)
+		return {
+			frame = CFrame.lookAt(point, point + horizontal),
+			size = Vector3.new(size.X + grow, 2, size.Z + grow),
+			radius = if box.radius then box.radius + grow / 2 else nil,
+		}
+	end
+	local half = Bounds.extent(box)
+	return { frame = CFrame.new(point), size = Vector3.new(half.X * 2 + grow, 2, half.Z * 2 + grow) }
 end
 
 function Bounds.group(root: Instance, frame: CFrame, omit: ((BasePart) -> boolean)?): Box
@@ -125,6 +144,50 @@ function Bounds.overlaps(a: Box, b: Box, tolerance: number?): boolean
 		end
 	end
 	return true
+end
+
+local function cells(box: Box): (number, number, number, number)
+	local point = box.frame.Position
+	local half = Bounds.extent(box)
+	return math.floor((point.X - half.X) / CELL),
+		math.floor((point.X + half.X) / CELL),
+		math.floor((point.Z - half.Z) / CELL),
+		math.floor((point.Z + half.Z) / CELL)
+end
+
+function Bounds.reserve(grid: Grid, box: Box)
+	local minX, maxX, minZ, maxZ = cells(box)
+	for x = minX, maxX do
+		local column = grid[x] or {}
+		grid[x] = column
+		for z = minZ, maxZ do
+			local cell = column[z] or {}
+			column[z] = cell
+			table.insert(cell, box)
+		end
+	end
+end
+
+function Bounds.occupied(grid: Grid, box: Box): boolean
+	local minX, maxX, minZ, maxZ = cells(box)
+	for x = minX, maxX do
+		local column = grid[x]
+		if not column then
+			continue
+		end
+		for z = minZ, maxZ do
+			local cell = column[z]
+			if not cell then
+				continue
+			end
+			for _, other in cell do
+				if Bounds.overlaps(box, other) then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 return Bounds

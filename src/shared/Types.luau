@@ -281,6 +281,8 @@ export type PlayerData = {
 		reducedEffects: boolean,
 		hideOtherAuras: boolean,
 		autoAscend: boolean,
+		screenShake: boolean,
+		screenShakeIntensity: number, -- normalized to 0..1
 	},
 	lastOnline: number, -- os.time()
 	playTime: number, -- seconds

@@ -15,6 +15,8 @@ local Types = require(Shared.Types)
 local Catalog = require(script.Parent.RuneCatalog)
 local Gui = require(script.Parent.Components.Gui)
 local Kit = require(script.Parent.Kit)
+local Style = require(script.Parent.Kit.Style)
+local Glyphs = require(script.Parent.Kit.Glyphs)
 
 local RaritiesBoard = {}
 local WHITE = Color3.fromRGB(255, 255, 249)
@@ -51,40 +53,24 @@ local function text(
 	})
 end
 
-local function edge(border: UIStroke, strength: number)
-	local flare = Gui.gradient(border, AQUA, AQUA)
-	flare.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, strength),
-		NumberSequenceKeypoint.new(0.23, 0.93),
-		NumberSequenceKeypoint.new(0.73, 0.93),
-		NumberSequenceKeypoint.new(1, strength),
-	})
-end
-
 local function backdrop(parent: Frame)
 	local root = layer(parent, "RaritiesBackdrop")
 	local outer = Kit.panel(root, {
 		size = UDim2.fromScale(1, 1),
 		position = UDim2.fromScale(0, 0),
-		border = WHITE,
+		border = AQUA,
 		fill = Color3.fromRGB(10, 18, 17),
 	})
-	outer.BackgroundTransparency = 0.88
-	local border = outer:FindFirstChildOfClass("UIStroke")
-	if border then
-		border.Thickness = 3
-		border.Transparency = 0
-		edge(border, 0.08)
-	end
-	local halo = Gui.frame(
+	local header = Gui.frame(
 		outer,
-		"InnerBorder",
-		UDim2.fromScale(0.976, 0.956),
-		UDim2.fromScale(0.012, 0.022)
+		"RaritiesRibbon",
+		UDim2.fromScale(0.972, 0.205),
+		UDim2.fromScale(0.014, 0.024)
 	)
-	Gui.corner(halo, 2)
-	edge(Gui.stroke(halo, WHITE, 1.5), 0.35)
-	local title = text(outer, "RARITIES", 0.032, 0.147, MINT, 2.5)
+	Style.ribbon(header, AQUA)
+	Gui.stroke(header, Style.black, 4).BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	Glyphs.draw(header, "sparkle", UDim2.fromScale(0.075, 0.65), UDim2.fromScale(0.906, 0.175))
+	local title = text(header, "RARITIES", 0.02, 0.96, WHITE, 2.5)
 	title.FontFace = Kit.font("Heavy")
 end
 
@@ -92,18 +78,11 @@ local function card(parent: Frame, heading: string, x: number): (Types.TitleDef?
 	local root = Kit.panel(parent, {
 		size = UDim2.fromScale(0.315, 0.45),
 		position = UDim2.fromScale(x, 0.294),
-		border = WHITE,
+		border = GOLD,
 		fill = Color3.fromRGB(19, 16, 13),
 	})
 	root.Name = heading
-	root.BackgroundTransparency = 0.22
 	root.AnchorPoint = Vector2.new(0.5, 0)
-	local border = root:FindFirstChildOfClass("UIStroke")
-	if border then
-		border.Thickness = 2.5
-		border.Transparency = 0.03
-		Gui.gradient(border, Color3.fromRGB(140, 66, 13), GOLD)
-	end
 	text(root, heading, 0.051, 0.112, WHITE)
 	local name = text(root, "", 0.167, 0.152, WHITE, 2.3)
 	local tint = name:FindFirstChildOfClass("UIGradient") or Gui.gradient(name, WHITE, WHITE)

@@ -4,8 +4,8 @@
 
 local Budget = {}
 
-local MAX_PARTS = 6000
-local MAX_LIGHTS = 40
+local MAX_PARTS = 9000
+local MAX_LIGHTS = 48
 local MAX_SHADOWS = 4
 
 function Budget.audit(world: Instance)

@@ -20,6 +20,7 @@ local UpgradeFeedback = require(UI.UpgradeFeedback)
 local Announcement = require(UI.Announcement)
 local Gui = require(UI.Components.Gui)
 local Toast = require(UI.Components.Toast)
+local Navigation = require(UI.Navigation)
 
 type Notification = { text: string, kind: Toast.Kind, color: Color3? }
 type Ascension = { ascensions: number, tier: number, shards: Types.BigNum }
@@ -45,16 +46,36 @@ function Notify.start()
 	local scope = Scope.new(screen)
 	local rollScreen, rollRoot = Gui.screen(playerGui, "EssenceTitleRoll", 35)
 	RollOverlay.mount(rollRoot, Scope.new(rollScreen))
-	local stack = Gui.frame(root, "ToastStack", UDim2.fromScale(308 / 1920, 286 / 1080))
+	local stack = Gui.frame(root, "ToastStack", UDim2.fromOffset(0, 0))
 	stack.AnchorPoint = Vector2.new(1, 0)
-	Gui.aspect(stack, 308 / 286)
+	stack.ClipsDescendants = true
+	local menuOpen = false
 	local function resize()
 		local view = root.AbsoluteSize
-		local width = if view.X < view.Y then 0.65 elseif view.Y < 600 then 0.26 else 308 / 1920
-		stack.Size = UDim2.fromScale(width, if view.Y < 600 then 0.46 else 286 / 1080)
-		stack.Position = UDim2.fromScale(0.994, if view.X < view.Y then 0.13 else 0.04)
+		local portrait = view.X < view.Y
+		local compact = view.Y < 600
+		local inset = playerGui:GetAttribute("LeaderboardInset")
+		local beside = not portrait and typeof(inset) == "number" and inset or 0
+		local width = math.round(
+			math.min(
+				if compact then 216 else 336,
+				view.X * (if portrait then 0.63 elseif compact and menuOpen then 0.13 else 0.28)
+			)
+		)
+		stack.Size = UDim2.fromOffset(width, if compact then 144 else 228)
+		local top = if portrait
+			then 140
+			elseif compact and beside > 0 then 63
+			elseif compact then 44
+			else 55
+		stack.Position = UDim2.new(1, -beside - 9, 0, top)
 	end
 	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+	scope.add(playerGui:GetAttributeChangedSignal("LeaderboardInset"):Connect(resize))
+	scope.add(Navigation.changed:Connect(function(page)
+		menuOpen = page ~= nil
+		resize()
+	end))
 	resize()
 
 	local push = Toast.stack(stack)
@@ -83,9 +104,6 @@ function Notify.start()
 	end))
 	scope.add(Net.event("Ascended").OnClientEvent:Connect(function(payload: Ascension)
 		local tier = Theme.tier(payload.tier)
-		if not isReduced() then
-			Screen.flash(tier.color, 0.68)
-		end
 		announce(
 			"ASCENDED",
 			tier.name .. " Essence   •   +" .. BigNum.format(payload.shards) .. " Shards",
@@ -95,9 +113,6 @@ function Notify.start()
 	end))
 	scope.add(Net.event("Transcended").OnClientEvent:Connect(function(payload: Transcendence)
 		local color = Theme.currencies.aether.color
-		if not isReduced() then
-			Screen.flash(color, 0.84)
-		end
 		announce(
 			"TRANSCENDED",
 			"+" .. BigNum.format(payload.aether) .. " Aether",

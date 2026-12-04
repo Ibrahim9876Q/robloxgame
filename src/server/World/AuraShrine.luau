@@ -22,24 +22,9 @@ function AuraShrine.build(ctx: Build.Context, _world: Folder, island: Ground.Isl
 	end
 	Build.pad(ctx, "TitleRoll", center + Vector3.yAxis * 0.1, 7.5):SetAttribute("Radius", 7.5)
 	Build.anchor(ctx.pads, "TitleShrine", Vector3.new(5, 0.24, 5), face)
-	Build.panel(
-		ctx.boards,
-		"Rarities",
-		Ground.at(island, 0, 4.75, -12),
-		Ground.at(island, 0, 0, 22),
-		color,
-		33,
-		15
-	)
-	Masonry.board(
-		ctx,
-		parent,
-		"Titles",
-		Ground.at(island, -29, 0, -5),
-		Ground.at(island, -9, 0, 17),
-		color
-	)
-	Build.info(ctx, "titles", Ground.at(island, 28, 0, -2), Ground.at(island, 9, 0, 17), color)
+	Build.placeBoard(ctx.boards, "Rarities", color)
+	Build.placeBoard(ctx.boards, "Titles", color)
+	Build.info(ctx, "titles", color)
 
 	Build.ring(
 		parent,

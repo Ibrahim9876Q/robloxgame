@@ -85,7 +85,7 @@ function TeleportView.new(parent: Frame, onTravel: () -> ()): (Types.ClientState
 	local buttons: { Controls.Action } = {}
 	for floor = 1, 3 do
 		local floorOrder = floor * 100
-		local heading = Gui.frame(scroll, "Floor", UDim2.new(1, -9, 0, 29), UDim2.fromScale(0, 0))
+		local heading = Gui.frame(scroll, "Floor", UDim2.new(1, 0, 0, 29), UDim2.fromScale(0, 0))
 		heading.LayoutOrder = floorOrder
 		table.insert(headings, heading)
 		Kit.text(heading, "FLOOR " .. tostring(floor), {
@@ -105,9 +105,9 @@ function TeleportView.new(parent: Frame, onTravel: () -> ()): (Types.ClientState
 				continue
 			end
 			local row = Kit.panel(scroll, {
-				size = UDim2.new(1, -9, 0, 78),
+				size = UDim2.new(1, 0, 0, 78),
 				position = UDim2.fromScale(0, 0),
-				border = zone.accent:Lerp(Theme.ink, 0.49),
+				border = zone.accent,
 				fill = Color3.fromRGB(12, 10, 14):Lerp(zone.accent, 0.07),
 			})
 			row.Name = zone.id

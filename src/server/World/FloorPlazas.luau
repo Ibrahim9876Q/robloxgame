@@ -1,68 +1,23 @@
 --!strict
 
 local Build = require(script.Parent.Build)
-local Ground = require(script.Parent.CosmosGround)
+local Layout = require(script.Parent.Layout)
 local ModelKit = require(script.Parent.ModelKit)
 local PlazaFinish = require(script.Parent.PlazaFinish)
 
 local FloorPlazas = {}
-local liftSites = { Vector2.new(124, 68), Vector2.new(14, -64) }
+type Floor = Layout.Floor
+FloorPlazas.levels = Layout.floors
 
-export type Floor = {
-	center: Vector3,
-	radius: number,
-	color: Color3,
-	stone: Color3,
-	material: Enum.Material,
-	name: string,
-}
-
-FloorPlazas.levels = {
-	{
-		center = Vector3.zero,
-		radius = 119,
-		color = Color3.fromRGB(160, 220, 255),
-		stone = Color3.fromRGB(107, 112, 129),
-		material = Enum.Material.Slate,
-		name = "Pale Hollow",
-	},
-	{
-		center = Vector3.new(40, 220, 30),
-		radius = 65,
-		color = Color3.fromRGB(255, 192, 97),
-		stone = Color3.fromRGB(161, 145, 130),
-		material = Enum.Material.Limestone,
-		name = "Ascension Terrace",
-	},
-	{
-		center = Vector3.new(78, 440, -10),
-		radius = 63,
-		color = Color3.fromRGB(150, 166, 255),
-		stone = Color3.fromRGB(145, 155, 177),
-		material = Enum.Material.Concrete,
-		name = "Transcendence Crown",
-	},
-} :: { Floor }
-
-local function floorDirectory(
-	ctx: Build.Context,
-	geometry: Instance,
-	floor: Floor,
-	index: number
-): Part
-	local center = floor.center
-	local offset = if index == 1 then Vector3.new(77, 0, 49) else Vector3.new(0, 0, 31)
-	local base = center + offset
-	local target = if index == 1 then center + Vector3.new(37, 0, 44) else center
-	local panel = Build.panel(ctx.infoBoards, "floor" .. index, base, target, floor.color, 23, 14)
-	panel:SetAttribute("Floor", index)
+local function floorDirectory(ctx: Build.Context, floor: Floor, index: number)
+	local panel = Build.placeBoard(ctx.infoBoards, "floor" .. index, floor.color)
 	local directory = Instance.new("SurfaceGui")
 	directory.Name = "Directory"
 	directory.Face = Enum.NormalId.Front
 	directory.CanvasSize = Vector2.new(1000, 600)
 	directory.LightInfluence = 0
 	directory.Brightness = 1.2
-	directory.MaxDistance = 105
+	directory.MaxDistance = 300
 	directory.Parent = panel
 
 	local layout = Instance.new("UIListLayout")
@@ -97,7 +52,7 @@ local function floorDirectory(
 	end
 	local cap = panel.CFrame * CFrame.new(0, 9.4, 0)
 	Build.sign(
-		geometry,
+		panel,
 		"Floor Sign",
 		cap,
 		29,
@@ -109,61 +64,45 @@ local function floorDirectory(
 end
 
 function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, floor: Floor)
-	local center = floor.center
-	local island: Ground.Island = {
-		geometry = Build.model(geometry, "Arrival Plaza", Enum.ModelStreamingMode.Default),
-		frame = CFrame.new(center),
-		accent = floor.color,
-		stone = floor.stone,
-		material = floor.material,
-		radius = floor.radius,
-	}
-	Ground.build(island, 9401 + index)
-	local directory = floorDirectory(ctx, island.geometry, floor, index)
+	floorDirectory(ctx, floor, index)
 	if index == 1 then
 		return
 	end
-
-	Build.disc(
-		island.geometry,
-		"Arrival Deck",
-		center - Vector3.yAxis * 0.65,
-		26,
-		1.6,
-		floor.material,
-		floor.stone:Lerp(Build.bone, 0.21),
-		true
-	)
+	local court = Build.model(geometry, "Arrival Court", Enum.ModelStreamingMode.Persistent)
+	local center = floor.center + Vector3.new(-17, 0, 0)
+	PlazaFinish.promenade(court, floor.center, floor.color, index)
 	Build.ring(
-		island.geometry,
-		"Observatory Dial",
-		center + Vector3.yAxis * 0.17,
-		24,
-		16,
-		0.48,
-		0.08,
-		Enum.Material.Neon,
-		floor.color
-	)
-	Build.ring(
-		island.geometry,
-		"Inner Dial",
-		center + Vector3.yAxis * 0.17,
-		11.2,
+		court,
+		"Cardinal Inlay",
+		center + Vector3.yAxis * 0.28,
+		11.4,
 		8,
-		0.3,
-		0.08,
-		Enum.Material.Metal,
-		Build.ash,
+		0.25,
+		0.07,
+		Enum.Material.Neon,
+		floor.color,
 		math.pi / 8
 	)
-	PlazaFinish.build(island, directory)
+	for direction = 0, 7 do
+		local angle = direction * math.pi / 4
+		local axis = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local origin = center + Vector3.yAxis * 0.26
+		Build.stroke(
+			court,
+			"Stone Compass",
+			origin + axis * 2.1,
+			origin + axis * 10.45,
+			0.32,
+			0.07,
+			Enum.Material.Granite,
+			floor.stone:Lerp(Build.black, 0.32)
+		)
+	end
 end
-
 local function terminal(
 	geometry: Instance,
 	base: Vector3,
-	floor: Floor,
+	toward: Vector3,
 	color: Color3,
 	text: string,
 	lift: number
@@ -171,7 +110,6 @@ local function terminal(
 	local terminalModel = Build.model(geometry, "Lift Terminal", Enum.ModelStreamingMode.Persistent)
 	terminalModel:SetAttribute("MapLift", lift)
 	geometry = terminalModel
-	local toward = (floor.center - base).Unit
 	local front = CFrame.lookAt(base, base + toward)
 	local model = ModelKit.place("LiftFrame", front, nil, function(part)
 		return part.Name ~= "Bevel"
@@ -204,31 +142,46 @@ local function terminal(
 		end
 	end
 
-	-- The raised platform stops at the beam mouth, so the shaft is open on both floors.
-	local mouth = base + toward * 6.2
-	local plaza = floor.center - toward * (floor.radius - 5)
-	local span = (plaza - mouth).Magnitude
-	local walkway = CFrame.lookAt(mouth:Lerp(plaza, 0.5), plaza)
-	local approach = Build.part(
-		geometry,
-		"Lift Approach",
-		Vector3.new(15, 1.65, span),
-		walkway * CFrame.new(0, -0.825, 0),
-		Enum.Material.Basalt,
-		Build.slate,
-		true
-	)
-	approach:SetAttribute("MapWalkway", true)
+	-- The mainland has an actual shaft cutout. Only the inward edge is open to
+	-- players, and the lift starts just before their feet leave the stone.
 	for _, side in { -1, 1 } do
 		Build.part(
 			geometry,
-			"Lift Approach Inlay",
-			Vector3.new(0.28, 0.12, span),
-			walkway * CFrame.new(side * 6.85, 0.055, 0),
+			"Shaft Guard",
+			Vector3.new(0.65, 3.1, 15.9),
+			front * CFrame.new(side * 7.6, 1.45, 0.06),
+			Enum.Material.Basalt,
+			Build.slate,
+			true
+		)
+		Build.part(
+			geometry,
+			"Shaft Guard Inlay",
+			Vector3.new(0.7, 0.13, 15.5),
+			front * CFrame.new(side * 7.6, 3.04, 0.06),
 			Enum.Material.Neon,
 			color
 		)
 	end
+	Build.part(
+		geometry,
+		"Shaft Back Guard",
+		Vector3.new(15.6, 3.1, 0.65),
+		front * CFrame.new(0, 1.45, 7.6),
+		Enum.Material.Basalt,
+		Build.slate,
+		true
+	)
+	local threshold = Build.part(
+		geometry,
+		"Lift Approach",
+		Vector3.new(14, 1.35, 12),
+		front * CFrame.new(0, -0.49, -13.5),
+		Enum.Material.Brick,
+		Color3.fromRGB(156, 116, 97),
+		true
+	)
+	threshold:SetAttribute("MapWalkway", true)
 	Build.ring(
 		geometry,
 		"Lift Threshold",
@@ -279,15 +232,21 @@ function FloorPlazas.lift(
 	local to = from + 1
 	local lower = FloorPlazas.levels[from]
 	local upper = FloorPlazas.levels[to]
-	local site = liftSites[from]
+	local site = Layout.liftSites[from]
 	local base = Vector3.new(site.X, lower.center.Y, site.Y)
 	local destination = Vector3.new(site.X, upper.center.Y, site.Y)
-	local lowerInward =
-		terminal(floorGeometry[from], base, lower, upper.color, "Floor " .. to .. " ↑", from)
+	local lowerInward = terminal(
+		floorGeometry[from],
+		base,
+		Layout.liftInward[from],
+		upper.color,
+		"Floor " .. to .. " ↑",
+		from
+	)
 	local upperInward = terminal(
 		floorGeometry[to],
 		destination,
-		upper,
+		Layout.liftInward[from],
 		lower.color,
 		"Floor " .. from .. " ↓",
 		from
@@ -313,7 +272,10 @@ function FloorPlazas.lift(
 			shaftModel,
 			"Lift Guide",
 			Vector3.new(0.18, destination.Y - base.Y, 0.18),
-			CFrame.new(base:Lerp(destination, 0.5) + Vector3.xAxis * (side * 5.15)),
+			CFrame.new(
+				base:Lerp(destination, 0.5)
+					+ Layout.liftInward[from]:Cross(Vector3.yAxis) * (side * 5.15)
+			),
 			Enum.Material.Neon,
 			upper.color
 		)

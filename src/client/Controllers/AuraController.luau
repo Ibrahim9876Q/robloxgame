@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Aura = require(ReplicatedStorage.Shared.Effects.Aura)
 local ClassAura = require(ReplicatedStorage.Shared.Effects.ClassAura)
 local Motion = require(ReplicatedStorage.Shared.Effects.Motion)
+local Swirl = require(ReplicatedStorage.Shared.Effects.Swirl)
 
 local AuraController = {}
 local MAX_FULL_REMOTE_AURAS = 1
@@ -238,6 +239,7 @@ function AuraController.start()
 	end
 
 	readSettings()
+	local cleanupSwirls = Swirl.start()
 	local changed = StateController.changed:Connect(readSettings)
 	local added = Players.PlayerAdded:Connect(handlePlayer)
 	local removing = Players.PlayerRemoving:Connect(untrack)
@@ -254,6 +256,7 @@ function AuraController.start()
 	end)
 
 	script.Destroying:Once(function()
+		cleanupSwirls()
 		changed:Disconnect()
 		added:Disconnect()
 		removing:Disconnect()

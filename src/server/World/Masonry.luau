@@ -79,12 +79,13 @@ function Masonry.board(
 	accent: Color3
 )
 	local board = Build.board(ctx, name, base, target, accent)
-	local floorFrame = CFrame.new(base) * board.CFrame.Rotation
+	local floorFrame = board.CFrame * CFrame.new(0, -board.Size.Y / 2 - 0.96, 0)
+	local width = board.Size.X
 	local terrace = Build.part(
 		parent,
 		"Board Terrace",
-		Vector3.new(29, 1.25, 10.4),
-		floorFrame * CFrame.new(0, -0.625, -1.2),
+		Vector3.new(width + 3.7, 1.25, 7.2),
+		floorFrame * CFrame.new(0, -0.625, -1.0),
 		Enum.Material.Slate,
 		Build.slate,
 		true
@@ -93,8 +94,8 @@ function Masonry.board(
 	Build.part(
 		parent,
 		"Board Terrace Approach",
-		Vector3.new(28.2, 0.65, 4.6),
-		floorFrame * CFrame.new(0, -0.66, -6.1),
+		Vector3.new(width + 2.9, 0.65, 3.4),
+		floorFrame * CFrame.new(0, -0.33, -6.14),
 		Enum.Material.Cobblestone,
 		Build.charcoal,
 		true
@@ -143,7 +144,7 @@ function Masonry.circle(
 		"Altar Rim",
 		center + Vector3.new(0, 0.05, 0),
 		radius - 0.32,
-		32,
+		20,
 		0.69,
 		0.14,
 		Enum.Material.Neon,

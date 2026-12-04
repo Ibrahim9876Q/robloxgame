@@ -23,9 +23,9 @@ function Controls.action(
 	fontSize: number?
 ): Action
 	local root = Style.button(parent, size, position)
-	Style.ribbon(root, accent)
-	local border = Gui.stroke(root, accent, 1.5, 0.3)
-	local gradient = root:FindFirstChildOfClass("UIGradient")
+	local gradient, stripes = Style.ribbon(root, accent)
+	local border = Gui.stroke(root, Style.black, 3.5)
+	border.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 	local label = Style.text(root, caption, {
 		size = UDim2.fromScale(0.92, 0.89),
 		position = UDim2.fromScale(0.04, 0.055),
@@ -35,18 +35,11 @@ function Controls.action(
 	local enabled = true
 	local function paint()
 		local tint = if enabled then current else Color3.fromRGB(77, 69, 73)
-		if gradient then
-			gradient.Color = Style.gradient({
-				tint:Lerp(Style.white, 0.47),
-				tint,
-				tint:Lerp(Style.black, 0.45),
-				tint:Lerp(Style.white, 0.1),
-				tint:Lerp(Style.black, 0.55),
-			})
-		end
-		border.Color = tint:Lerp(Style.white, 0.5)
+		gradient.Color = Style.ribbonColors(tint)
+		stripes.BackgroundColor3 = tint:Lerp(Style.black, 0.49)
+		border.Color = Style.black:Lerp(tint, 0.22)
 		label.TextColor3 = if enabled then Style.white else Color3.fromRGB(172, 164, 170)
-		root.Active = enabled
+		root.Interactable = enabled
 		root.Selectable = enabled
 	end
 	Style.press(root, function()

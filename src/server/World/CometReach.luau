@@ -4,7 +4,6 @@ local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 
 local Comet = {}
-local ICE = Color3.fromRGB(130, 194, 220)
 local LANDINGS = {
 	Vector2.new(-66, 35),
 	Vector2.new(-39, 31),
@@ -19,8 +18,7 @@ local LANDINGS = {
 function Comet.build(_ctx: Build.Context, world: Folder, island: Ground.Island)
 	local comets = Build.model(world, "Comets", Enum.ModelStreamingMode.Persistent)
 	for index, site in LANDINGS do
-		local floor = Ground.at(island, site.X, 0, site.Y)
-		Ground.crater(island, floor, 8.4, ICE)
+		local floor = Ground.surface(island, site.X, site.Y)
 		Build.anchor(
 			comets,
 			"Landing" .. index,
@@ -41,31 +39,11 @@ function Comet.build(_ctx: Build.Context, world: Folder, island: Ground.Island)
 		)
 	end
 
-	local rng = Random.new(5094)
-	for index = 1, 8 do
-		local z = -78 + index * 14
-		local edge = math.sqrt(island.radius ^ 2 - z ^ 2)
-		local x = -edge + rng:NextNumber(7, 12)
-		local position = Ground.at(island, x, 0, z)
-		local height = rng:NextNumber(13, 33)
-		Build.wedge(
-			island.geometry,
-			"Glacial Escarpment",
-			Vector3.new(rng:NextNumber(9, 16), height, 18),
-			island.frame
-				* CFrame.new(x, height * 0.34, z)
-				* CFrame.Angles(0, rng:NextNumber(0.9, 1.9), 0.13),
-			Enum.Material.Glacier,
-			island.stone:Lerp(ICE, rng:NextNumber(0.2, 0.69))
-		)
-		if index % 2 == 1 then
-			Ground.crystal(
-				island,
-				position + Vector3.yAxis * (height * 0.58),
-				height * 0.54,
-				3.15,
-				CFrame.Angles(-0.3, index, 0.31)
-			)
+	for _, z in { -61, 43 } do
+		for i = 0, 2 do
+			local position = Ground.surface(island, -96 + i * 3.8, z + i * 4.5)
+			local tilt = island.frame.Rotation * CFrame.Angles(-0.27, z * 0.021, 0.18 * i)
+			Ground.crystal(island, position, 23 - i * 4.4, 5.9 - i * 0.76, tilt)
 		end
 	end
 end

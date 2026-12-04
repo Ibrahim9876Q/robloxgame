@@ -10,6 +10,9 @@
 -- inlays ~1–2 px wide. Square wall corners. Existing anchors supply perspective.
 local Kit = require(script.Parent.Kit)
 local InfoText = require(script.Parent.InfoText)
+local Gui = require(script.Parent.Components.Gui)
+local Style = require(script.Parent.Kit.Style)
+local Glyphs = require(script.Parent.Kit.Glyphs)
 
 local InfoBoard = {}
 
@@ -18,7 +21,7 @@ local function inlay(parent: Frame, x: number, color: Color3)
 	rail.Name = "Inlay"
 	rail.BorderSizePixel = 0
 	rail.Position = UDim2.fromScale(x, 0.015)
-	rail.Size = UDim2.fromScale(0.004, 0.97)
+	rail.Size = UDim2.fromScale(0.006, 0.97)
 	rail.BackgroundColor3 = color
 	local fade = Instance.new("UIGradient")
 	fade.Rotation = 90
@@ -41,16 +44,20 @@ function InfoBoard.new(surface: SurfaceGui, entry: InfoText.Entry)
 	frame.Name = "FieldGuide"
 	frame.Size = UDim2.fromScale(1, 1)
 	frame.BorderSizePixel = 0
-	frame.BackgroundColor3 = Color3.fromRGB(12, 10, 14)
-	frame.BackgroundTransparency = 0.32
 	frame.Parent = surface
+	Gui.panelFace(frame, accent, Style.fill, true)
 
 	local railColor = if isRune then Color3.fromRGB(80, 224, 245) else accent
 	inlay(frame, 0.015, railColor)
-	inlay(frame, 0.981, railColor)
-	Kit.text(frame, string.upper(entry.title), {
-		size = UDim2.fromScale(0.92, 0.185),
-		position = UDim2.fromScale(0.04, 0.025),
+	inlay(frame, 0.979, railColor)
+	local header =
+		Gui.frame(frame, "GuideRibbon", UDim2.fromScale(0.94, 0.17), UDim2.fromScale(0.03, 0.02))
+	Style.ribbon(header, accent)
+	Gui.stroke(header, Style.black, 4).BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	Glyphs.draw(header, "sparkle", UDim2.fromScale(0.068, 0.55), UDim2.fromScale(0.91, 0.225))
+	Kit.text(header, string.upper(entry.title), {
+		size = UDim2.fromScale(0.87, 0.9),
+		position = UDim2.fromScale(0.04, 0.05),
 		colors = if isRune
 			then { Color3.fromRGB(225, 249, 255), Color3.fromRGB(146, 218, 255), accent }
 			else {

@@ -56,17 +56,12 @@ function Button.new(
 	root.Position = position
 	root.Parent = parent
 	local scale = Gui.scale(root)
-	local shadow = Gui.frame(root, "Depth", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 4))
-	shadow.BackgroundColor3 = Theme.ink
-	Gui.corner(shadow, 13)
 	local face = Gui.frame(root, "Face", UDim2.fromScale(1, 1))
-	face.BackgroundColor3 = WHITE
-	Gui.corner(face, 13)
-	local gradient = Gui.gradient(face, accent, Theme.surface)
-	local stroke = Gui.stroke(face, accent, 2)
+	local gradient, stroke = Gui.panelFace(face, accent, nil, true)
 	local streak = Gui.frame(face, "Sheen", UDim2.fromScale(1, 1))
 	streak.BackgroundColor3 = WHITE
-	Gui.corner(streak, 13)
+	streak.BackgroundTransparency = 0
+	Gui.corner(streak, 2)
 	local sheen = Gui.gradient(streak, WHITE, WHITE, 23)
 	sheen.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
@@ -96,11 +91,10 @@ function Button.new(
 	local function paint()
 		local tint = if enabled then Theme.vivid(currentAccent) else Theme.line
 		gradient.Color = ColorSequence.new(
-			tint:Lerp(Theme.raised, if not enabled then 0.86 elseif dockStyle then 0.16 else 0.55),
-			tint:Lerp(Theme.ink, if not enabled then 0.94 elseif dockStyle then 0.64 else 0.84)
+			tint:Lerp(WHITE, if enabled then 0.29 else 0.05),
+			tint:Lerp(Theme.ink, if enabled then 0.59 else 0.80)
 		)
-		stroke.Color = tint:Lerp(WHITE, 0.18)
-		stroke.Transparency = if enabled then (if hovered then 0.02 else 0.24) else 0.63
+		stroke.Color = Theme.ink:Lerp(tint, if enabled and hovered then 0.57 else 0.25)
 		label.TextColor3 = if enabled then Theme.text else Theme.muted
 	end
 

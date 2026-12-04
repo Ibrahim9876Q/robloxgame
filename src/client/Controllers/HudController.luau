@@ -119,7 +119,12 @@ function Hud.start()
 		dockScreen:Destroy()
 	end)
 	local RuneController = require(script.Parent.RuneController)
-	RuneGainFeed.mount(root, RuneController.feed)
+	local runeScreen, runeRoot = Gui.screen(playerGui, "EssenceRuneFeed", 23)
+	runeScreen.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	RuneGainFeed.mount(runeRoot, RuneController.feed)
+	scope.onDestroy(function()
+		runeScreen:Destroy()
+	end)
 	local drawWallet = HudWallet.mount(root, scope)
 	local fill, stripScreen = HudStatus.strip(playerGui, scope)
 	local drawProgress = HudStatus.progress(root, fill, player)
@@ -129,6 +134,7 @@ function Hud.start()
 	local function refreshVisibility()
 		local show = playerGui:GetAttribute("SkillTreeOpen") ~= true
 		screen.Enabled = show
+		runeScreen.Enabled = show
 		dockScreen.Enabled = show
 		stripScreen.Enabled = show
 		eventScreen.Enabled = show

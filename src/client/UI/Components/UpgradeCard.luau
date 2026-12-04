@@ -34,11 +34,8 @@ function UpgradeCard.new(parent: Instance, def: Types.UpgradeDef, world: boolean
 	local badge =
 		Gui.frame(root, "UpgradeIcon", UDim2.fromScale(0.26, 0.40), UDim2.fromScale(0.042, 0.063))
 	Gui.square(badge)
-	badge.BackgroundColor3 = Theme.ink
-	Gui.corner(badge, 13)
-	local badgeRim = Gui.stroke(badge, currency.color, if world then 3 else 2, 0.14)
-	local badgeGradient = Gui.gradient(badge, Theme.raised, Theme.ink, 111)
-	badge.BackgroundColor3 = Theme.text
+	local badgeGradient, badgeRim = Gui.panelFace(badge, currency.color, Theme.ink)
+	badgeGradient.Rotation = 111
 	local icon = Icons.new(
 		badge,
 		def.id,
@@ -151,7 +148,7 @@ function UpgradeCard.new(parent: Instance, def: Types.UpgradeDef, world: boolean
 			cost.TextColor3 = readable
 			costIcon.setColor(readable)
 			icon.setColor(readable)
-			badgeRim.Color = bright
+			badgeRim.Color = Theme.ink:Lerp(bright, 0.53)
 			badgeGradient.Color =
 				ColorSequence.new(bright:Lerp(Theme.ink, 0.53), bright:Lerp(Theme.ink, 0.91))
 			buy.setAccent(tint)

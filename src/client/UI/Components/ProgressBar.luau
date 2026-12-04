@@ -17,18 +17,17 @@ function ProgressBar.new(
 	maxText: number?
 ): ProgressBar
 	local root = Gui.frame(parent, "Progress", size, position)
-	root.BackgroundColor3 = Theme.ink
-	root.BackgroundTransparency = 0.16
-	Gui.corner(root, 10)
-	Gui.stroke(root, Theme.line, 2, 0.3)
+	Gui.panelFace(root, Theme.line, Theme.ink)
+	root.ClipsDescendants = true
 	local fill = Gui.frame(root, "Fill", UDim2.fromScale(0, 1))
 	fill.BackgroundColor3 = Color3.new(1, 1, 1)
-	Gui.corner(fill, 10)
+	fill.BackgroundTransparency = 0
+	Gui.corner(fill, 2)
 	local gradient = Gui.gradient(fill, Theme.success, Theme.surface, 12)
-	local glow = Gui.stroke(fill, Theme.success, 3, 0.75)
 	local shine = Gui.frame(fill, "Shimmer", UDim2.fromScale(1, 1))
 	shine.BackgroundColor3 = Theme.text
-	Gui.corner(shine, 10)
+	shine.BackgroundTransparency = 0
+	Gui.corner(shine, 2)
 	local sweep = Gui.gradient(shine, Theme.text, Theme.text, 14)
 	sweep.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
@@ -47,7 +46,6 @@ function ProgressBar.new(
 		maxText or 17,
 		true
 	)
-	label.TextStrokeTransparency = 0.32
 	local lastFraction = 0
 	local lastAccent: Color3? = nil
 	local lastEdge: Color3? = nil
@@ -71,8 +69,7 @@ function ProgressBar.new(
 			if lastAccent ~= accent or lastEdge ~= edge then
 				lastAccent, lastEdge = accent, edge
 				gradient.Color =
-					ColorSequence.new(accent:Lerp(Theme.ink, 0.53), edge:Lerp(Theme.ink, 0.22))
-				glow.Color = edge
+					ColorSequence.new(edge:Lerp(Theme.text, 0.14), accent:Lerp(Theme.ink, 0.28))
 			end
 			if instant then
 				if shimmer then

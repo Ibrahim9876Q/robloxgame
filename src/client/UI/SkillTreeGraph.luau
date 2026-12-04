@@ -137,7 +137,6 @@ local function tooltip(
 	})
 	card.Name = "NodeTooltip"
 	card.Visible = false
-	card.BackgroundTransparency = 0.04
 	card.ZIndex = 3
 	card.Active = false
 	local rim = card:FindFirstChildOfClass("UIStroke")
@@ -249,8 +248,12 @@ function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Sna
 			if parent then
 				local offset = node.position - parent.position
 				local mid = parent.position:Lerp(node.position, 0.5)
-				local line =
-					Gui.frame(canvas, "Branch", OFFSET(offset.Magnitude, 1.5), OFFSET(mid.X, mid.Y))
+				local line = Gui.frame(
+					canvas,
+					"Branch",
+					OFFSET(math.round(offset.Magnitude), 4),
+					OFFSET(math.round(mid.X), math.round(mid.Y))
+				)
 				line.AnchorPoint = Vector2.new(0.5, 0.5)
 				line.Rotation = math.deg(math.atan2(offset.Y, offset.X))
 				line.BackgroundColor3 = node.color

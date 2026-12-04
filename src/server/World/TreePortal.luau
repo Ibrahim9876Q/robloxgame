@@ -59,12 +59,14 @@ local function ring(model: Model, frame: CFrame)
 end
 
 local function stairs(model: Model, frame: CFrame)
+	local pitch = 1.43
+	local firstCenter = -9.32
 	for index = 1, 6 do
-		local height, z = index * 0.53, -10.75 + index * 1.43
+		local height, z = index * 0.53, firstCenter + (index - 1) * pitch
 		local tread = Build.part(
 			model,
 			"Stair",
-			Vector3.new(8.4, height, 1.47),
+			Vector3.new(8.4, height, pitch),
 			frame * CFrame.new(0, height / 2, z),
 			Enum.Material.Metal,
 			FRAME,
@@ -80,11 +82,13 @@ local function stairs(model: Model, frame: CFrame)
 			RED
 		)
 	end
+	local landingLength = 2.7
+	local landingZ = firstCenter + 5.5 * pitch + landingLength / 2
 	local threshold = Build.part(
 		model,
 		"Portal Landing",
-		Vector3.new(8.4, 3.18, 2.7),
-		frame * CFrame.new(0, 1.59, -0.15),
+		Vector3.new(8.4, 3.18, landingLength),
+		frame * CFrame.new(0, 1.59, landingZ),
 		Enum.Material.Metal,
 		FRAME,
 		true

@@ -19,7 +19,7 @@ local Theme = {
 	error = Color3.fromRGB(255, 122, 144),
 	rare = Color3.fromRGB(226, 146, 255),
 	gold = Color3.fromRGB(255, 217, 128),
-	typeSize = table.freeze({ caption = 13, body = 18, value = 28, heading = 40 }),
+	typeSize = table.freeze({ caption = 15, body = 20, value = 30, heading = 44 }),
 	display = Font.new(
 		"rbxasset://fonts/families/Montserrat.json",
 		Enum.FontWeight.Heavy,
@@ -30,7 +30,11 @@ local Theme = {
 		Enum.FontWeight.Bold,
 		Enum.FontStyle.Italic
 	),
-	body = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium),
+	body = Font.new(
+		"rbxasset://fonts/families/Montserrat.json",
+		Enum.FontWeight.Bold,
+		Enum.FontStyle.Italic
+	),
 	quick = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 	soft = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 	pop = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out),

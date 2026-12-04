@@ -4,7 +4,6 @@ local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
-local Masonry = require(script.Parent.Masonry)
 
 local Void = {}
 local ULTRAVIOLET = Color3.fromRGB(189, 142, 255)
@@ -98,14 +97,7 @@ function Void.build(ctx: Build.Context, world: Folder, island: Ground.Island)
 	accretion(island, anchor)
 	Build.pointLight(anchor, island.accent, 27, 1.8)
 	Ground.pad(ctx, island, "VoidFeed", Ground.at(island, -42, 0.25, 2), 8.3, ULTRAVIOLET)
-	Masonry.board(
-		ctx,
-		parent,
-		"VoidFeed",
-		Ground.at(island, -66, 0.2, 24),
-		Ground.at(island, -39, 0, 11),
-		island.accent
-	)
+	Build.placeBoard(ctx.boards, "VoidFeed", island.accent)
 	for index = 1, 5 do
 		local z = -67 + index * 11.8
 		Ground.crystal(

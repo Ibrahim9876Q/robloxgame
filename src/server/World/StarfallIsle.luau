@@ -2,7 +2,6 @@
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
-local Masonry = require(script.Parent.Masonry)
 local Props = require(script.Parent.Props)
 
 local Starfall = {}
@@ -32,20 +31,6 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 			island.accent
 		)
 	end
-	local rng = Random.new(4371)
-	for index = 1, 17 do
-		local point = Ground.at(island, rng:NextNumber(-75, -17), 0.12, rng:NextNumber(-62, -21))
-		local size = if index % 5 == 0 then 0.48 else 0.21
-		Build.part(
-			parent,
-			"Stellar Etching",
-			Vector3.new(size, 0.07, size),
-			CFrame.new(point) * CFrame.Angles(0, math.pi / 4, 0),
-			Enum.Material.Neon,
-			if index % 5 == 0 then island.accent else Color3.fromRGB(136, 157, 229)
-		)
-	end
-
 	local dais = Ground.at(island, -43, 0.22, 8)
 	Build.disc(
 		parent,
@@ -105,14 +90,7 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 	local core =
 		Build.anchor(galaxy, "Core", Vector3.one, CFrame.new(coreCenter) * island.frame.Rotation)
 	Build.pointLight(core, island.accent, 24, 0.8)
-	Masonry.board(
-		ctx,
-		parent,
-		"Galaxy",
-		Ground.at(island, -69, 0.14, 2),
-		Ground.at(island, -42, 0, 14),
-		island.accent
-	)
+	Build.placeBoard(ctx.boards, "Galaxy", island.accent)
 
 	for _, z in { -60, -30, 37 } do
 		local base = Ground.at(island, -83, 0, z)

@@ -3,6 +3,7 @@
 local BigNum = require(script.Parent.Util.BigNum)
 local Config = require(script.Parent.Config)
 local Achievements = require(script.Parent.Config.Achievements)
+local ScreenShake = require(script.Parent.Config.ScreenShake)
 local Shop = require(script.Parent.Config.Shop)
 local ReceiptHistory = require(script.Parent.ReceiptHistory)
 local TitleRanks = require(script.Parent.TitleRanks)
@@ -46,6 +47,8 @@ function ProfileSchema.new(timestamp: number): Types.ProfileData
 			reducedEffects = false,
 			hideOtherAuras = false,
 			autoAscend = false,
+			screenShake = ScreenShake.defaultEnabled,
+			screenShakeIntensity = ScreenShake.defaultIntensity,
 		},
 		lastOnline = timestamp,
 		playTime = 0,
@@ -72,6 +75,13 @@ function ProfileSchema.isWhole(value: unknown): boolean
 		and value >= 0
 		and value <= MAX_SAFE_INTEGER
 		and value == math.floor(value)
+end
+
+function ProfileSchema.normalizeShakeIntensity(value: unknown): number?
+	if type(value) == "number" and math.abs(value) < math.huge then
+		return math.clamp(value, 0, 1)
+	end
+	return nil
 end
 
 local function isCurrency(value: unknown): boolean
@@ -263,6 +273,7 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 			and version ~= 2
 			and version ~= 3
 			and version ~= 4
+			and version ~= 5
 			and version ~= Config.SCHEMA_VERSION
 		)
 	then
@@ -324,11 +335,20 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 	data.currencies = currencies
 	data.galaxy = galaxy
 	data.trees = trees
+	local repairedSettings = table.clone(options)
+	local shakeEnabled = options.screenShake
+	repairedSettings.screenShake = if type(shakeEnabled) == "boolean"
+		then shakeEnabled
+		else ScreenShake.defaultEnabled
+	repairedSettings.screenShakeIntensity = ProfileSchema.normalizeShakeIntensity(
+		options.screenShakeIntensity
+	) or ScreenShake.defaultIntensity
+	data.settings = repairedSettings
 	local repairedCounters = table.clone(counters :: { [string]: number })
 	data.counters = repairedCounters
 	local titles = (data.titles :: unknown) :: { [string]: number }
 	local savedRank = source.bestTitleRank
-	local hasRuneProgress = version == 3 or version == 4 or version == Config.SCHEMA_VERSION
+	local hasRuneProgress = version >= 3
 	local validRank = if hasRuneProgress
 			and type(savedRank) == "number"
 			and ProfileSchema.isWhole(savedRank)

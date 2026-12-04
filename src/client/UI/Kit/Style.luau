@@ -1,7 +1,5 @@
 --!strict
--- Refs 04–11 at 1920×1080: 2–4 px corners, 1–2 px rim, 2–3 px black text
--- outline. Body RGB (12, 10, 14), 30% transparent, rim RGB (117, 92, 48).
--- Ribbon gloss stops at 0/.12/.49/.52/.88/1. Stripes slant at 36 degrees.
+-- Opaque panels, dark rims and diagonal gloss shared by menus and HUD.
 local Gui = require(script.Parent.Parent.Components.Gui)
 local Button = require(script.Parent.Parent.Components.Button)
 local Theme = require(script.Parent.Parent.Theme)
@@ -53,13 +51,9 @@ function Style.text(parent: Instance, text: string, props: TextProps): TextLabel
 	limit.MinTextSize = 1
 	limit.MaxTextSize = props.textSize or 64
 	limit.Parent = label
-	local width = props.stroke or 2
-	if width > 0 then
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = Style.black
-		stroke.Thickness = width
-		stroke.Transparency = 0.15
-		stroke.Parent = label
+	local thickness = props.stroke or 2.5
+	if thickness > 0 then
+		Gui.textStroke(label, thickness, parent)
 	end
 	local colors = props.colors
 	if colors then
@@ -77,16 +71,13 @@ end
 
 function Style.panel(parent: Instance, props: PanelProps): Frame
 	local panel = Gui.frame(parent, "Panel", props.size, props.position)
-	panel.BackgroundColor3 = props.fill or Style.fill
-	panel.BackgroundTransparency = 0.3
-	Gui.corner(panel, 3)
-	Gui.stroke(panel, props.border or Style.rim, 1.5, 0.15)
+	Gui.panelFace(panel, props.border or Style.rim, props.fill or Style.fill)
 	return panel
 end
 
 function Style.divider(parent: Instance, props: DividerProps): Frame
 	local line =
-		Gui.frame(parent, "Divider", UDim2.new(props.width, UDim.new(0, 2)), props.position)
+		Gui.frame(parent, "Divider", UDim2.new(props.width, UDim.new(0, 3)), props.position)
 	line.AnchorPoint = Vector2.new(0.5, 0.5)
 	local color = props.color or Style.rim
 	line.BackgroundColor3 = color
@@ -129,14 +120,7 @@ function Style.ribbon(object: GuiObject, color: Color3, rotation: number?)
 	Gui.corner(object, 3)
 	local gloss = Instance.new("UIGradient")
 	gloss.Rotation = rotation or 90
-	gloss.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, color:Lerp(Style.white, 0.67)),
-		ColorSequenceKeypoint.new(0.12, color:Lerp(Style.white, 0.3)),
-		ColorSequenceKeypoint.new(0.49, color),
-		ColorSequenceKeypoint.new(0.52, color:Lerp(Style.black, 0.5)),
-		ColorSequenceKeypoint.new(0.88, color:Lerp(Style.white, 0.21)),
-		ColorSequenceKeypoint.new(1, color:Lerp(Style.black, 0.52)),
-	})
+	gloss.Color = Style.ribbonColors(color)
 	gloss.Parent = object
 	local band = Gui.frame(object, "DiagonalStripes", UDim2.fromScale(1, 1))
 	band.BackgroundColor3 = color:Lerp(Style.black, 0.49)
@@ -146,6 +130,18 @@ function Style.ribbon(object: GuiObject, color: Color3, rotation: number?)
 	pattern.Rotation = 36
 	pattern.Transparency = stripeSequence
 	pattern.Parent = band
+	return gloss, band
+end
+
+function Style.ribbonColors(color: Color3): ColorSequence
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color:Lerp(Style.white, 0.67)),
+		ColorSequenceKeypoint.new(0.12, color:Lerp(Style.white, 0.3)),
+		ColorSequenceKeypoint.new(0.49, color),
+		ColorSequenceKeypoint.new(0.52, color:Lerp(Style.black, 0.5)),
+		ColorSequenceKeypoint.new(0.88, color:Lerp(Style.white, 0.21)),
+		ColorSequenceKeypoint.new(1, color:Lerp(Style.black, 0.52)),
+	})
 end
 
 local hoverInfo = TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)

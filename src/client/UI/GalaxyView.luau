@@ -16,6 +16,7 @@ local Icons = require(script.Parent.Icons)
 local Gui = require(script.Parent.Components.Gui)
 local Button = require(script.Parent.Components.Button)
 local ProgressBar = require(script.Parent.Components.ProgressBar)
+local Navigation = require(script.Parent.Navigation)
 
 local GalaxyView = {}
 local accent = Theme.zones.starfall_isle.accent
@@ -25,18 +26,45 @@ function GalaxyView.new(parent: Frame, world: boolean?): (Types.ClientState) -> 
 	local card = Gui.tintedSlab(
 		parent,
 		"GalaxyStatus",
-		UDim2.fromScale(0.98, 0.64),
+		UDim2.fromScale(0.98, 0.68),
 		UDim2.fromScale(0.01, 0),
 		accent,
 		false
 	)
 	Icons.new(card, "galaxy", UDim2.fromScale(0.16, 0.42), UDim2.fromScale(0.035, 0.075), accent)
 	local stage = Gui.left(
-		Gui.text(card, "", UDim2.fromScale(0.73, 0.26), UDim2.fromScale(0.20, 0.095), 44, true)
+		Gui.text(
+			card,
+			"",
+			UDim2.fromScale(if world then 0.52 else 0.73, 0.26),
+			UDim2.fromScale(0.20, 0.095),
+			44,
+			true
+		)
 	)
-	local level =
-		Gui.left(Gui.text(card, "", UDim2.fromScale(0.73, 0.17), UDim2.fromScale(0.20, 0.37), 27))
+	local level = Gui.left(
+		Gui.text(
+			card,
+			"",
+			UDim2.fromScale(if world then 0.52 else 0.73, 0.17),
+			UDim2.fromScale(0.20, 0.37),
+			27
+		)
+	)
 	level.TextColor3 = Theme.readable(accent)
+	if world then
+		Button.new(
+			card,
+			"OPEN GALAXY",
+			UDim2.fromScale(0.235, 0.38),
+			UDim2.fromScale(0.735, 0.12),
+			accent,
+			function()
+				Navigation.open:Fire("galaxy")
+			end,
+			24
+		)
+	end
 	local progress = ProgressBar.new(card, UDim2.fromScale(0.90, 0.19), UDim2.fromScale(0.05, 0.59))
 	local hint =
 		Gui.left(Gui.text(card, "", UDim2.fromScale(0.90, 0.13), UDim2.fromScale(0.05, 0.82), 22))
@@ -45,8 +73,8 @@ function GalaxyView.new(parent: Frame, world: boolean?): (Types.ClientState) -> 
 	local reward = Gui.tintedSlab(
 		parent,
 		"EvolutionReward",
-		UDim2.fromScale(0.53, 0.26),
-		UDim2.fromScale(0.01, 0.70),
+		UDim2.fromScale(0.50, 0.28),
+		UDim2.fromScale(0.01, 0.705),
 		quasar.color,
 		false
 	)
@@ -75,8 +103,8 @@ function GalaxyView.new(parent: Frame, world: boolean?): (Types.ClientState) -> 
 	local evolve = Button.new(
 		parent,
 		"EVOLVE",
-		UDim2.fromScale(0.22, 0.26),
-		UDim2.fromScale(0.77, 0.70),
+		UDim2.fromScale(0.23, 0.28),
+		UDim2.fromScale(0.76, 0.705),
 		accent,
 		function()
 			Net.event("EvolveGalaxy"):FireServer()
@@ -86,8 +114,8 @@ function GalaxyView.new(parent: Frame, world: boolean?): (Types.ClientState) -> 
 	local feed = Button.new(
 		parent,
 		"FEED",
-		UDim2.fromScale(0.20, 0.26),
-		UDim2.fromScale(0.55, 0.70),
+		UDim2.fromScale(0.23, 0.28),
+		UDim2.fromScale(0.52, 0.705),
 		accent,
 		function()
 			Net.event("FeedGalaxy"):FireServer()

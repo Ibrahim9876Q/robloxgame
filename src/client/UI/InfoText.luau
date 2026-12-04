@@ -73,7 +73,8 @@ for _, field in Config.Fields do
 			.. " bar, then spend it on upgrades.",
 	}, { 3, 5 })
 end
-info.essence = info.pale_field
+info.essence = table.clone(info.pale_field)
+info.essence.title = "Essence Collecting"
 
 add("upgrades", "Upgrades", colors.shards, {
 	"Spend " .. rich("Essence", cyan) .. " on pickup value, spawn rate, capacity or a wider ring.",

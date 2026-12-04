@@ -93,9 +93,7 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 	end
 	local reel =
 		Gui.frame(feature, "LastResult", UDim2.fromScale(0.67, 0.55), UDim2.fromScale(0.285, 0.09))
-	reel.BackgroundColor3 = Theme.ink
-	Gui.corner(reel, if world then 14 else 3)
-	local rim = Gui.stroke(reel, accent, 2, 0.36)
+	local _, rim = Gui.panelFace(reel, accent, Theme.ink, true)
 	local name = text(
 		reel,
 		"ROLL FOR A TITLE",

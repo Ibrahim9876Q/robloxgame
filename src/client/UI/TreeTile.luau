@@ -94,7 +94,7 @@ local function inkText(
 ): TextLabel
 	local label = Gui.left(Gui.text(parent, text, size, position, maxText))
 	label.FontFace = if heavy then HEAVY else BOLD
-	label.TextColor3 = INK
+	label.TextColor3 = WHITE
 	label.TextWrapped = false
 	label.TextScaled = true
 	return label
@@ -166,12 +166,10 @@ function TreeTile.mount(
 	hit.Size = UDim2.fromScale(1, 1)
 	hit.Parent = surface
 
-	local card = Gui.frame(hit, "Glass", UDim2.fromScale(0.90, 0.86), UDim2.fromScale(0.5, 0.5))
+	local card = Gui.frame(hit, "NodeCard", UDim2.fromScale(0.90, 0.86), UDim2.fromScale(0.5, 0.5))
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	card.BackgroundColor3 = WHITE
-	Gui.corner(card, 21)
-	local wash = Gui.gradient(card, WHITE, accent, 74)
-	local stroke = Gui.stroke(card, accent, 15)
+	local wash, stroke = Gui.panelFace(card, accent, INK, true)
+	wash.Rotation = 74
 	local zoom = Gui.scale(card)
 	local focus = Gui.stroke(card, WHITE, 8, 1)
 
@@ -193,13 +191,11 @@ function TreeTile.mount(
 	level.TextXAlignment = Enum.TextXAlignment.Right
 	local field =
 		Gui.frame(card, "EffectPanel", UDim2.fromScale(0.924, 0.26), UDim2.fromScale(0.038, 0.31))
-	field.BackgroundColor3 = WHITE
-	Gui.corner(field, 14)
-	local fieldWash = Gui.gradient(field, WHITE, WHITE, 0)
+	local fieldWash = Gui.panelFace(field, accent, INK)
 	local effect =
 		inkText(field, "", UDim2.fromScale(0.92, 0.86), UDim2.fromScale(0.04, 0.07), 59, false)
 	local lock =
-		Icons.new(card, "locked", UDim2.fromScale(0.15, 0.19), UDim2.fromScale(0.81, 0.07), INK)
+		Icons.new(card, "locked", UDim2.fromScale(0.15, 0.19), UDim2.fromScale(0.81, 0.07), WHITE)
 	local footer =
 		inkText(card, "", UDim2.fromScale(0.92, 0.23), UDim2.fromScale(0.04, 0.67), 47, true)
 	local costs = Gui.frame(card, "Costs", UDim2.fromScale(0.92, 0.36), UDim2.fromScale(0.04, 0.60))
@@ -224,7 +220,8 @@ function TreeTile.mount(
 			UDim2.fromScale(0, 0.05)
 		)
 		chip.BackgroundColor3 = INK
-		Gui.corner(chip, 10)
+		chip.BackgroundTransparency = 0
+		Gui.corner(chip, 2)
 		local color = Theme.currencies[cost.currency].color
 		local iconFrame = Icons.new(
 			chip,
@@ -312,20 +309,10 @@ function TreeTile.mount(
 			if lastTint ~= tint or lastLocked ~= state.locked then
 				lastTint, lastLocked = tint, state.locked
 				local border = tint:Lerp(INK, if state.locked then 0.50 else 0.25)
-				local upper = if state.locked
-					then WHITE:Lerp(border, 0.36)
-					else WHITE:Lerp(tint, 0.13)
-				local lower = if state.locked
-					then WHITE:Lerp(border, 0.55)
-					else WHITE:Lerp(tint, 0.38)
-				stroke.Color = border
-				wash.Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, upper:Lerp(WHITE, 0.36)),
-					ColorSequenceKeypoint.new(0.30, upper),
-					ColorSequenceKeypoint.new(1, lower),
-				})
-				fieldWash.Color =
-					ColorSequence.new(lower:Lerp(border, 0.25), upper:Lerp(border, 0.16))
+				local upper = INK:Lerp(tint, if state.locked then 0.21 else 0.48)
+				stroke.Color = INK:Lerp(tint, 0.26)
+				wash.Color = ColorSequence.new(upper, INK)
+				fieldWash.Color = ColorSequence.new(INK:Lerp(tint, 0.21), INK)
 				slab.Color = border:Lerp(WHITE, 0.30)
 				underlight.Color = tint:Lerp(INK, if state.locked then 0.42 else 0.12)
 			end

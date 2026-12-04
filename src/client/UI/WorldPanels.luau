@@ -96,9 +96,7 @@ function WorldPanels.boardPlate(anchor: BasePart, id: string, spec: BoardViews.B
 	surface.PixelsPerStud = 28
 	local plate =
 		Gui.frame(surface, "Plate", UDim2.fromScale(0.96, 0.94), UDim2.fromScale(0.02, 0.03))
-	plate.BackgroundColor3 = Theme.ink:Lerp(spec.accent, 0.12)
-	Gui.corner(plate, 14)
-	Gui.stroke(plate, spec.accent, 3, 0.15)
+	Gui.panelFace(plate, spec.accent, Theme.ink, true)
 	local title = Gui.text(
 		plate,
 		spec.name,

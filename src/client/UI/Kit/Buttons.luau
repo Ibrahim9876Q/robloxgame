@@ -30,18 +30,22 @@ local function glossButton(
 	size: UDim2,
 	position: UDim2,
 	onClick: () -> (),
-	rotation: number?
+	dock: boolean?
 ): TextButton
 	local button = Style.button(parent, size, position)
-	Style.ribbon(button, color, rotation)
-	Gui.stroke(button, Style.black, 2.5)
-	Gui.stroke(button, color:Lerp(Style.white, 0.43), 1, 0.42)
+	Style.ribbon(button, color, if dock then 105 else nil)
+	local outline = Gui.stroke(button, Style.black, if dock then 2.5 else 4)
+	if dock then
+		Gui.stroke(button, color:Lerp(Style.white, 0.43), 1, 0.42)
+	else
+		outline.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	end
 	Style.press(button, onClick)
 	return button
 end
 
 function Buttons.bigButton(parent: Instance, props: BigProps): GuiButton
-	local button = glossButton(parent, props.color, props.size, props.position, props.onClick, 105)
+	local button = glossButton(parent, props.color, props.size, props.position, props.onClick, true)
 	button.Name = props.label
 	Gui.square(button)
 	Motion.shine(button)
@@ -77,8 +81,8 @@ function Buttons.buyButton(parent: Instance, props: BuyProps): GuiButton
 	local button = glossButton(
 		parent,
 		Color3.fromRGB(112, 220, 35),
-		UDim2.fromScale(0.66, 0.18),
-		UDim2.fromScale(0.5, 0.92),
+		UDim2.fromScale(0.90, 0.21),
+		UDim2.fromScale(0.5, 0.95),
 		props.onClick
 	)
 	button.Name = "Buy"

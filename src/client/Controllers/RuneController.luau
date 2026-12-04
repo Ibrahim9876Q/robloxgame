@@ -9,6 +9,7 @@ local Net = require(Shared.Net)
 local Signal = require(Shared.Util.Signal)
 local Types = require(Shared.Types)
 local Character = require(script.Parent.CharacterController)
+local ScreenShake = require(script.Parent.Parent.UI.ScreenShake)
 
 export type Gain = { runeId: string, amount: number }
 type Opened = { altar: Types.RuneAltarId, counts: { [string]: number } }
@@ -63,6 +64,9 @@ function RuneController.init()
 					rarest = rune
 				end
 			end
+		end
+		if rarest then
+			ScreenShake.rarity(rarest.order, rarest.color)
 		end
 		local now = os.clock()
 		if

@@ -21,27 +21,42 @@ function VoidFeedView.new(parent: Frame): (Types.ClientState) -> ()
 	local selection: Types.CurrencyId = Config.Space.VOID_FEEDABLE[1] :: Types.CurrencyId
 	local currencies: { [Types.CurrencyId]: Button.Button } = {}
 	local render: (Types.ClientState) -> ()
+	local header = Gui.frame(
+		parent,
+		"SelectedCurrency",
+		UDim2.fromScale(0.98, 0.135),
+		UDim2.fromScale(0.01, 0)
+	)
+	Gui.panelFace(header, accent, Theme.ink)
 	local balance = Gui.left(
 		Gui.text(
-			parent,
+			header,
 			"Choose a currency",
-			UDim2.fromScale(0.85, 0.11),
-			UDim2.fromScale(0.01, 0.01),
+			UDim2.fromScale(0.85, 0.82),
+			UDim2.fromScale(0.025, 0.09),
 			24,
 			true
 		)
 	)
-	Icons.new(parent, "voidMatter", UDim2.fromScale(0.095, 0.15), UDim2.fromScale(0.89, 0), accent)
+	Icons.new(
+		header,
+		"voidMatter",
+		UDim2.fromScale(0.09, 0.82),
+		UDim2.fromScale(0.89, 0.09),
+		accent
+	)
 	for index, id in Config.Space.VOID_FEEDABLE do
 		local currency: Types.CurrencyId = id :: Types.CurrencyId
 		local def = Theme.currencies[currency]
-		local col = (index - 1) % 4
 		local row = math.floor((index - 1) / 4)
+		local col = (index - 1) % 4
+		local columns = math.min(4, #Config.Space.VOID_FEEDABLE - row * 4)
+		local width = 0.98 / columns
 		local action = Button.new(
 			parent,
 			def.name,
-			UDim2.fromScale(0.235, 0.16),
-			UDim2.fromScale(0.01 + col * 0.25, 0.145 + row * 0.19),
+			UDim2.fromScale(width - 0.01, 0.167),
+			UDim2.fromScale(0.01 + col * width, 0.152 + row * 0.184),
 			Theme.line,
 			function()
 				selection = currency

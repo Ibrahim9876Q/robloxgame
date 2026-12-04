@@ -32,6 +32,10 @@ type Entry = {
 
 local BoardsController = {}
 
+local function hasFarPlate(entry: Entry): boolean
+	return entry.folder == "Boards" or entry.folder == "InfoBoards" or entry.folder == "Gates"
+end
+
 local function buildEntries(): { Entry }
 	local entries: { Entry } = {}
 	local function add(
@@ -167,6 +171,8 @@ function BoardsController.start()
 		elapsed = 0
 		local state = StateController.get()
 		local position = WorldContext.position(player)
+		local camera = workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else position
 		local now = os.clock()
 		table.clear(folders)
 		table.clear(candidates)
@@ -197,16 +203,18 @@ function BoardsController.start()
 				entry.retryAt = 0
 			end
 			entry.distance = distance
-			local destroyRange = if entry.folder == "Boards"
-				then Budget.ENABLE_RANGE
-				else Budget.DESTROY_RANGE
+			local hasPlate = hasFarPlate(entry)
+			local range = if hasPlate then Budget.BOARD_DETAIL_RANGE else Budget.ENABLE_RANGE
+			local destroyRange = if hasPlate then range + 16 else Budget.DESTROY_RANGE
 			if
 				entry.view
 				and (distance > destroyRange or hidden or entry.view.gui.Parent ~= playerGui)
 			then
 				removeDetail(entry)
 			end
-			local near = anchor ~= nil and distance <= Budget.ENABLE_RANGE
+			local near = anchor ~= nil
+				and distance <= range
+				and (not hasPlate or not eye or (eye - anchor.Position).Magnitude <= range + 16)
 			local view = entry.view
 			if view then
 				view.gui.Enabled = near
@@ -221,13 +229,7 @@ function BoardsController.start()
 				table.insert(candidates, entry)
 			end
 		end
-		local camera = workspace.CurrentCamera
-		plates.update(
-			folders.Boards,
-			folders.InfoBoards,
-			position,
-			if camera then camera.CFrame.Position else nil
-		)
+		plates.update(folders.Boards, folders.InfoBoards, folders.Gates, eye)
 		if not state or not position then
 			return
 		end
@@ -238,7 +240,8 @@ function BoardsController.start()
 				local view = entry.build(anchor)
 				if Budget.attach(view.gui, playerGui, anchor, position) then
 					entry.view = view
-					if entry.folder == "Boards" or entry.folder == "InfoBoards" then
+					if hasFarPlate(entry) and view.gui:IsA("SurfaceGui") then
+						view.gui.ZOffset = 2
 						plates.coverFront(anchor, view.gui)
 					end
 					entry.lastState = state

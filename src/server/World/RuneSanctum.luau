@@ -6,7 +6,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
-local Masonry = require(script.Parent.Masonry)
 local ModelKit = require(script.Parent.ModelKit)
 local Props = require(script.Parent.Props)
 
@@ -211,8 +210,7 @@ function RuneSanctum.altar(
 	island: Ground.Island,
 	id: Types.RuneAltarId,
 	position: Vector2,
-	entrance: Vector2,
-	infoSide: number
+	entrance: Vector2
 )
 	local definition = altars[id]
 	local base = Ground.at(island, position.X, 0, position.Y)
@@ -260,18 +258,12 @@ function RuneSanctum.altar(
 	Build.pointLight(mount, definition.color, 20, 1.32)
 	local titleFrame = frame * CFrame.new(0, 12.8, 4)
 	Build.sign(parent, "Altar Name", titleFrame, 15.5, 2.2, definition.name, definition.color)
-	Build.info(
-		ctx,
-		"runes_" .. id,
-		entry + court.RightVector * (14 * infoSide),
-		entry + court.LookVector * 8,
-		definition.color
-	)
+	Build.info(ctx, "runes_" .. id, definition.color)
 end
 
 function RuneSanctum.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
-	RuneSanctum.altar(ctx, island, "starter", Vector2.new(-26, -8), Vector2.new(-26, 22), 1)
-	RuneSanctum.altar(ctx, island, "advanced", Vector2.new(26, -8), Vector2.new(26, 22), -1)
+	RuneSanctum.altar(ctx, island, "starter", Vector2.new(-26, -8), Vector2.new(-26, 22))
+	RuneSanctum.altar(ctx, island, "advanced", Vector2.new(26, -8), Vector2.new(26, 22))
 	for _, side in { -1, 1 } do
 		Props.lantern(
 			island.geometry,
@@ -280,22 +272,8 @@ function RuneSanctum.build(ctx: Build.Context, _world: Folder, island: Ground.Is
 			true
 		)
 	end
-	Masonry.board(
-		ctx,
-		island.geometry,
-		"RuneUpgrades",
-		Ground.at(island, -40, 0, 49),
-		Ground.at(island, -6, 0, 61),
-		island.accent
-	)
-	Masonry.board(
-		ctx,
-		island.geometry,
-		"RuneIndex",
-		Ground.at(island, 40, 0, 49),
-		Ground.at(island, 6, 0, 61),
-		island.accent
-	)
+	Build.placeBoard(ctx.boards, "RuneUpgrades", island.accent)
+	Build.placeBoard(ctx.boards, "RuneIndex", island.accent)
 end
 
 return RuneSanctum

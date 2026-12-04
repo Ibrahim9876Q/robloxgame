@@ -14,21 +14,13 @@ export type Pill = {
 }
 
 function Pill.new(parent: Instance, def: Types.CurrencyDef): Pill
-	local root, plate, gradient, edge =
+	local root, _, gradient, edge =
 		Gui.slab(parent, def.id, UDim2.new(1, 0, 0, 58), UDim2.fromScale(0, 0), def.color)
-	local shape = plate:FindFirstChildOfClass("UICorner")
-	if shape then
-		shape.CornerRadius = UDim.new(0.5, 0)
-	end
-	edge.Transparency = 0.08
 	root.LayoutOrder = def.order
 	local disk =
 		Gui.frame(root, "CurrencyIcon", UDim2.fromScale(0.17, 0.75), UDim2.fromScale(0.80, 0.125))
 	Gui.square(disk)
-	disk.BackgroundColor3 = Color3.new(1, 1, 1)
-	Gui.corner(disk, 13)
-	local glow = Gui.stroke(disk, def.color, 3, 0.5)
-	local iconGradient = Gui.gradient(disk, def.color, Theme.ink)
+	local iconGradient, iconStroke = Gui.panelFace(disk, def.color, Theme.ink)
 	local icon = Icons.new(
 		disk,
 		def.id,
@@ -70,11 +62,11 @@ function Pill.new(parent: Instance, def: Types.CurrencyDef): Pill
 				lastAccent = accent
 				local vivid = Theme.vivid(accent)
 				gradient.Color = ColorSequence.new(vivid:Lerp(Theme.raised, 0.68), Theme.ink)
-				edge.Color = Theme.readable(vivid)
+				edge.Color = Theme.ink:Lerp(vivid, 0.52)
 				icon.setColor(Theme.readable(vivid))
 				iconGradient.Color =
 					ColorSequence.new(vivid:Lerp(Theme.ink, 0.48), vivid:Lerp(Theme.ink, 0.87))
-				glow.Color = vivid:Lerp(Theme.text, 0.5)
+				iconStroke.Color = Theme.ink:Lerp(vivid, 0.45)
 				name.TextColor3 = Theme.readable(vivid)
 				count.TextColor3 = Theme.readable(vivid)
 				rate.TextColor3 = Theme.muted

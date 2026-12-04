@@ -7,6 +7,7 @@ local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
+local ProfileSchema = require(Shared.ProfileSchema)
 local Signal = require(Shared.Util.Signal)
 local Types = require(Shared.Types)
 
@@ -119,7 +120,7 @@ local function bind()
 			profile.upgrades[id] = newLevel
 		end)
 		Net.event("UpgradeBought")
-			:FireClient(player, { id = id, levels = levels, newLevel = newLevel })
+			:FireClient(player, { id = id, levels = levels, newLevel = newLevel, amount = amount })
 		notify(player, `{def.name} reached level {newLevel}.`, "success")
 	end
 
@@ -223,19 +224,35 @@ local function bind()
 	end
 
 	local function setSetting(player: Player, key: unknown, value: unknown, ...: unknown)
-		if not allow(player, "SetSetting") or type(value) ~= "boolean" or select("#", ...) ~= 0 then
-			return
-		end
-		if
-			key ~= "autoRoll"
-			and key ~= "reducedEffects"
-			and key ~= "hideOtherAuras"
-			and key ~= "autoAscend"
-		then
+		if not allow(player, "SetSetting") or select("#", ...) ~= 0 then
 			return
 		end
 		local data = StateService.get(player)
-		if not data or data.settings[key] == value then
+		if not data then
+			return
+		end
+		if key == "screenShakeIntensity" then
+			local strength = ProfileSchema.normalizeShakeIntensity(value)
+			if strength ~= nil and strength ~= data.settings.screenShakeIntensity then
+				StateService.mutate(player, function(profile)
+					profile.settings.screenShakeIntensity = strength
+				end)
+			end
+			return
+		end
+		if
+			type(value) ~= "boolean"
+			or (
+				key ~= "autoRoll"
+				and key ~= "reducedEffects"
+				and key ~= "hideOtherAuras"
+				and key ~= "autoAscend"
+				and key ~= "screenShake"
+			)
+		then
+			return
+		end
+		if data.settings[key] == value then
 			return
 		end
 		if key == "autoAscend" and value then

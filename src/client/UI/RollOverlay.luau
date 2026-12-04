@@ -24,11 +24,9 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 	shade.BackgroundColor3 = Theme.ink
 	shade.Visible = false
 
-	local stage = Instance.new("CanvasGroup")
-	stage.Name = "TitleReel"
-	stage.BackgroundTransparency = 1
+	local stage = Gui.frame(root, "TitleReel", UDim2.fromScale(1, 1))
 	stage.Visible = false
-	stage.Parent = root
+	local stageScale = Gui.scale(stage)
 	local limit = Instance.new("UISizeConstraint")
 	limit.Parent = stage
 
@@ -64,7 +62,8 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 	local ray =
 		Gui.frame(panel, "Accent", UDim2.fromScale(0.67, 0.016), UDim2.fromScale(0.165, 0.741))
 	ray.BackgroundColor3 = Theme.text
-	Gui.corner(ray, 4)
+	ray.BackgroundTransparency = 0
+	Gui.corner(ray, 2)
 	local glint = Gui.gradient(ray, Theme.rare, Theme.text, 0)
 	local bloom = Gui.stroke(panel, Theme.text, 2, 1)
 	local motion: Tween? = nil
@@ -86,7 +85,8 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 		if automatic then
 			local hudScale = math.min(size.X / 610, size.Y / 580, size.X / 575, 1.22)
 			stage.AnchorPoint = Vector2.new(0.5, 0)
-			local top = 28 + 100 * hudScale + ComboMeter.HEIGHT * ComboMeter.scale(hudScale)
+			local top =
+				math.round(28 + 100 * hudScale + ComboMeter.HEIGHT * ComboMeter.scale(hudScale))
 			stage.Position = UDim2.new(0.5, 0, 0, top)
 			stage.Size = UDim2.fromScale(0.76, 0.21)
 			limit.MaxSize = Vector2.new(460, 111)
@@ -120,7 +120,7 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 		visible = true
 		automatic = auto
 		stage.Visible = true
-		stage.GroupTransparency = 0
+		stageScale.Scale = 1
 		shade.Visible = not auto and not reduced
 		shade.BackgroundTransparency = 1
 		if shade.Visible then
@@ -139,7 +139,7 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 		end
 
 		fadeShade = Theme.tween(shade, FADE, { BackgroundTransparency = 1 })
-		local leaving = Theme.tween(stage, FADE, { GroupTransparency = 1 })
+		local leaving = Theme.tween(stageScale, FADE, { Scale = 0.94 })
 		fadePanel = leaving
 		closing = leaving.Completed:Once(function()
 			closing = nil

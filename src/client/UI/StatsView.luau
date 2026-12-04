@@ -10,7 +10,6 @@
 -- Montserrat heavy italic with 2 px dark stroke; secondary lines use bold.
 
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
@@ -20,7 +19,7 @@ local Types = require(Shared.Types)
 local Kit = require(script.Parent.Kit)
 local MenuView = require(script.Parent.MenuView)
 local Gui = require(script.Parent.Components.Gui)
-local Button = require(script.Parent.Components.Button)
+local Controls = require(script.Parent.Kit.Controls)
 local Counter = require(script.Parent.Components.Counter)
 local Scope = require(script.Parent.Scope)
 
@@ -189,9 +188,9 @@ local function statTiles(parent: Frame): (Snapshot) -> ()
 		local color = tile.color
 		local column, row = (index - 1) % 3, math.floor((index - 1) / 3)
 		local card = Kit.panel(board, {
-			size = scale(0.303, 0.418),
-			position = scale(0.018 + column * 0.321, 0.055 + row * 0.473),
-			border = color:Lerp(INK, 0.5),
+			size = scale(0.309, 0.452),
+			position = scale(0.015 + column * 0.329, 0.034 + row * 0.478),
+			border = color,
 			fill = WHITE,
 		})
 		card.Name = tile.title
@@ -205,6 +204,7 @@ local function statTiles(parent: Frame): (Snapshot) -> ()
 		})
 		local facet = Gui.frame(card, "DiagonalGloss", scale(1, 1))
 		facet.BackgroundColor3 = WHITE
+		facet.BackgroundTransparency = 0
 		local shine = Gui.gradient(facet, WHITE, WHITE, 34)
 		shine.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0.9),
@@ -304,55 +304,27 @@ local function currencyRows(parent: Frame): (Snapshot) -> ()
 			align = Enum.TextXAlignment.Left,
 		})
 		local pinned = false
-		local pin = Instance.new("TextButton")
-		pin.Name = "PinCurrency"
-		pin.Text = ""
-		pin.AutoButtonColor = false
-		pin.Size = scale(0.425, 1)
-		pin.Position = scale(0.522, 0)
-		pin.BackgroundTransparency = 1
-		pin.Parent = card
-		local face = Gui.frame(pin, "Gloss", scale(1, 0.48), scale(0, 0.26))
-		face.BackgroundColor3 = WHITE
-		Gui.corner(face, 2)
-		Gui.stroke(face, rgb(86, 12, 22), 1)
-		local gradient = Gui.gradient(face, RED, rgb(61, 6, 10), 76)
-		gradient.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, rgb(237, 131, 136)),
-			ColorSequenceKeypoint.new(0.47, RED),
-			ColorSequenceKeypoint.new(0.51, rgb(103, 13, 22)),
-			ColorSequenceKeypoint.new(1, rgb(180, 52, 57)),
-		})
-		local caption = Kit.text(face, "PIN", {
-			size = scale(0.96, 0.89),
-			position = scale(0.02, 0.054),
-			colors = { WHITE, rgb(198, 220, 199) },
-			textSize = 19,
-			stroke = 2,
-		})
-		local pop = Gui.scale(pin)
-		local scope = Scope.new(pin)
-		local reduced = false
-		scope.add(pin.Activated:Connect(function()
-			local now = os.clock()
-			if now - lastRequest < 0.2 then
-				return
-			end
-			lastRequest = now
-			Button.playClick()
-			if not reduced then
-				pop.Scale = 0.92
-				TweenService:Create(pop, TweenInfo.new(0.18, Enum.EasingStyle.Back), {
-					Scale = 1,
-				}):Play()
-			end
-			Net.event("PinCurrency"):FireServer(currency.id, not pinned)
-		end))
+		local pin = Controls.action(
+			card,
+			"PIN",
+			scale(0.43, 0.74),
+			scale(0.54, 0.13),
+			RED,
+			function()
+				local now = os.clock()
+				if now - lastRequest < 0.2 then
+					return
+				end
+				lastRequest = now
+				Net.event("PinCurrency"):FireServer(currency.id, not pinned)
+			end,
+			19
+		)
+		pin.root.Name = "PinCurrency"
 		setters[index] = function(state)
 			local pins = state.data.pinnedCurrencies
 			pinned = pins ~= nil and pins[currency.id] == true
-			reduced = state.data.settings.reducedEffects
-			caption.Text = if pinned then "UNPIN" else "PIN"
+			pin.label.Text = if pinned then "UNPIN" else "PIN"
 			amount.Text = "x"
 				.. BigNum.format(state.stats.multipliers[currencyStats[currency.id]] or 1)
 		end
@@ -365,9 +337,7 @@ local function currencyRows(parent: Frame): (Snapshot) -> ()
 end
 
 local function build(parent: Frame): (Snapshot) -> ()
-	-- The profile and two boards supply their own padding inside the Kit window.
-	local body = if parent.Name == "Content" then scale(1 / 0.967, 1 / 0.936) else scale(1, 1)
-	local root = Gui.frame(parent, "Stats", body, scale(0.5, 0.5))
+	local root = Gui.frame(parent, "Stats", scale(1, 1), scale(0.5, 0.5))
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
 	local aspect = Gui.aspect(root, 936 / 500)
 	local function resize()

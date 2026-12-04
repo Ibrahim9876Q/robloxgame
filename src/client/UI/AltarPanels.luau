@@ -42,23 +42,13 @@ local function plate(
 	size: UDim2,
 	position: UDim2,
 	trim: Color3?,
-	fill: Color3?,
-	fade: number?
+	fill: Color3?
 ): Frame
-	local box =
-		Kit.panel(parent, { size = size, position = position, border = WHITE, fill = fill or DARK })
+	local box = Kit.panel(
+		parent,
+		{ size = size, position = position, border = trim or GRAY, fill = fill or DARK }
+	)
 	box.Name = name
-	box.BackgroundTransparency = fade or 0.25
-	local border = box:FindFirstChildOfClass("UIStroke")
-	if border then
-		border.Thickness = if trim then 2 else 1.5
-		border.Transparency = 0.12
-		Gui.gradient(border, Color3.fromRGB(30, 34, 29), trim or GRAY)
-	end
-	local corner = box:FindFirstChildOfClass("UICorner")
-	if corner then
-		corner.CornerRadius = UDim.new(0, 1)
-	end
 	return box
 end
 
@@ -186,10 +176,10 @@ local function milestonesView(root: Frame, altar: Types.RuneAltarDef): Draw
 		UDim2.fromScale(0.892, 0.015),
 		UDim2.fromScale(0.054, 0.099)
 	)
-	track.BackgroundColor3 = Color3.fromRGB(13, 30, 10)
-	Gui.stroke(track, Color3.fromRGB(56, 95, 34), 1.25, 0.18)
+	Gui.panelFace(track, Color3.fromRGB(56, 95, 34), Color3.fromRGB(13, 30, 10))
 	local fill = Gui.frame(track, "Fill", UDim2.fromScale(0, 1))
 	fill.BackgroundColor3 = Color3.fromRGB(102, 177, 32)
+	fill.BackgroundTransparency = 0
 	Gui.gradient(fill, Color3.fromRGB(146, 212, 71), Color3.fromRGB(45, 104, 18))
 	local rows: { MilestoneRow } = {}
 	for index = 1, 4 do
@@ -199,8 +189,7 @@ local function milestonesView(root: Frame, altar: Types.RuneAltarDef): Draw
 			UDim2.fromScale(0.892, 0.197),
 			UDim2.fromScale(0.054, 0.139 + (index - 1) * 0.216),
 			Color3.fromRGB(52, 118, 24),
-			Color3.fromRGB(19, 20, 18),
-			0.18
+			Color3.fromRGB(19, 20, 18)
 		)
 		local opens = line(cell, "", 0.099, 0.168, WHITE, 1.2)
 		opens.FontFace = Kit.font("Bold")

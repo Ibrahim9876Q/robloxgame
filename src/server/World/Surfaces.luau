@@ -17,6 +17,7 @@ local terrain = Workspace.Terrain
 local CARVE_BELOW = 5.5
 local CARVE_ABOVE = 21
 local FOOTPRINT_MARGIN = 5
+type Height = (Vector3) -> number?
 
 function Surfaces.reserve(part: BasePart, auditName: string?, circular: boolean?)
 	local size = part.Size
@@ -32,6 +33,67 @@ function Surfaces.reserve(part: BasePart, auditName: string?, circular: boolean?
 		circular = circular == true,
 		auditName = auditName,
 	})
+end
+
+function Surfaces.decorReservations(root: Instance): { BasePart }
+	local reserved: { BasePart } = {}
+	for _, surface in surfaces do
+		local part = surface.part
+		if part:IsDescendantOf(root) then
+			table.insert(reserved, part)
+		end
+	end
+	return reserved
+end
+
+function Surfaces.boardGround(root: Instance, heightAt: Height): Height
+	local decks: { Surface } = {}
+	for _, surface in surfaces do
+		if surface.part:IsDescendantOf(root) then
+			table.insert(decks, surface)
+		end
+	end
+	for _, child in root:GetDescendants() do
+		if
+			child:IsA("BasePart")
+			and child.CanCollide
+			and (
+				child.Name == "Board Retaining Foot"
+				or child:GetAttribute("MapCourt") == true
+				or child:GetAttribute("MapWalkway") == true
+			)
+		then
+			table.insert(decks, {
+				part = child,
+				plane = child.CFrame * CFrame.new(0, child.Size.Y / 2, 0),
+				width = child.Size.X,
+				length = child.Size.Z,
+				circular = false,
+			})
+		end
+	end
+	return function(point: Vector3): number?
+		local best = heightAt(point)
+		for _, surface in decks do
+			local plane = surface.plane
+			if math.abs(plane.Y - point.Y) > 8 or plane.UpVector.Y < 0.7 then
+				continue
+			end
+			local depth = (point - plane.Position):Dot(plane.UpVector) / plane.UpVector.Y
+			if math.abs(depth) > 2.5 then
+				continue
+			end
+			local relative = plane:PointToObjectSpace(point - Vector3.yAxis * depth)
+			local x, z = relative.X / (surface.width / 2), relative.Z / (surface.length / 2)
+			local inside = if surface.circular
+				then x * x + z * z <= 1
+				else math.abs(x) <= 1 and math.abs(z) <= 1
+			if inside then
+				best = math.max(best or -math.huge, point.Y - depth)
+			end
+		end
+		return best
+	end
 end
 
 function Surfaces.clearTerrain()

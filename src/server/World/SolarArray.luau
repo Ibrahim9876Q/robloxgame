@@ -68,24 +68,6 @@ local function mirror(island: Ground.Island, foot: Vector3, focus: Vector3, inde
 	CollectionService:AddTag(model, "FxMirror")
 end
 
-local function horizonSun(island: Ground.Island)
-	local at = Ground.at(island, -54, 53, -275)
-	local normal = (island.frame.Position - at).Unit
-	local frame = CFrame.lookAt(at, at + normal) * CFrame.Angles(0, math.pi / 2, 0)
-	for index, radius in { 70, 61, 55 } do
-		local part = Build.part(
-			island.geometry,
-			"Solar Limb",
-			Vector3.new(0.7, radius * 2, radius * 2),
-			frame + normal * index * 1.4,
-			Enum.Material.Neon,
-			if index == 1 then island.accent elseif index == 2 then GOLD else WHITE_GOLD
-		)
-		part.Shape = Enum.PartType.Cylinder
-		part.Transparency = if index == 1 then 0.76 elseif index == 2 then 0.34 else 0
-	end
-end
-
 function Solar.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 	local focus = Ground.at(island, -48, 0, -13)
 	Build.disc(
@@ -127,7 +109,6 @@ function Solar.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 			GOLD
 		)
 	end
-	horizonSun(island)
 end
 
 return Solar

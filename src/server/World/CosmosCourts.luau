@@ -6,7 +6,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local Paths = require(script.Parent.MapPaths)
-local Props = require(script.Parent.Props)
 local TreePortal = require(script.Parent.TreePortal)
 
 local Courts = {}
@@ -98,51 +97,14 @@ local function treeCourt(island: Ground.Island, trees: Model, treeId: string)
 	)
 end
 
-local function landing(island: Ground.Island, title: string, treeId: string)
-	local parent = Build.model(island.geometry, "Landing Court", Enum.ModelStreamingMode.Persistent)
-	local frame = island.frame
-	Paths.pave(island, parent, Vector2.new(0, island.radius - 4), Vector2.new(0, 70), 22)
-	Paths.pave(island, parent, Vector2.new(0, 70), Vector2.new(COURT_X, 70), 8)
-	Paths.pave(island, parent, Vector2.new(COURT_X, 70), Vector2.new(COURT_X, 66), 8)
-	Paths.pave(island, parent, Vector2.new(0, 70), Vector2.new(-11, 50), 8)
-	Paths.pave(island, parent, Vector2.new(-11, 50), Vector2.new(-11, -61), 7)
-	Paths.treeSpurs(island, parent, treeId)
-
-	local litSide = if treeId == "galaxy" then -1 else 1
-	for _, side in { -1, 1 } do
-		local x = side * 13.8
-		local glow = if treeId == "galaxy" then Color3.fromRGB(255, 229, 193) else island.accent
-		Props.lantern(parent, Ground.at(island, side * 19, 0, 78), glow, side == litSide)
-		Build.part(
-			parent,
-			"Arrival Sign Post",
-			Vector3.new(1.8, 9.6, 1.8),
-			frame * CFrame.new(x, 4.8, 76),
-			Enum.Material.Basalt,
-			Build.slate
-		)
-		Ground.crystal(
-			island,
-			Ground.at(island, if side < 0 then -20 else 23, 0, 79),
-			12.6,
-			2.85,
-			frame.Rotation
-		)
-	end
-	Build.sign(
-		parent,
-		"Arrival Sign",
-		frame * CFrame.new(0, 10.55, 76) * CFrame.Angles(0, math.pi, 0),
-		32,
-		4.25,
-		title,
-		island.accent
-	)
-end
-
-function Courts.build(island: Ground.Island, trees: Model, treeId: string, title: string)
+function Courts.build(island: Ground.Island, trees: Model, treeId: string, floor: number)
 	treeCourt(island, trees, treeId)
-	landing(island, title, treeId)
+	local anchor = trees:FindFirstChild(treeId)
+	assert(anchor, treeId):SetAttribute("Floor", floor)
+	local parent =
+		Build.model(island.geometry, "Tree Court Approach", Enum.ModelStreamingMode.Persistent)
+	Paths.pave(island, parent, Vector2.new(0, 57), Vector2.new(0, -46), 10)
+	Paths.pave(island, parent, Vector2.new(7, 68), Vector2.new(COURT_X + 3.5, 68), 7)
 end
 
 return Courts

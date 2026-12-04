@@ -9,7 +9,7 @@ local SHIMMER =
 	TweenInfo.new(2.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, 1.0)
 
 function WorldTrim.mount(frame: Frame, accent: Color3): (boolean) -> ()
-	Gui.corner(frame, 17)
+	Gui.corner(frame, 2)
 	local outline = Gui.stroke(frame, Theme.text, 3, 0.06)
 	local edge = Gui.gradient(outline, accent, Theme.text, 0)
 	edge.Transparency = NumberSequence.new({
@@ -28,7 +28,8 @@ function WorldTrim.mount(frame: Frame, accent: Color3): (boolean) -> ()
 	if header and header:IsA("Frame") then
 		local layer = Gui.frame(header, "Shimmer", UDim2.fromScale(1, 1))
 		layer.BackgroundColor3 = Theme.text
-		Gui.corner(layer, 14)
+		layer.BackgroundTransparency = 0
+		Gui.corner(layer, 2)
 		local gradient = Gui.gradient(layer, Theme.text, Theme.text, 24)
 		gradient.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),

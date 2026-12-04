@@ -56,7 +56,8 @@ local function same(expected: unknown, actual: unknown)
 end
 
 local migrated = assert(Schema.migrate(legacy), "The actual v1 save shape should migrate")
-assert(migrated.schemaVersion == 5 and legacy.schemaVersion == 1)
+assert(migrated.schemaVersion == 6 and legacy.schemaVersion == 1)
+assert(migrated.settings.screenShake and migrated.settings.screenShakeIntensity == 1)
 assert(next(migrated.runeAltars) == nil)
 assert(migrated.bestTitleRank == Modules.Formulas.titleRank("starforged"))
 for key, value in legacy :: { [string]: unknown } do
@@ -77,7 +78,13 @@ assert(
 )
 assert(migrated.galaxy.stage == 1 and migrated.galaxy.level == 0 and B.isZero(migrated.galaxy.xp))
 same(migrated, assert(Schema.migrate(migrated), "A current profile should keep every value"))
-assert(Schema.migrate(Schema.new(123)), "New profiles should match current schema")
+local fresh = Schema.new(123)
+assert(
+	fresh.schemaVersion == 6
+		and fresh.settings.screenShake
+		and fresh.settings.screenShakeIntensity == 1
+)
+assert(Schema.migrate(fresh), "New profiles should match current schema")
 
 local second = assert(Schema.migrate(legacy))
 migrated.trees.gal_core = 3
@@ -96,7 +103,7 @@ version2.schemaVersion = 2
 version2.runeAltars = nil
 version2.bestTitleRank = nil
 local upgraded = assert(Schema.migrate(version2), "A Phase 8 profile should load")
-assert(upgraded.schemaVersion == 5 and next(upgraded.runeAltars) == nil)
+assert(upgraded.schemaVersion == 6 and next(upgraded.runeAltars) == nil)
 assert(upgraded.bestTitleRank == migrated.bestTitleRank)
 for key, value in version2 do
 	if key ~= "schemaVersion" then
@@ -118,7 +125,7 @@ assert(saved.runeAltars.starter.opened == 31 and saved.runeAltars.starter.second
 same(saved, assert(Schema.migrate(saved), "The snapshot should load with all new progress"))
 
 local future = table.clone(saved)
-future.schemaVersion = 6
+future.schemaVersion = C.SCHEMA_VERSION + 1
 assert(Schema.migrate(future) == nil, "Future saves must never be overwritten")
 local malformed = table.clone(legacy)
 malformed.currencies = table.clone(legacy.currencies)
@@ -134,6 +141,49 @@ local function cloneSaved(): RawProfile
 	return table.clone((saved :: unknown) :: RawProfile)
 end
 
+local paidCounter = assert(Modules.Shop.LuckSurge.paidSecondsCounter)
+local luckCounter = Modules.Shop.LuckSurge.counter
+local version5 = cloneSaved()
+version5.schemaVersion = 5
+version5.settings = {
+	autoRoll = true,
+	reducedEffects = false,
+	hideOtherAuras = true,
+	autoAscend = true,
+	legacyFlag = true,
+}
+version5.bestTitleRank = #C.Titles
+version5.runeAltars = { starter = { opened = 300, seconds = 47.5 } }
+version5.purchases = { priorReceipt = legacy.lastOnline }
+version5.counters = { [paidCounter] = 140, [luckCounter] = saved.lastOnline + 87 }
+version5.robuxSpent = 25
+version5.tokens = 41
+local v6 = assert(Schema.migrate(version5), "Version 5 profiles must keep their progression")
+assert(v6.schemaVersion == 6)
+assert(v6.settings.screenShake and v6.settings.screenShakeIntensity == 1)
+same(version5.settings, v6.settings)
+same(version5.runeAltars, v6.runeAltars)
+same(version5.purchases, v6.purchases)
+assert(v6.bestTitleRank == #C.Titles and v6.robuxSpent == 25 and v6.tokens == 41)
+assert(v6.counters[paidCounter] == 140 and v6.counters[luckCounter] == saved.lastOnline + 87)
+assert((version5.settings :: RawProfile).screenShake == nil and version5.schemaVersion == 5)
+
+v6.settings.screenShake = false
+v6.settings.screenShakeIntensity = 0.37
+local shakeSave = Schema.snapshot(v6, saved.lastOnline)
+v6.settings.screenShake = true
+v6.settings.screenShakeIntensity = 0
+local rejoined = assert(Schema.migrate(shakeSave))
+local replicated = Schema.clientData(rejoined)
+assert(not replicated.settings.screenShake and replicated.settings.screenShakeIntensity == 0.37)
+shakeSave.settings.screenShakeIntensity = 0
+assert(assert(Schema.migrate(shakeSave)).settings.screenShakeIntensity == 0)
+local malformedSettings = (shakeSave.settings :: unknown) :: RawProfile
+malformedSettings.screenShake = "false"
+malformedSettings.screenShakeIntensity = 0 / 0
+local repairedShake = assert(Schema.migrate(shakeSave))
+assert(repairedShake.settings.screenShake and repairedShake.settings.screenShakeIntensity == 1)
+
 local phase9 = cloneSaved()
 phase9.schemaVersion = 3
 phase9.tokens, phase9.tokenTick, phase9.purchases = nil, nil, nil
@@ -147,7 +197,7 @@ phase9.runeAltars = {
 }
 phase9.bestTitleRank = math.huge
 local fixed = assert(Schema.migrate(phase9))
-assert(fixed.schemaVersion == 5 and phase9.schemaVersion == 3)
+assert(fixed.schemaVersion == 6 and phase9.schemaVersion == 3)
 assert(fixed.tokens == 0 and fixed.tokenTick == 0 and fixed.robuxSpent == 0)
 assert(
 	next(fixed.purchases) == nil
@@ -174,8 +224,6 @@ phase10.pinnedCurrencies =
 	{ essence = false, stardust = true, energy = -3, retired = true, retiredUnpinned = false }
 phase10.achievements =
 	{ essenceCollected = 4.7, ascensions = 2000, starsCollected = math.huge, retired = 42 }
-local paidCounter = assert(Modules.Shop.LuckSurge.paidSecondsCounter)
-local luckCounter = Modules.Shop.LuckSurge.counter
 phase10.counters = { [luckCounter] = saved.lastOnline + 200 }
 local repairedShop =
 	assert(Schema.migrate(phase10), "Repair malformed shop entries without rejecting the profile")

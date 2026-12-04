@@ -11,8 +11,8 @@ local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 local BigNum = require(Shared.Util.BigNum)
 local Gui = require(script.Parent.Components.Gui)
+local Counter = require(script.Parent.Components.Counter)
 local Scope = require(script.Parent.Scope)
-local Theme = require(script.Parent.Theme)
 local Kit = require(script.Parent.Kit)
 local Style = require(script.Parent.Kit.Style)
 local Glyphs = require(script.Parent.Kit.Glyphs)
@@ -49,11 +49,11 @@ local function makeRow(parent: Frame, def: Types.CurrencyDef): Row
 	panel.LayoutOrder = def.order
 	panel.Visible = false
 	local text = Kit.text(panel, "", {
-		size = UDim2.fromScale(0.76, 0.84),
-		position = UDim2.fromScale(0.055, 0.08),
+		size = UDim2.fromScale(0.75, 0.89),
+		position = UDim2.fromScale(0.047, 0.055),
 		colors = { color:Lerp(Style.white, 0.47), color },
 		stroke = 1.8,
-		textSize = if #def.name >= 13 then 15 else 21,
+		textSize = if #def.name >= 13 then 17 else 23,
 		align = Enum.TextXAlignment.Left,
 	})
 	if essence then
@@ -61,7 +61,7 @@ local function makeRow(parent: Frame, def: Types.CurrencyDef): Row
 		plus.Name = "OpenShop"
 		Style.ribbon(plus, Color3.fromRGB(68, 70, 77))
 		Gui.square(plus)
-		Gui.stroke(plus, Color3.fromRGB(175, 174, 166), 1, 0.35)
+		Gui.stroke(plus, Style.black, 3).BorderStrokePosition = Enum.BorderStrokePosition.Inner
 		Kit.text(plus, "+", {
 			size = UDim2.fromScale(0.91, 0.93),
 			position = UDim2.fromScale(0.045, 0.015),
@@ -72,59 +72,20 @@ local function makeRow(parent: Frame, def: Types.CurrencyDef): Row
 			Navigation.open:Fire("shop")
 		end)
 	else
-		local mark = Instance.new("CanvasGroup")
-		mark.Name = "Watermark"
-		mark.Size = UDim2.fromScale(0.172, 0.92)
-		mark.Position = UDim2.fromScale(0.815, 0.04)
-		mark.BackgroundTransparency = 1
-		mark.GroupTransparency = 0.53
-		mark.Parent = panel
-		Glyphs.draw(mark, def.id, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), color)
-	end
-
-	local blend = Instance.new("NumberValue")
-	blend.Parent = panel
-	local scope = Scope.new(panel)
-	local target, origin, displayed = zero, zero, zero
-	local tween: Tween? = nil
-	local prefix = def.name .. ": "
-	local function paint(value: Types.BigNum)
-		displayed = value
-		text.Text = prefix .. BigNum.format(value)
-	end
-	paint(zero)
-	scope.add(blend.Changed:Connect(function(alpha)
-		paint(
-			if alpha >= 1
-				then target
-				else BigNum.add(BigNum.mulNum(origin, 1 - alpha), BigNum.mulNum(target, alpha))
+		Glyphs.draw(
+			panel,
+			def.id,
+			UDim2.fromScale(0.17, 0.74),
+			UDim2.fromScale(0.815, 0.13),
+			color:Lerp(Style.black, 0.27)
 		)
-	end))
-	scope.onDestroy(function()
-		if tween then
-			tween:Cancel()
-		end
-	end)
+	end
 
-	return {
-		panel = panel,
-		set = function(value, instant)
-			if tween and (instant or not BigNum.eq(value, target)) then
-				tween:Cancel()
-				tween = nil
-			end
-			if instant then
-				if not BigNum.eq(displayed, value) then
-					paint(value)
-				end
-				target = value
-			elseif not BigNum.eq(value, target) then
-				origin, target = displayed, value
-				blend.Value = 0
-				tween = Theme.tween(blend, Theme.soft, { Value = 1 })
-			end
-		end,
-	}
+	local prefix = def.name .. ": "
+	local set = Counter.bind(text, zero, function(value)
+		return prefix .. BigNum.format(value)
+	end)
+	return { panel = panel, set = set }
 end
 
 function HudWallet.mount(root: Frame, scope: Scope.Scope): Render
@@ -135,13 +96,21 @@ function HudWallet.mount(root: Frame, scope: Scope.Scope): Render
 		UDim2.fromScale(7 / 1920, 0.5)
 	)
 	wallet.AnchorPoint = Vector2.new(0, 0.5)
-	Gui.aspect(wallet, 198 / 636)
 	local function fit()
 		local view = root.AbsoluteSize
-		local compact = view.Y > 0 and view.Y < 600 and view.X > view.Y
-		wallet.Size = if compact
-			then UDim2.fromScale(0.145, 0.73)
-			else UDim2.fromScale(198 / 1920, 636 / 1080)
+		local portrait = view.X < view.Y
+		local compact = view.Y < 600
+		local height =
+			math.round(view.Y * (if portrait then 0.49 elseif compact then 0.56 else 636 / 1080))
+		local width =
+			math.round(view.X * (if portrait then 0.36 elseif compact then 0.145 else 215 / 1920))
+		wallet.Size = UDim2.fromOffset(width, height)
+		wallet.Position = UDim2.new(
+			0,
+			if compact then 5 else 9,
+			if compact and not portrait then 0.395 else 0.48,
+			0
+		)
 	end
 	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 	fit()

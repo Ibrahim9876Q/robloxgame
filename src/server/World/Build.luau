@@ -1,10 +1,10 @@
 --!strict
 
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Layout = require(script.Parent.Layout)
 
 export type ZoneId = Types.ZoneId
 export type Context = {
@@ -44,6 +44,27 @@ function Build.folder(parent: Instance, name: string): Folder
 	folder.Name = name
 	folder.Parent = parent
 	return folder
+end
+
+function Build.publishIslands(world: Folder)
+	local parent = Build.folder(world, "Islands")
+	for _, island in Layout.islands() do
+		local marker = Build.folder(parent, island.id)
+		marker:SetAttribute("Center", island.center)
+		marker:SetAttribute("Radius", island.radius)
+		marker:SetAttribute("Accent", island.accent)
+		marker:SetAttribute("Accent2", island.accent2)
+		marker:SetAttribute("Theme", island.theme)
+		marker:SetAttribute("Floor", island.floor)
+	end
+end
+
+function Build.decorate(world: Folder)
+	local decorModule = script.Parent:FindFirstChild("Decor")
+	if decorModule and decorModule:IsA("ModuleScript") then
+		local decor = require(decorModule)
+		decor.build(world, Layout)
+	end
 end
 
 function Build.model(parent: Instance, name: string, streamingMode: Enum.ModelStreamingMode): Model
@@ -175,7 +196,10 @@ function Build.ring(
 		local from = center + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
 		local to = center
 			+ Vector3.new(math.cos(nextAngle) * radius, 0, math.sin(nextAngle) * radius)
-		Build.stroke(parent, name, from, to, width, height, material, color)
+		local edge = to - from
+		local inset = edge.Unit
+			* math.min(edge.Magnitude * 0.1, width / 2 * math.tan(math.pi / sides) + 0.005)
+		Build.stroke(parent, name, from + inset, to - inset, width, height, material, color)
 	end
 end
 
@@ -241,140 +265,62 @@ function Build.pointLight(
 	return light
 end
 
-function Build.panel(
+function Build.placeBoard(
 	parent: Instance,
 	name: string,
-	base: Vector3,
-	target: Vector3,
 	accent: Color3,
-	width: number,
-	height: number
+	instanceName: string?
 ): Part
-	local boardCenter = base + Vector3.new(0, height / 2 + 0.96, 0)
-	local frame = CFrame.lookAt(boardCenter, Vector3.new(target.X, boardCenter.Y, target.Z))
+	local site = assert(Layout.boardSites()[name], "Missing board slot " .. name)
+	local frame = Layout.boardSlots()[name]
 	local panel = Build.part(
 		parent,
-		name,
-		Vector3.new(width, height, 0.55),
+		instanceName or name,
+		Vector3.new(site.width, site.height, 0.55),
 		frame,
 		Enum.Material.Slate,
 		Build.black
 	)
-	for _, side in { -1, 1 } do
-		local x = side * (width / 2 + 0.48)
+	panel:SetAttribute("Floor", site.floor)
+	panel:SetAttribute("MapBoard", name)
+	panel:SetAttribute("BoardAccent", accent)
+	if site.relief > 0.38 then
+		local depth = site.relief + 0.78
 		Build.part(
 			panel,
-			"Stone Mullion",
-			Vector3.new(0.9, height + 1.3, 1.55),
-			frame * CFrame.new(x, -0.44, 0.1),
-			Enum.Material.Basalt,
-			Build.slate
-		)
-		local tracer = Build.part(
-			panel,
-			"Luminous Mullion",
-			Vector3.new(0.22, height - 0.29, 0.14),
-			frame * CFrame.new(x, -0.08, -1.08),
-			Enum.Material.Neon,
-			accent
-		)
-		CollectionService:AddTag(tracer, "FxBoardTrim")
-	end
-	for _, y in { -height / 2 - 0.36, height / 2 + 0.49 } do
-		Build.part(
-			panel,
-			"Carved Stone Rail",
-			Vector3.new(width + 2.4, 0.68, 1.62),
-			frame * CFrame.new(0, y, 0),
+			"Board Retaining Foot",
+			Vector3.new(site.width + 3, depth, 3.8),
+			site.foot * CFrame.new(0, -depth / 2, 0),
 			Enum.Material.Slate,
-			Build.ash
+			Build.slate,
+			true
 		)
-		local inlay = Build.part(
-			panel,
-			"Rail Inlay",
-			Vector3.new(width + 1.3, 0.14, 0.12),
-			frame * CFrame.new(0, y, -1.09),
-			Enum.Material.Neon,
-			accent
-		)
-		CollectionService:AddTag(inlay, "FxBoardTrim")
 	end
-	Build.part(
-		panel,
-		"Plinth",
-		Vector3.new(width + 3, 1.05, 3.2),
-		frame * CFrame.new(0, -height / 2 - 0.47, 0.25),
-		Enum.Material.Basalt,
-		Build.slate
-	)
-	Build.part(
-		panel,
-		"Crown",
-		Vector3.new(1.6, 1.6, 1.2),
-		frame * CFrame.new(0, height / 2 + 1.15, -0.18) * CFrame.Angles(0, 0, math.pi / 4),
-		Enum.Material.Neon,
-		accent
-	)
 	return panel
 end
 
 function Build.board(
 	ctx: Context,
 	name: string,
-	base: Vector3,
-	target: Vector3,
+	_base: Vector3,
+	_target: Vector3,
 	accent: Color3
 ): Part
-	return Build.panel(ctx.boards, name, base, target, accent, 24, 13)
+	return Build.placeBoard(ctx.boards, name, accent)
 end
 
-function Build.info(ctx: Context, id: string, base: Vector3, target: Vector3, accent: Color3): Part
-	local center = base + Vector3.yAxis * 5.9
-	local frame = CFrame.lookAt(center, Vector3.new(target.X, center.Y, target.Z))
-	local panel = Build.part(
-		ctx.infoBoards,
-		id,
-		Vector3.new(16, 10, 0.55),
-		frame,
-		Enum.Material.Slate,
-		Build.black
-	)
-	for _, side in { -1, 1 } do
-		Build.part(
-			panel,
-			"Inset Post",
-			Vector3.new(0.64, 11.1, 1.2),
-			frame * CFrame.new(side * 8.15, -0.35, 0),
-			Enum.Material.Metal,
-			Build.slate
-		)
-	end
-	Build.part(
-		panel,
-		"Info Inlay",
-		Vector3.new(16.7, 0.17, 0.18),
-		frame * CFrame.new(0, 5.18, -0.36),
-		Enum.Material.Neon,
-		accent
-	)
-	Build.part(
-		panel,
-		"Info Footing",
-		Vector3.new(17.7, 0.45, 1.85),
-		frame * CFrame.new(0, -5.7, 0),
-		Enum.Material.Basalt,
-		Build.charcoal
-	)
-	return panel
+function Build.info(ctx: Context, name: string, accent: Color3): Part
+	return Build.placeBoard(ctx.infoBoards, name, accent)
 end
-
 function Build.region(ctx: Context, id: Types.ZoneId, frame: CFrame, size: Vector3)
 	local region = Build.anchor(ctx.zones, id, size, frame)
 	region:SetAttribute("Floor", Build.zone(id).floor)
 end
 
 function Build.spawn(ctx: Context, id: Types.ZoneId, position: Vector3, target: Vector3)
-	local center = position
+	local floor = Build.zone(id).floor
+	local height = assert(Layout.heightOnFloor(floor, position), id)
+	local center = Vector3.new(position.X, height + 0.42, position.Z)
 	local spawn = Build.anchor(
 		ctx.spawns,
 		id,

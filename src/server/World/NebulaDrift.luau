@@ -4,28 +4,50 @@ local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
+local Layout = require(script.Parent.Layout)
 
 local Nebula = {}
 
 function Nebula.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 	local parent = island.geometry
-	local field = Ground.at(island, -45, 0.06, -14)
+	local level = island.frame.Position.Y
+	local low, high = level, level
+	for x = -76, -14, 6.2 do
+		for z = -54, 26, 8 do
+			local y = Layout.heightAt(Ground.at(island, x, 0, z)) or level
+			low, high = math.min(low, y), math.max(high, y)
+		end
+	end
+	local top = high - level + 0.08
+	local depth = high - low + 0.73
+	local field = Ground.at(island, -45, top, -14)
 	Build.part(
 		parent,
 		"Drift Basin",
-		Vector3.new(62, 0.6, 80),
-		island.frame * CFrame.new(-45, -0.24, -14),
+		Vector3.new(62, depth, 80),
+		island.frame * CFrame.new(-45, top - depth / 2, -14),
 		Enum.Material.Marble,
 		Color3.fromRGB(140, 95, 163),
 		true
 	)
+	if top > 0.6 then
+		Build.part(
+			parent,
+			"Drift Basin Approach",
+			Vector3.new(4.2, depth * 0.65, 79),
+			island.frame * CFrame.new(-12.05, top - 0.5 - depth * 0.325, -14),
+			Enum.Material.Slate,
+			island.stone,
+			true
+		)
+	end
 	Ground.field(ctx, island, "nebula_field", field, Vector2.new(62, 80))
 	for _, x in { -76, -14 } do
 		Build.stroke(
 			parent,
 			"Nebula Survey Line",
-			Ground.at(island, x, 0.09, -54),
-			Ground.at(island, x, 0.09, 26),
+			Ground.at(island, x, top + 0.06, -54),
+			Ground.at(island, x, top + 0.06, 26),
 			0.24,
 			0.1,
 			Enum.Material.Neon,
@@ -38,8 +60,8 @@ function Nebula.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 			Build.stroke(
 				parent,
 				"Drift Survey Etching",
-				Ground.at(island, x, 0.1, z),
-				Ground.at(island, x - side * 5.2, 0.1, z - 2.9),
+				Ground.at(island, x, top + 0.075, z),
+				Ground.at(island, x - side * 5.2, top + 0.075, z - 2.9),
 				0.22,
 				0.055,
 				Enum.Material.Neon,

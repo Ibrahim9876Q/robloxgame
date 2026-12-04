@@ -28,6 +28,12 @@
       "Models": {
         "$path": "models"
       }
+    },
+    "Lighting": {
+      "$properties": {
+        "PrioritizeLightingQuality": true,
+        "LightingStyle": "Realistic"
+      }
     }
   }
 }
