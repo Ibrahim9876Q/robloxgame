@@ -238,7 +238,7 @@ local function repairShop(data: Record, counters: { [string]: number }, version:
 				local level = math.floor(repairProgressNumber(value))
 				for _, def in Achievements.Definitions do
 					if def.id == id then
-						level = math.min(Achievements.MAX_LEVEL, level)
+						level = math.min(Achievements.maxLevel(def), level)
 						break
 					end
 				end
@@ -352,7 +352,7 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 	local validRank = if hasRuneProgress
 			and type(savedRank) == "number"
 			and ProfileSchema.isWhole(savedRank)
-			and savedRank <= #Config.Titles
+			and (savedRank == 0 or TitleRanks.at(savedRank) ~= nil)
 		then savedRank
 		else 0
 	data.bestTitleRank = math.max(validRank, TitleRanks.bestOwned(titles))

@@ -3,6 +3,7 @@
 -- ~308 px column with compact 57 px rows and 9 px gaps (Toast module).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
 local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local BigNum = require(Shared.Util.BigNum)
@@ -15,6 +16,7 @@ local Theme = require(UI.Theme)
 local Scope = require(UI.Scope)
 local Session = require(UI.RollSession)
 local RollOverlay = require(UI.RollOverlay)
+local TitleReveal = require(UI.TitleReveal)
 local PickupNumbers = require(UI.PickupNumbers)
 local UpgradeFeedback = require(UI.UpgradeFeedback)
 local Announcement = require(UI.Announcement)
@@ -22,7 +24,13 @@ local Gui = require(UI.Components.Gui)
 local Toast = require(UI.Components.Toast)
 local Navigation = require(UI.Navigation)
 
-type Notification = { text: string, kind: Toast.Kind, color: Color3? }
+type TitleAnnouncement = { userId: number, playerName: string, titleId: string, odds: number }
+type Notification = {
+	text: string,
+	kind: Toast.Kind,
+	color: Color3?,
+	titleAnnouncement: TitleAnnouncement?,
+}
 type Ascension = { ascensions: number, tier: number, shards: Types.BigNum }
 type Purchase = { id: string }
 type Transcendence = { transcendences: number, aether: Types.BigNum }
@@ -30,6 +38,16 @@ type ActivityGain = { currency: Types.CurrencyId, amount: Types.BigNum, position
 
 local Notify = {}
 local localNotice: ((string, Toast.Kind, Color3?, boolean?) -> ())? = nil
+
+local function postTitleChat(message: string)
+	local channels = TextChatService:FindFirstChild("TextChannels")
+	local channel = channels
+		and (channels:FindFirstChild("RBXGeneral") or channels:FindFirstChild("RBXSystem"))
+	if channel and channel:IsA("TextChannel") then
+		local safeMessage = message:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+		channel:DisplaySystemMessage(safeMessage, "TitleRoll")
+	end
+end
 
 function Notify.showRequirement(text: string)
 	if localNotice then
@@ -45,7 +63,11 @@ function Notify.start()
 	local screen, root = Gui.screen(playerGui, "EssenceNotifications", 25)
 	local scope = Scope.new(screen)
 	local rollScreen, rollRoot = Gui.screen(playerGui, "EssenceTitleRoll", 35)
-	RollOverlay.mount(rollRoot, Scope.new(rollScreen))
+	local rollScope = Scope.new(rollScreen)
+	RollOverlay.mount(rollRoot, rollScope)
+	TitleReveal.mount(playerGui, rollRoot, rollScope)
+	local announcementScreen, announcementRoot = Gui.screen(playerGui, "TitleAnnouncements", 110)
+	local announcementScope = Scope.new(announcementScreen)
 	local stack = Gui.frame(root, "ToastStack", UDim2.fromOffset(0, 0))
 	stack.AnchorPoint = Vector2.new(1, 0)
 	stack.ClipsDescendants = true
@@ -84,13 +106,50 @@ function Notify.start()
 		localNotice = nil
 	end)
 	local announce = Announcement.new(root)
+	local announceTitle = Announcement.new(announcementRoot, "title")
 	local pickedUp = PickupNumbers.new(playerGui, player, scope)
 	local function isReduced(): boolean
 		local state = StateController.get()
 		return state ~= nil and state.data.settings.reducedEffects
 	end
 
+	local function showTitle(playerName: string, title: Types.TitleDef)
+		local odds = Theme.titleOdds(title.chance)
+		announceTitle(
+			title.name,
+			playerName .. " rolled it   •   " .. odds,
+			title.secondary,
+			isReduced()
+		)
+		postTitleChat(("%s rolled %s (%s)!"):format(playerName, title.name, odds))
+	end
+
+	local coalesced: { Session.Result } = {}
+	announcementScope.add(Session.coalesced:Connect(function(result)
+		table.insert(coalesced, result)
+	end))
+	announcementScope.add(Session.revealed:Connect(function(result)
+		for _, missed in coalesced do
+			local def = Theme.titles[missed.titleId]
+			local odds = Theme.titleOdds(def.chance)
+			postTitleChat(("%s rolled %s (%s)!"):format(player.DisplayName, def.name, odds))
+		end
+		table.clear(coalesced)
+		local def = Theme.titles[result.titleId]
+		if def and def.chance >= Theme.titleAnnouncementOdds then
+			-- The personal server result is presented at the reel's reveal.
+			showTitle(player.DisplayName, def)
+		end
+	end))
 	scope.add(Net.event("Notify").OnClientEvent:Connect(function(payload: Notification)
+		local title = payload.titleAnnouncement
+		if title then
+			local def = Theme.titles[title.titleId]
+			if def and title.odds == def.chance and title.userId ~= player.UserId then
+				showTitle(title.playerName, def)
+			end
+			return
+		end
 		push(payload.text, payload.kind, payload.color, isReduced())
 	end))
 	scope.add(

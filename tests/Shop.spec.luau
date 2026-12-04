@@ -219,11 +219,12 @@ assert(handle(paidLuck) == "granted" and profile.counters[paidCounter] == Shop.L
 profile.counters[paidCounter] = nil
 
 for _, def in Modules.Achievements.Definitions do
-	local cap = Modules.Achievements.MAX_LEVEL
+	local cap = Modules.Achievements.maxLevel(def)
 	assert(F.achievementLevel(def, B.zero(), 0) == 0)
-	assert(F.achievementLevel(def, F.achievementThreshold(def, 20), 0) == 20)
+	local target = math.min(20, cap)
+	assert(F.achievementLevel(def, F.achievementThreshold(def, target), 0) == target)
 	assert(F.achievementLevel(def, F.achievementThreshold(def, cap), 0) == cap)
-	assert(F.achievementLevel(def, B.zero(), 20) == 20, "Earned levels are permanent")
+	assert(F.achievementLevel(def, B.zero(), target) == target, "Earned levels are permanent")
 end
 
 assert(Shop.SERVER_EVENT == nil)

@@ -173,16 +173,21 @@ local function dust(parent: Instance, primary: Color3, secondary: Color3)
 	end
 end
 
+function Screen.clearRareRoll()
+	local previous = reveal
+	if previous then
+		reveal = nil
+		previous:Destroy()
+	end
+end
+
 function Screen.rareRoll(titleId: string)
 	local title = Fx.title(titleId)
 	local parent = playerGui()
 	if not title or not parent then
 		return
 	end
-	local old = reveal
-	if old then
-		old:Destroy()
-	end
+	Screen.clearRareRoll()
 	local gui = overlay(parent, "RareTitleReveal", 100)
 	reveal = gui
 	local reduced = Motion.isReduced()

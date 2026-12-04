@@ -7,6 +7,7 @@ export type AchievementId =
 	| "ascensions"
 	| "titlesRolled"
 	| "starsCollected"
+	| "firstUltraRareTitle"
 export type Definition = {
 	id: AchievementId,
 	name: string,
@@ -16,7 +17,10 @@ export type Definition = {
 	growth: number,
 	stat: Types.StatId,
 	bonusPerLevel: number,
+	maxLevel: number?,
 }
+
+local MAX_LEVEL = 999
 
 local definitions: { Definition } = {
 	{
@@ -69,9 +73,23 @@ local definitions: { Definition } = {
 		stat = "stardustMult",
 		bonusPerLevel = 0.035,
 	},
+	{
+		id = "firstUltraRareTitle",
+		name = "Beyond Primordial",
+		goal = "Roll your first 25M+ title",
+		icon = "titles",
+		base = 1,
+		growth = 1,
+		stat = "essenceMult",
+		bonusPerLevel = 0.15,
+		maxLevel = 1,
+	},
 }
 
 return {
 	Definitions = definitions,
-	MAX_LEVEL = 999,
+	MAX_LEVEL = MAX_LEVEL,
+	maxLevel = function(def: Definition): number
+		return def.maxLevel or MAX_LEVEL
+	end,
 }

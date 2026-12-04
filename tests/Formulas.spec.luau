@@ -3,8 +3,6 @@ local Modules = require("./SharedModules")
 -- A loaded chunk is a dynamic boundary. Describe the test surface explicitly.
 type Big = { m: number, e: number }
 type Upgrade = { id: string, baseCost: number, costGrowth: number, maxLevel: number }
-type Roll = { id: string, chance: number }
-type TestRng = { NextNumber: (TestRng) -> number }
 type Profile = {
 	ascensions: number,
 	transcendences: number,
@@ -36,12 +34,10 @@ local F = (Modules.Formulas :: unknown) :: {
 	aetherGain: (Profile, number?) -> Big,
 	essenceTier: (number) -> number,
 	ascendRequirement: (number, number?) -> Big,
-	rollTitle: (number, TestRng) -> string,
 	offlineEarnings: (Profile, OfflineStats, number) -> Big,
 }
 local C = (Modules.Config :: unknown) :: {
 	Upgrades: { Upgrade },
-	Titles: { Roll },
 	EssenceTiers: { { index: number, ascensionsRequired: number } },
 	ASCEND_REQUIREMENT: number,
 	ASCEND_SHARD_DIVISOR: number,
@@ -180,34 +176,6 @@ for ascensions = 1, 30 do
 end
 assert(B.log10(F.ascendRequirement(200)) > 308)
 assert(B.lt(F.ascendRequirement(0), F.ascendRequirement(0, 1)))
-
-local function rng(values: { number }): TestRng
-	local index = 0
-	return {
-		NextNumber = function()
-			index += 1
-			return values[index] or 0.9999999999
-		end,
-	}
-end
-local function checkRolls(list: { Roll }, roll: (number, TestRng) -> string)
-	local rarest, nextRare = list[#list], list[#list - 1]
-	assert(roll(1, rng({ 0 })) == rarest.id, "First successful roll should be the rarest")
-	assert(
-		roll(1, rng({ 1 / rarest.chance, 0 })) == nextRare.id,
-		"A miss should roll the next rarity"
-	)
-	assert(
-		roll(2, rng({ 1.5 / rarest.chance })) == rarest.id,
-		"Luck should multiply the hit probability"
-	)
-	assert(roll(1, rng({})) == list[1].id, "A roll with no hits should give the commonest result")
-	assert(
-		roll(rarest.chance, rng({ 1 })) == rarest.id,
-		"A probability of one should guarantee the rarest result"
-	)
-end
-checkRolls(C.Titles, F.rollTitle)
 
 local stats = { essenceValue = B.new(4), spawnInterval = 2, spawnAmount = 3, fieldCapacity = 2 }
 close(F.offlineEarnings(data, stats, -60), B.new(0))

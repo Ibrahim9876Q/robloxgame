@@ -21,6 +21,11 @@ function TitleRanks.at(rank: number): Types.TitleDef?
 	return titles[rank]
 end
 
+function TitleRanks.find(titleId: string): Types.TitleDef?
+	local rank = ranks[titleId]
+	return if rank then titles[rank] else nil
+end
+
 function TitleRanks.bestOwned(owned: { [string]: number }): number
 	for rank = #titles, 1, -1 do
 		if (owned[titles[rank].id] or 0) > 0 then

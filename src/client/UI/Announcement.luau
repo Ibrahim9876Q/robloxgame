@@ -7,10 +7,13 @@ local Announcement = {}
 
 function Announcement.new(
 	parent: Frame,
-	zoneBanner: boolean?
+	style: (boolean | "title")?
 ): (string, string, Color3, boolean) -> ()
 	local active: Frame? = nil
-	local restY = if zoneBanner then 0.74 else 0.38
+	local zoneBanner = style == true
+	local titleBanner = style == "title"
+	local compact = zoneBanner or titleBanner
+	local restY = if titleBanner then 0.13 elseif zoneBanner then 0.74 else 0.38
 	return function(title, detail, accent, reduced)
 		if active then
 			active:Destroy()
@@ -18,12 +21,18 @@ function Announcement.new(
 		local group = Gui.frame(
 			parent,
 			"Announcement",
-			if zoneBanner then UDim2.fromScale(0.52, 0.16) else UDim2.fromScale(0.88, 0.25),
+			if titleBanner
+				then UDim2.new(0.88, 0, 0.15, 12)
+				elseif zoneBanner then UDim2.fromScale(0.52, 0.16)
+				else UDim2.fromScale(0.88, 0.25),
 			UDim2.fromScale(0.5, if reduced then restY else restY + 0.052)
 		)
 		group.AnchorPoint = Vector2.new(0.5, 0.5)
 		local limit = Instance.new("UISizeConstraint")
-		limit.MaxSize = if zoneBanner then Vector2.new(510, 100) else Vector2.new(680, 190)
+		limit.MaxSize = if titleBanner
+			then Vector2.new(560, 106)
+			elseif zoneBanner then Vector2.new(510, 100)
+			else Vector2.new(680, 190)
 		limit.Parent = group
 		active = group
 
@@ -45,7 +54,7 @@ function Announcement.new(
 			title,
 			UDim2.fromScale(0.94, 0.52),
 			UDim2.fromScale(0.03, 0.19),
-			if zoneBanner then 32 else 56,
+			if compact then 32 else 56,
 			true
 		)
 		header.TextColor3 = Theme.readable(accent)
@@ -54,7 +63,7 @@ function Announcement.new(
 			detail,
 			UDim2.fromScale(0.94, 0.24),
 			UDim2.fromScale(0.03, 0.69),
-			if zoneBanner then 18 else 23
+			if compact then 18 else 23
 		)
 		description.TextColor3 = if zoneBanner then Theme.readable(accent) else Theme.text
 		local scope = Scope.new(group)
@@ -65,7 +74,7 @@ function Announcement.new(
 		end
 
 		local timer: thread? = nil
-		timer = task.delay(2.25, function()
+		timer = task.delay(if titleBanner then 4 else 2.25, function()
 			timer = nil
 			if reduced or Theme.reduced() then
 				group:Destroy()

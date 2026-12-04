@@ -4,7 +4,6 @@
 -- Slot actions use the same colors and sit beside the collection bonus.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
-local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
@@ -12,6 +11,7 @@ local Types = require(Shared.Types)
 local CollectionIndex = require(script.Parent.CollectionIndex)
 local Controls = require(script.Parent.Kit.Controls)
 local Gui = require(script.Parent.Components.Gui)
+local Glyphs = require(script.Parent.Kit.Glyphs)
 local Kit = require(script.Parent.Kit)
 local Scope = require(script.Parent.Scope)
 local Theme = require(script.Parent.Theme)
@@ -96,6 +96,8 @@ local function mount(parent: Frame): (Types.ClientState) -> ()
 	local layout = Gui.list(scroll, 9)
 	local frames: { Frame } = {}
 	for index, def in rarity do
+		local ultraRare = def.chance >= Theme.titleCinematicOdds
+		local labelX = if ultraRare then 0.145 else 0.034
 		local row = Kit.panel(scroll, {
 			size = UDim2.new(1, 0, 0, 61),
 			position = UDim2.fromScale(0, 0),
@@ -108,14 +110,14 @@ local function mount(parent: Frame): (Types.ClientState) -> ()
 		row.BackgroundColor3 = Color3.new(1, 1, 1)
 		local border = row:FindFirstChildOfClass("UIStroke")
 		local name = Kit.text(row, "", {
-			size = UDim2.fromScale(0.65, 0.44),
-			position = UDim2.fromScale(0.034, 0.055),
+			size = UDim2.fromScale(0.69 - labelX, 0.44),
+			position = UDim2.fromScale(labelX, 0.055),
 			align = Enum.TextXAlignment.Left,
 			textSize = 20,
 		})
 		local detail = Kit.text(row, "", {
-			size = UDim2.fromScale(0.68, 0.36),
-			position = UDim2.fromScale(0.034, 0.545),
+			size = UDim2.fromScale(0.716 - labelX, 0.36),
+			position = UDim2.fromScale(labelX, 0.545),
 			align = Enum.TextXAlignment.Left,
 			textSize = 15,
 			stroke = 1.4,
@@ -139,7 +141,7 @@ local function mount(parent: Frame): (Types.ClientState) -> ()
 		)
 		equip.setEnabled(false)
 		local lastOwned = -1
-		local odds = "1 in " .. BigNum.format(def.chance)
+		local glyph: Frame? = nil
 		table.insert(rows, function(state)
 			local count = state.data.titles[def.id] or 0
 			owned = count > 0
@@ -148,20 +150,36 @@ local function mount(parent: Frame): (Types.ClientState) -> ()
 			equip.setEnabled(owned)
 			equip.label.Text = if equipped then "UNEQUIP" elseif owned then "EQUIP" else "LOCKED"
 			if lastOwned ~= count then
+				if ultraRare and (not glyph or (lastOwned > 0) ~= owned) then
+					if glyph then
+						glyph:Destroy()
+					end
+					local emblem = Glyphs.draw(
+						row,
+						Theme.titleGlyph(def.id),
+						UDim2.fromScale(0.087, 0.76),
+						UDim2.fromScale(0.075, 0.5),
+						if owned then Theme.readable(def.secondary) else Theme.line
+					)
+					emblem.AnchorPoint = Vector2.new(0.5, 0.5)
+					glyph = emblem
+				end
 				lastOwned = count
-				local tint = if owned then def.primary else Theme.line
-				name.Text = if owned or def.chance < 1000 then def.name else "???"
+				local tint = if owned
+					then def.primary
+					elseif ultraRare then def.secondary
+					else Theme.line
+				name.Text = if owned or def.chance < 1000
+					then def.name
+					elseif ultraRare then "Undiscovered"
+					else "???"
 				name.TextColor3 = if owned then Theme.readable(def.primary) else Theme.muted
 				if border then
 					border.Color = Theme.ink:Lerp(tint, 0.42)
 				end
 				wash.Color =
 					ColorSequence.new(Theme.ink:Lerp(tint, if owned then 0.22 else 0.08), Theme.ink)
-				detail.Text = if owned
-					then odds .. "  •  " .. BigNum.format(count) .. " owned  •  ×" .. BigNum.format(
-						def.essenceMult
-					) .. " Essence"
-					else odds
+				detail.Text = CollectionIndex.titleDetail(def, count)
 			end
 		end)
 	end

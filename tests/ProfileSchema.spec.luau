@@ -152,7 +152,7 @@ version5.settings = {
 	autoAscend = true,
 	legacyFlag = true,
 }
-version5.bestTitleRank = #C.Titles
+version5.bestTitleRank = 15 -- Primordial Essence, the pre-Phase-13 cap.
 version5.runeAltars = { starter = { opened = 300, seconds = 47.5 } }
 version5.purchases = { priorReceipt = legacy.lastOnline }
 version5.counters = { [paidCounter] = 140, [luckCounter] = saved.lastOnline + 87 }
@@ -164,7 +164,7 @@ assert(v6.settings.screenShake and v6.settings.screenShakeIntensity == 1)
 same(version5.settings, v6.settings)
 same(version5.runeAltars, v6.runeAltars)
 same(version5.purchases, v6.purchases)
-assert(v6.bestTitleRank == #C.Titles and v6.robuxSpent == 25 and v6.tokens == 41)
+assert(v6.bestTitleRank == 15 and v6.robuxSpent == 25 and v6.tokens == 41)
 assert(v6.counters[paidCounter] == 140 and v6.counters[luckCounter] == saved.lastOnline + 87)
 assert((version5.settings :: RawProfile).screenShake == nil and version5.schemaVersion == 5)
 
@@ -211,9 +211,20 @@ same({ opened = 1500, seconds = 0 }, fixed.runeAltars.prime)
 same({ opened = 0, seconds = 2.25 }, fixed.runeAltars.ancient)
 assert(fixed.runeAltars.celestial == nil)
 phase9.runeAltars = "bad map"
-phase9.bestTitleRank = #C.Titles
+phase9.bestTitleRank = 15
 local repairedPhase9 = assert(Schema.migrate(phase9))
-assert(next(repairedPhase9.runeAltars) == nil and repairedPhase9.bestTitleRank == #C.Titles)
+assert(next(repairedPhase9.runeAltars) == nil and repairedPhase9.bestTitleRank == 15)
+
+local phase13 = Schema.new(saved.lastOnline)
+phase13.titles = { primordial = 3, genesis = 2, the_absolute = 1 }
+phase13.equippedTitle = "genesis"
+phase13.bestTitleRank = 15
+phase13.achievements.firstUltraRareTitle = 1
+local phase13Reloaded = assert(Schema.migrate(Schema.snapshot(phase13, saved.lastOnline)))
+same(phase13.titles, phase13Reloaded.titles)
+assert(phase13Reloaded.equippedTitle == "genesis" and phase13Reloaded.bestTitleRank == 22)
+assert(phase13Reloaded.achievements.firstUltraRareTitle == 1)
+assert(phase13Reloaded.schemaVersion == C.SCHEMA_VERSION)
 
 local phase10 = cloneSaved()
 phase10.schemaVersion = 4

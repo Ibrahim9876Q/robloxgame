@@ -186,7 +186,7 @@ function Stats.compute(data: Types.PlayerData, timestamp: number?): Types.Derive
 	values.essenceMult *= values.titleIndex * values.runeIndex
 
 	for _, def in Achievements.Definitions do
-		local level = math.clamp(data.achievements[def.id] or 0, 0, Achievements.MAX_LEVEL)
+		local level = math.clamp(data.achievements[def.id] or 0, 0, Achievements.maxLevel(def))
 		values[def.stat] *= 1 + level * def.bonusPerLevel
 	end
 	local owned = ownedByProfile[data]

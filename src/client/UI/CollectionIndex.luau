@@ -4,6 +4,7 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local BigNum = require(Shared.Util.BigNum)
 local Types = require(Shared.Types)
+local Theme = require(script.Parent.Theme)
 
 local CollectionIndex = {}
 local titleIds: { string } = {}
@@ -40,6 +41,19 @@ function CollectionIndex.detail(state: Types.ClientState, kind: "titles" | "rune
 		.. BigNum.format(#definitions)
 		.. " unique  •  ×"
 		.. BigNum.format(state.stats.multipliers[multiplier] or 1)
+		.. " Essence"
+end
+
+function CollectionIndex.titleDetail(def: Types.TitleDef, count: number): string
+	local odds = Theme.titleOdds(def.chance)
+	if count <= 0 then
+		return odds
+	end
+	return odds
+		.. "  •  "
+		.. BigNum.format(count)
+		.. " owned  •  ×"
+		.. BigNum.format(def.essenceMult)
 		.. " Essence"
 end
 

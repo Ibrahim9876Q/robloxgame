@@ -26,7 +26,6 @@ local aspect = 3.45
 local colors = Kit.colors
 local rgb = Color3.fromRGB
 local white = Color3.new(1, 1, 1)
-local maxLevel = Achievements.MAX_LEVEL
 local fillTween = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local tints: { [Achievements.AchievementId]: Color3 } = {
 	essenceCollected = rgb(115, 216, 255),
@@ -34,6 +33,7 @@ local tints: { [Achievements.AchievementId]: Color3 } = {
 	ascensions = rgb(126, 238, 86),
 	titlesRolled = rgb(243, 118, 171),
 	starsCollected = rgb(255, 189, 58),
+	firstUltraRareTitle = rgb(150, 163, 255),
 }
 
 local fallback: BasePart? = nil
@@ -133,6 +133,7 @@ local function card(
 	index: number
 ): (Types.ClientState) -> ()
 	local tint = tints[def.id]
+	local maxLevel = Achievements.maxLevel(def)
 	local gap = 0.014
 	local width = (0.98 - (#Achievements.Definitions - 1) * gap) / #Achievements.Definitions
 	local panel = Kit.panel(root, {
@@ -204,9 +205,11 @@ local function card(
 		if level ~= lastLevel then
 			threshold = Formulas.achievementThreshold(def, level + 1)
 			taskLine.Text = if maxed
-				then "All levels complete"
+				then (if maxLevel == 1 then "Complete" else "All levels complete")
 				else string.format(def.goal, BigNum.format(threshold))
-			levelLine.Text = string.format("LEVEL %d/%d", level, maxLevel)
+			levelLine.Text = if maxLevel == 1
+				then (if maxed then "UNLOCKED" else "LOCKED")
+				else string.format("LEVEL %d/%d", level, maxLevel)
 			reward.Text = "x"
 				.. BigNum.format(1 + level * def.bonusPerLevel)
 				.. " "

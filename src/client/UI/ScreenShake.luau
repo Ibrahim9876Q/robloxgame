@@ -9,8 +9,9 @@ local Signal = require(Shared.Util.Signal)
 local Screen = require(Shared.Effects.Screen)
 local Scope = require(script.Parent.Scope)
 local ShakeMath = require(script.Parent.ScreenShakeMath)
+local Theme = require(script.Parent.Theme)
 
-export type Options = { fov: number?, flash: Color3?, duration: number? }
+export type Options = { fov: number?, flash: Color3?, duration: number?, cameraScale: number? }
 
 local ScreenShake = { changed = Signal.new() :: Signal.Signal<boolean, number> }
 local CAMERA = Enum.RenderPriority.Camera.Value
@@ -25,6 +26,7 @@ local pendingIntensity = 0
 local intensityBeforeDrag: number? = nil
 
 local trauma = 0
+local cameraScale = 1
 local decayPerSecond = 0
 local phase = 0
 local speed = 20
@@ -64,6 +66,7 @@ local function stop()
 	end
 	restore()
 	trauma, decayPerSecond, fov = 0, 0, 0
+	cameraScale = 1
 end
 
 local function noise(time: number, channel: number): number
@@ -85,7 +88,7 @@ local function render(delta: number)
 		return
 	end
 	writtenCamera = camera
-	local amplitude = ShakeMath.amplitude(trauma, intensity, reduced)
+	local amplitude = ShakeMath.amplitude(trauma, intensity, reduced) * cameraScale
 	if amplitude > 0 then
 		phase += delta * speed
 		beforeCFrame = camera.CFrame
@@ -116,9 +119,11 @@ local function addImpulse(impulse: number, opts: Options?, runeCard: boolean)
 	end
 	local amount = math.clamp(impulse, 0, 1)
 	local now = os.clock()
+	local boost = if opts then opts.cameraScale or 1 else 1
+	local cinematic = boost > 1
 	local duration = if opts then opts.duration else nil
 	local length = if duration and duration == duration
-		then math.clamp(duration, 0.12, 1.15)
+		then math.clamp(duration, 0.12, if cinematic then 1.95 else 1.15)
 		else 0.34
 	if runeCard then
 		-- Give the card landing room to register during the main batch shake.
@@ -128,7 +133,7 @@ local function addImpulse(impulse: number, opts: Options?, runeCard: boolean)
 		end
 		runeCardReadyAt = now + 0.30
 	else
-		if now < impulseReadyAt and amount <= previousImpulse then
+		if not cinematic and now < impulseReadyAt and amount <= previousImpulse then
 			return
 		end
 		impulseReadyAt = now
@@ -139,11 +144,12 @@ local function addImpulse(impulse: number, opts: Options?, runeCard: boolean)
 	trauma = if runeCard and trauma > amount
 		then math.min(1, trauma + 0.22 * amount)
 		else ShakeMath.stack(trauma, amount)
-	if trauma > previous then
+	if trauma > previous or cinematic then
 		local rate = trauma / length
 		if amount >= previous then
 			decayPerSecond = rate
 			speed = 23 - 12 * amount
+			cameraScale = math.clamp(boost, 1, 1.75)
 		elseif not runeCard then
 			decayPerSecond = math.max(decayPerSecond, rate)
 		end
@@ -151,7 +157,8 @@ local function addImpulse(impulse: number, opts: Options?, runeCard: boolean)
 	if opts then
 		local punch = opts.fov
 		if punch and punch == punch and math.abs(punch) >= math.abs(fov) then
-			fov = math.clamp(punch, -8, 8)
+			local limit = if cinematic then 13 else 8
+			fov = math.clamp(punch, -limit, limit)
 			fovAge = 0
 			fovDuration = length * (if fov < 0 then 0.78 else 0.64)
 		end
@@ -201,6 +208,15 @@ function ScreenShake.rarity(tier: number, color: Color3?)
 end
 
 function ScreenShake.titleOdds(odds: number, color: Color3)
+	if odds >= Theme.titleCinematicOdds then
+		local power = Theme.titlePower(odds)
+		ScreenShake.add(1, {
+			duration = 1.19 + 0.68 * power,
+			fov = -8.5 - 4.5 * power,
+			cameraScale = 1.12 + 0.63 * power,
+		})
+		return
+	end
 	for tier = #Presets.rarity, 1, -1 do
 		local preset = Presets.rarity[tier]
 		if odds >= preset.minOdds then

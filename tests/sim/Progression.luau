@@ -6,7 +6,10 @@ local Modules = require("../SharedModules")
 local Cosmos = require("./SpaceProgression")
 local Economy = require("./PrestigeProgression")
 
-type Rng = { NextNumber: (Rng) -> number }
+type Rng = {
+	NextNumber: (Rng) -> number,
+	NextInteger: (Rng, number, number) -> number,
+}
 type Event = { minutes: number, text: string }
 type Report = { events: { Event }, times: { [string]: number }, purchases: { [string]: number } }
 
@@ -55,10 +58,22 @@ local function random(seed: number): Rng
 	for _ = 1, 4 do
 		value = value * 48271 % 2147483647
 	end
+	local function nextValue(): number
+		value = value * 48271 % 2147483647
+		return value
+	end
 	return {
-		NextNumber = function(_self: Rng): number
-			value = value * 48271 % 2147483647
-			return value / 2147483647
+		NextNumber = function(): number
+			return nextValue() / 2147483647
+		end,
+		NextInteger = function(_self: Rng, min: number, max: number): number
+			local range = max - min + 1
+			local limit = 2147483646 - 2147483646 % range
+			local sample = nextValue() - 1
+			while sample >= limit do
+				sample = nextValue() - 1
+			end
+			return min + sample % range
 		end,
 	}
 end

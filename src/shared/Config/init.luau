@@ -48,6 +48,11 @@ local Config = {
 	BASE_RUNE_BULK = 1,
 	BASE_TITLE_COOLDOWN = 3, -- seconds between rolls
 	MIN_TITLE_COOLDOWN = 0.5,
+	RARE_TITLE_TOAST_ODDS = 10_000,
+	TITLE_ANNOUNCEMENT_ODDS = 1_000_000,
+	ULTRA_RARE_TITLE_ODDS = 25_000_000,
+	ULTRA_RARE_TITLE_LUCK_KNEE = 10_000,
+	ULTRA_RARE_TITLE_LUCK_LIMIT = 100_000,
 
 	-- collect combo: each pickup within COMBO_TIMEOUT of the last adds 1 to the combo.
 	-- essence multiplier = min(COMBO_MAX_MULT, 1 + COMBO_MULT_PER_LOG * log10(1 + combo))

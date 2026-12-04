@@ -12,11 +12,11 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local BigNum = require(Shared.Util.BigNum)
 local Formulas = require(Shared.Formulas)
 local Types = require(Shared.Types)
-local Catalog = require(script.Parent.RuneCatalog)
 local Gui = require(script.Parent.Components.Gui)
 local Kit = require(script.Parent.Kit)
 local Style = require(script.Parent.Kit.Style)
 local Glyphs = require(script.Parent.Kit.Glyphs)
+local Theme = require(script.Parent.Theme)
 
 local RaritiesBoard = {}
 local WHITE = Color3.fromRGB(255, 255, 249)
@@ -88,15 +88,34 @@ local function card(parent: Frame, heading: string, x: number): (Types.TitleDef?
 	local tint = name:FindFirstChildOfClass("UIGradient") or Gui.gradient(name, WHITE, WHITE)
 	local odds = text(root, "", 0.326, 0.13, MINT, 1.65)
 	local reward = text(root, "", 0.462, 0.122, ESSENCE, 1.65)
+	local silhouette: Frame? = nil
 	return function(def, rank)
+		if silhouette then
+			silhouette:Destroy()
+			silhouette = nil
+		end
+		odds.Position = UDim2.fromScale(0.02, 0.326)
 		if def and rank then
-			name.Text = string.format("%s [#%d]", def.name, rank)
+			local locked = heading == "NEXT" and def.chance >= Theme.titleCinematicOdds
+			name.Text = string.format("%s [#%d]", if locked then "Undiscovered" else def.name, rank)
 			tint.Color = ColorSequence.new(
-				def.primary:Lerp(WHITE, 0.31),
-				def.primary:Lerp(def.secondary, 0.18)
+				if locked then Theme.muted else def.primary:Lerp(WHITE, 0.31),
+				if locked then Theme.line else def.primary:Lerp(def.secondary, 0.18)
 			)
-			odds.Text = Catalog.odds(def.chance)
-			reward.Text = "x" .. BigNum.format(def.essenceMult) .. " Essence"
+			odds.Text = Theme.titleOdds(def.chance)
+			reward.Text = if locked then "" else "x" .. BigNum.format(def.essenceMult) .. " Essence"
+			if locked then
+				local emblem = Glyphs.draw(
+					root,
+					Theme.titleGlyph(def.id),
+					UDim2.fromScale(0.27, 0.34),
+					UDim2.fromScale(0.5, 0.52),
+					Theme.line
+				)
+				emblem.AnchorPoint = Vector2.new(0.5, 0.5)
+				silhouette = emblem
+				odds.Position = UDim2.fromScale(0.02, 0.74)
+			end
 		else
 			name.Text = if heading == "CURRENT" then "No title yet" else "Highest rank reached"
 			tint.Color = ColorSequence.new(WHITE)

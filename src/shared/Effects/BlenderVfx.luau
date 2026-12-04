@@ -19,6 +19,20 @@ export type Asset =
 	| "tree_ribbon"
 	| "shockwave"
 	| "burst_shard"
+	| "title_nebula_sovereign_hero"
+	| "title_nebula_sovereign_detail"
+	| "title_starfall_oracle_hero"
+	| "title_starfall_oracle_detail"
+	| "title_event_horizon_hero"
+	| "title_event_horizon_detail"
+	| "title_quasar_heart_hero"
+	| "title_quasar_heart_detail"
+	| "title_chrono_rift_hero"
+	| "title_chrono_rift_detail"
+	| "title_genesis_hero"
+	| "title_genesis_detail"
+	| "title_the_absolute_hero"
+	| "title_the_absolute_detail"
 export type Piece = { part: MeshPart, size: Vector3, pivotOffset: Vector3 }
 
 local load: { [Asset]: () -> BakedMesh.Data } = {
@@ -57,6 +71,48 @@ local load: { [Asset]: () -> BakedMesh.Data } = {
 	end,
 	burst_shard = function()
 		return require(vfx.burst_shard)
+	end,
+	title_nebula_sovereign_hero = function()
+		return require(vfx.title_nebula_sovereign_hero)
+	end,
+	title_nebula_sovereign_detail = function()
+		return require(vfx.title_nebula_sovereign_detail)
+	end,
+	title_starfall_oracle_hero = function()
+		return require(vfx.title_starfall_oracle_hero)
+	end,
+	title_starfall_oracle_detail = function()
+		return require(vfx.title_starfall_oracle_detail)
+	end,
+	title_event_horizon_hero = function()
+		return require(vfx.title_event_horizon_hero)
+	end,
+	title_event_horizon_detail = function()
+		return require(vfx.title_event_horizon_detail)
+	end,
+	title_quasar_heart_hero = function()
+		return require(vfx.title_quasar_heart_hero)
+	end,
+	title_quasar_heart_detail = function()
+		return require(vfx.title_quasar_heart_detail)
+	end,
+	title_chrono_rift_hero = function()
+		return require(vfx.title_chrono_rift_hero)
+	end,
+	title_chrono_rift_detail = function()
+		return require(vfx.title_chrono_rift_detail)
+	end,
+	title_genesis_hero = function()
+		return require(vfx.title_genesis_hero)
+	end,
+	title_genesis_detail = function()
+		return require(vfx.title_genesis_detail)
+	end,
+	title_the_absolute_hero = function()
+		return require(vfx.title_the_absolute_hero)
+	end,
+	title_the_absolute_detail = function()
+		return require(vfx.title_the_absolute_detail)
 	end,
 }
 

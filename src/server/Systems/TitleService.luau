@@ -9,6 +9,7 @@ local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
+local TitleRanks = require(Shared.TitleRanks)
 local Types = require(Shared.Types)
 
 type StateApi = typeof(require(script.Parent.StateService))
@@ -22,17 +23,14 @@ type RollSession = {
 	originalDisplayName: string?,
 }
 
-local RARE_BROADCAST_CHANCE = 10000
 local REQUEST_INTERVAL = 0.15
 local AUTO_CHECK_INTERVAL = Config.MIN_TITLE_COOLDOWN / 5
 local SECONDARY_PREFIX = "equippedTitle2_"
 local rng = Random.new()
 
 local TitleService = {}
-local definitions: { [string]: Types.TitleDef } = {}
 local longestId = 0
 for _, definition in Config.Titles do
-	definitions[definition.id] = definition
 	longestId = math.max(longestId, #definition.id)
 end
 
@@ -42,7 +40,8 @@ local function hasSecondarySlot(player: Player): boolean
 end
 
 local function savedSecondary(data: Types.PlayerData): string?
-	for id in definitions do
+	for _, title in Config.Titles do
+		local id = title.id
 		if data.counters[SECONDARY_PREFIX .. id] == 1 and (data.titles[id] or 0) > 0 then
 			return id
 		end
@@ -98,6 +97,70 @@ local function syncVipName(player: Player, session: RollSession)
 	end
 end
 
+local function awardRoll(
+	player: Player,
+	state: StateApi,
+	data: Types.PlayerData,
+	definition: Types.TitleDef,
+	auto: boolean
+): boolean
+	local titleId = definition.id
+	local owned = data.titles[titleId] or 0
+	local current = data.equippedTitle
+	local equipped = if current then TitleRanks.find(current) else nil
+	local promote = not equipped or definition.chance > equipped.chance
+	local awarded = false
+	state.mutate(player, function(profile)
+		awarded = true
+		profile.titles[titleId] = owned + 1
+		profile.titleRolls += 1
+		profile.bestTitleRank = math.max(profile.bestTitleRank, Formulas.titleRank(titleId))
+		if hasSecondarySlot(player) and (promote or owned == 0) then
+			local secondary = savedSecondary(profile)
+			if not secondary or (promote and secondary == titleId) then
+				local other = if promote then current else titleId
+				if
+					other
+					and other ~= (if promote then titleId else current)
+					and TitleRanks.find(other)
+					and (profile.titles[other] or 0) > 0
+				then
+					saveSecondary(profile, secondary, other)
+				end
+			end
+		end
+		if promote then
+			profile.equippedTitle = titleId
+		end
+	end)
+	if not awarded then
+		return false
+	end
+	if promote or owned == 0 then
+		syncSecondary(player, data)
+	end
+	Net.event("TitleRolled")
+		:FireClient(player, { titleId = titleId, isNew = owned == 0, auto = auto })
+	if definition.chance >= Config.RARE_TITLE_TOAST_ODDS then
+		local playerName = player.DisplayName
+		Net.event("Notify"):FireAllClients({
+			text = `{playerName} rolled {definition.name} (1 in {BigNum.format(definition.chance)})!`,
+			kind = "rare",
+			color = definition.primary,
+			titleAnnouncement = if definition.chance >= Config.TITLE_ANNOUNCEMENT_ODDS
+				then {
+					userId = player.UserId,
+					playerName = playerName,
+					titleId = titleId,
+					titleName = definition.name,
+					odds = definition.chance,
+				}
+				else nil,
+		})
+	end
+	return true
+end
+
 local function roll(
 	player: Player,
 	state: StateApi,
@@ -111,51 +174,18 @@ local function roll(
 		return
 	end
 	local titleId = Formulas.rollTitle(stats.titleLuck, rng)
-	local definition = definitions[titleId]
-	if not definition then
-		return
-	end
 	session.lastRolled = now
-	local owned = data.titles[titleId] or 0
-	local current = data.equippedTitle
-	local equipped = if current then definitions[current] else nil
-	local promote = not equipped or definition.chance > equipped.chance
-	state.mutate(player, function(profile)
-		profile.titles[titleId] = owned + 1
-		profile.titleRolls += 1
-		profile.bestTitleRank = math.max(profile.bestTitleRank, Formulas.titleRank(titleId))
-		if hasSecondarySlot(player) and (promote or owned == 0) then
-			local secondary = savedSecondary(profile)
-			if not secondary or (promote and secondary == titleId) then
-				local other = if promote then current else titleId
-				if
-					other
-					and other ~= (if promote then titleId else current)
-					and definitions[other]
-					and (profile.titles[other] or 0) > 0
-				then
-					saveSecondary(profile, secondary, other)
-				end
-			end
-		end
-		if promote then
-			profile.equippedTitle = titleId
-		end
-	end)
-	if promote or owned == 0 then
-		syncSecondary(player, data)
+	awardRoll(player, state, data, assert(TitleRanks.find(titleId)), auto)
+end
+
+function TitleService.studioRoll(player: Player, titleId: string, auto: boolean): boolean
+	if not RunService:IsStudio() then
+		return false
 	end
-	Net.event("TitleRolled")
-		:FireClient(player, { titleId = titleId, isNew = owned == 0, auto = auto })
-	if definition.chance >= RARE_BROADCAST_CHANCE then
-		Net.event("Notify"):FireAllClients({
-			text = `{player.DisplayName} rolled {definition.name} (1 in {BigNum.format(
-				definition.chance
-			)})!`,
-			kind = "rare",
-			color = definition.primary,
-		})
-	end
+	local state = require(script.Parent.StateService)
+	local data = state.get(player)
+	local definition = TitleRanks.find(titleId)
+	return data ~= nil and definition ~= nil and awardRoll(player, state, data, definition, auto)
 end
 
 function TitleService.init()
@@ -290,7 +320,7 @@ function TitleService.start()
 			end
 			local titleId: string? = nil
 			if id ~= nil then
-				if typeof(id) ~= "string" or #id > longestId or not definitions[id] then
+				if typeof(id) ~= "string" or #id > longestId or not TitleRanks.find(id) then
 					return
 				end
 				titleId = id

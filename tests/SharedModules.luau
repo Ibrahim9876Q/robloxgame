@@ -68,6 +68,7 @@ return {
 	BigNum = bigNum,
 	Formulas = formulas,
 	Stats = stats,
+	TitleRanks = sharedTree.TitleRanks :: typeof(require("../src/shared/TitleRanks")),
 	ReceiptHistory = sharedTree.ReceiptHistory :: typeof(require("../src/shared/ReceiptHistory")),
 	ProfileSchema = load("ProfileSchema", scriptTree) :: typeof(require("../src/shared/ProfileSchema")),
 	TreePurchase = load("TreePurchase", scriptTree) :: typeof(require("../src/shared/TreePurchase")),

@@ -5,7 +5,8 @@
 --   ServerStorage.DevCommand:Invoke("ascensions", 10)
 --   ServerStorage.DevCommand:Invoke("unlockAll")
 --   ServerStorage.DevCommand:Invoke("teleport", "rune_sanctum")   -- to Workspace.World.Spawns/<id>
---   ServerStorage.DevCommand:Invoke("title", "starforged")        -- grant + equip
+--   ServerStorage.DevCommand:Invoke("title", "the_absolute")      -- grant + equip
+--   ServerStorage.DevCommand:Invoke("titleRoll", "genesis", true) -- award + auto reveal + broadcast
 --   ServerStorage.DevCommand:Invoke("titlerank", 8)              -- set the rarity board rank
 --   ServerStorage.DevCommand:Invoke("altar", "prime", 18000)     -- set opens at one altar
 --   ServerStorage.DevCommand:Invoke("galaxy", 3, 5)
@@ -172,12 +173,27 @@ commands.title = function(player, titleId: unknown)
 	if rank == 0 then
 		return "unknown title"
 	end
-	stateService().mutate(player, function(data)
+	local state = stateService()
+	if not state.get(player) then
+		return "not loaded"
+	end
+	state.mutate(player, function(data)
 		data.titles[titleId] = (data.titles[titleId] or 0) + 1
 		data.equippedTitle = titleId
 		data.bestTitleRank = math.max(data.bestTitleRank, rank)
 	end)
 	return "ok"
+end
+
+commands.titleRoll = function(player, titleId: unknown, auto: unknown)
+	if type(titleId) ~= "string" or (auto ~= nil and type(auto) ~= "boolean") then
+		return "invalid title id or auto flag"
+	end
+	if Formulas.titleRank(titleId) == 0 then
+		return "unknown title"
+	end
+	local awarded = require(script.Parent.TitleService).studioRoll(player, titleId, auto == true)
+	return if awarded then "ok" else "not loaded"
 end
 
 commands.titlerank = function(player, n: unknown)

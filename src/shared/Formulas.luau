@@ -25,6 +25,7 @@ local Formulas = {
 local ZERO = BigNum.zero()
 local ONE = BigNum.one()
 local MAX_FINITE_NUMBER = 1.7976931348623157e308
+local TITLE_RANDOM_RADIX = 2 ^ 26
 local ESSENCE: Types.CurrencyId = "essence"
 local SHARDS: Types.CurrencyId = "shards"
 local SHARD_MULT: Types.StatId = "shardMult"
@@ -229,11 +230,40 @@ function Formulas.rarityBoard(data: Types.PlayerData): {
 	}
 end
 
+function Formulas.ultraRareTitleLuck(luck: number): number
+	if not (luck > 0) then
+		return 0
+	end
+	local knee = Config.ULTRA_RARE_TITLE_LUCK_KNEE
+	if luck <= knee then
+		return luck
+	end
+	local limit = Config.ULTRA_RARE_TITLE_LUCK_LIMIT
+	local headroom = limit - knee
+	return limit - headroom * (headroom / (luck - knee + headroom))
+end
+
+local function sampleTitleChance(probability: number, rng: Random): boolean
+	-- Compare successive base-2^26 digits with the probability's digits. Only the
+	-- bucket containing the boundary needs another draw, even for 1-in-10B odds.
+	while probability > 0 and probability < 1 do
+		local scaled = probability * TITLE_RANDOM_RADIX
+		local boundary = math.floor(scaled)
+		local draw = rng:NextInteger(0, TITLE_RANDOM_RADIX - 1)
+		if draw ~= boundary then
+			return draw < boundary
+		end
+		probability = scaled - boundary
+	end
+	return probability >= 1
+end
+
 function Formulas.rollTitle(luck: number, rng: Random): string
+	local ultraLuck = Formulas.ultraRareTitleLuck(luck)
 	for rank = #Config.Titles, 2, -1 do
 		local def = assert(TitleRanks.at(rank))
-		local probability = math.min(1, luck / def.chance)
-		if probability == 1 or rng:NextNumber() < probability then
+		local effectiveLuck = if def.chance >= Config.ULTRA_RARE_TITLE_ODDS then ultraLuck else luck
+		if sampleTitleChance(effectiveLuck / def.chance, rng) then
 			return def.id
 		end
 	end
@@ -318,12 +348,15 @@ function Formulas.achievementProgress(
 		return BigNum.new((data.counters.ascensionsLifetime or 0) + delta)
 	elseif id == "titlesRolled" then
 		return BigNum.new(data.titleRolls)
+	elseif id == "firstUltraRareTitle" then
+		local bestOwned = TitleRanks.at(TitleRanks.bestOwned(data.titles))
+		return if bestOwned and bestOwned.chance >= Config.ULTRA_RARE_TITLE_ODDS then ONE else ZERO
 	end
 	return BigNum.new(data.counters.starsCollected or 0)
 end
 
 function Formulas.achievementThreshold(def: Achievements.Definition, level: number): Types.BigNum
-	local offset = math.clamp(level, 1, Achievements.MAX_LEVEL) - 1
+	local offset = math.clamp(level, 1, Achievements.maxLevel(def)) - 1
 	if def.id == "essenceCollected" then
 		return BigNum.mulNum(BigNum.powNum(def.growth, offset), def.base)
 	end
@@ -335,13 +368,14 @@ function Formulas.achievementLevel(
 	progress: Types.BigNum,
 	current: number
 ): number
+	local maxLevel = Achievements.maxLevel(def)
 	if
-		current >= Achievements.MAX_LEVEL
+		current >= maxLevel
 		or not BigNum.gte(progress, Formulas.achievementThreshold(def, current + 1))
 	then
 		return current
 	end
-	local low, high = current + 1, Achievements.MAX_LEVEL
+	local low, high = current + 1, maxLevel
 	while low < high do
 		local mid = math.ceil((low + high) / 2)
 		if BigNum.gte(progress, Formulas.achievementThreshold(def, mid)) then

@@ -16,7 +16,7 @@ local function update(player: Player)
 	local levels: { [string]: number }? = nil
 	for _, def in Achievements.Definitions do
 		local current = data.achievements[def.id] or 0
-		if current < Achievements.MAX_LEVEL then
+		if current < Achievements.maxLevel(def) then
 			local progress = Formulas.achievementProgress(data, def.id)
 			local level = Formulas.achievementLevel(def, progress, current)
 			if level > current then

@@ -2,7 +2,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Screen = require(Shared.Effects.Screen)
-local BigNum = require(Shared.Util.BigNum)
 local StateController = require(script.Parent.Parent.Controllers.StateController)
 
 local Session = require(script.Parent.RollSession)
@@ -191,7 +190,7 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 			return
 		end
 		local def = Theme.titles[result.titleId]
-		if not def then
+		if not def or def.chance >= Theme.titleCinematicOdds then
 			return
 		end
 		if not visible then
@@ -199,9 +198,7 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 		end
 		color(def.primary, def.secondary)
 		title.Text = def.name
-		odds.Text = (if result.isNew then "NEW   •   " else "")
-			.. "1 in "
-			.. BigNum.format(def.chance)
+		odds.Text = (if result.isNew then "NEW   •   " else "") .. Theme.titleOdds(def.chance)
 		ray.Visible = true
 		if not reduced then
 			if motion then
@@ -222,11 +219,18 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 			return
 		end
 		local def = Theme.titles[result.titleId]
+		if def and def.chance >= Theme.titleCinematicOdds then
+			return
+		end
 		local rare = def ~= nil and def.chance >= RARE_ROLL
 		close(rare or reduced)
 		if rare then
 			Screen.rareRoll(result.titleId)
 		end
+	end))
+	scope.add(Session.cinematic:Connect(function()
+		close(true)
+		Screen.clearRareRoll()
 	end))
 	scope.onDestroy(function()
 		cancelFade()

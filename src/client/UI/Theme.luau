@@ -38,6 +38,8 @@ local Theme = {
 	quick = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 	soft = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 	pop = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+	titleAnnouncementOdds = Config.TITLE_ANNOUNCEMENT_ODDS,
+	titleCinematicOdds = 1e7,
 	currencies = {} :: { [string]: Types.CurrencyDef },
 	zones = {} :: { [string]: Types.ZoneDef },
 	titles = {} :: { [string]: Types.TitleDef },
@@ -59,6 +61,37 @@ end
 
 function Theme.readable(color: Color3): Color3
 	return color:Lerp(Theme.text, 0.28)
+end
+
+function Theme.titleOdds(odds: number): string
+	return "1 in " .. BigNum.format(odds)
+end
+
+function Theme.titlePower(odds: number): number
+	-- Primordial starts the cinematic band. The scale advances by orders of magnitude.
+	return math.clamp(
+		math.log10(math.max(odds, Theme.titleCinematicOdds) / Theme.titleCinematicOdds) / 3,
+		0,
+		1
+	)
+end
+
+function Theme.titleColors(def: Types.TitleDef): (Color3, Color3)
+	return Theme.readable(def.primary), Theme.readable(def.secondary)
+end
+
+local titleGlyphs: { [string]: string } = {
+	nebula_sovereign = "nebulaGas",
+	starfall_oracle = "cometShards",
+	event_horizon = "voidMatter",
+	quasar_heart = "quasarCores",
+	chrono_rift = "timePlayed",
+	genesis = "solarFlux",
+	the_absolute = "galaxy",
+}
+
+function Theme.titleGlyph(id: string): string
+	return titleGlyphs[id] or "crown"
 end
 
 function Theme.vivid(accent: Color3): Color3

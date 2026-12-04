@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 
 local Types = require(script.Parent.Parent.Types)
 local Air = require(script.Parent.AuraAir)
+local Ascendant = require(script.Parent.AuraAscendant)
 local Fx = require(script.Parent.Primitives)
 local Motion = require(script.Parent.Motion)
 local Presets = require(script.Parent.AuraPresets)
@@ -65,7 +66,7 @@ local function overhead(
 	local accent = if title.id == "eclipse" then Color3.fromRGB(255, 185, 93) else title.secondary
 	local gradient =
 		Fx.gradient(name, title.primary:Lerp(Fx.white, 0.25), accent:Lerp(Fx.white, 0.37))
-	if order >= 14 then
+	if order == 14 or order == 15 then
 		gradient.Color = Fx.rainbow
 	end
 	gradient.Rotation = -12
@@ -199,7 +200,8 @@ end
 local function render(character: Model, titleId: string, distant: boolean): () -> ()
 	local title = Fx.title(titleId)
 	local layers = Presets[titleId]
-	if not RunService:IsClient() or not title or not layers then
+	local ascendant = Ascendant.style(titleId)
+	if not RunService:IsClient() or not title or (not layers and not ascendant) then
 		return noop
 	end
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -220,13 +222,17 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 	folder.Parent = character
 	local pivot = Fx.pivot("AuraOrigin", root.CFrame * CFrame.new(0, -foot, 0), folder)
 	Fx.weld(pivot, root)
+	local scale = Ascendant.scale(height)
+	local authoredHeight = if ascendant then ascendant.altitude * scale else auraHeights[titleId]
 	local altitude = if simplified
 		then height + 0.92
-		else math.max(height + 0.92, auraHeights[titleId] or 0)
+		else math.max(height + 0.92, authoredHeight or 0)
 	overhead(Fx.attach(pivot, Vector3.zero), title, simplified, altitude)
 
 	local steps: { (number) -> () } = {}
-	if title.order >= 10 then
+	if ascendant then
+		Ascendant.build(pivot, title, ascendant, steps, scale, simplified)
+	elseif title.order >= 10 then
 		local chest = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
 		RarestAura.build(
 			pivot,
@@ -236,7 +242,7 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 			steps,
 			simplified
 		)
-	else
+	elseif layers then
 		for i, layer in layers do
 			if i == 1 or not simplified then
 				mountLayer(pivot, title, layer, height, i, simplified, steps)
@@ -287,7 +293,7 @@ local function render(character: Model, titleId: string, distant: boolean): () -
 
 	if #steps > 0 then
 		local start = os.clock()
-		Motion.watch(folder, 60, function(now)
+		Motion.watch(folder, if ascendant then 30 else 60, function(now)
 			for _, step in steps do
 				step(now - start)
 			end
@@ -316,7 +322,7 @@ end
 function Aura.applySecondary(character: Model, root: BasePart, titleId: string): Attachment?
 	local title = Fx.title(titleId)
 	local layers = Presets[titleId]
-	local layer = if layers then layers[1] else nil
+	local layer = if layers then layers[1] else Ascendant.secondary(titleId)
 	if not RunService:IsClient() or Motion.isReduced() or not title or not layer then
 		return nil
 	end
