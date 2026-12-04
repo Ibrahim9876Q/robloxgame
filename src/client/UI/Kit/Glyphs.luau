@@ -3,9 +3,10 @@
 -- button. Fill RGB (255, 255, 255), outline RGB (11, 8, 10), 2–3 px.
 -- Header glyph ~40×40 px. Wallet glyph ~30 px at ~50% opacity.
 local Gui = require(script.Parent.Parent.Components.Gui)
+local IconArt = require(script.Parent.IconArt)
 local Style = require(script.Parent.Style)
 
-type Piece = { number }
+type Piece = IconArt.Piece
 -- center x/y, width/height, clockwise angle, corner radius relative to the piece.
 local drawings: { [string]: { Piece } } = {
 	shop = {
@@ -78,68 +79,6 @@ local details: { [string]: { Piece } } = {
 	settings = { { 0.5, 0.5, 0.32, 0.32, 0, 0.5 } },
 	teleport = { { 0.52, 0.52, 0.43, 0.60, 0, 0.5 } },
 }
-local glyphs: { [string]: string } = {
-	essence = "◆",
-	shards = "◇",
-	energy = "ϟ",
-	aether = "❖",
-	stardust = "✦",
-	moonstone = "☾",
-	nebulaGas = "☁",
-	cometShards = "☄",
-	solarFlux = "☀",
-	voidMatter = "◉",
-	starlight = "✯",
-	quasarCores = "✶",
-	token = "✪",
-	tokens = "✪",
-	starTokens = "✪",
-	robux = "⬡",
-	galaxy = "◎",
-	upgrades = "↑",
-	plus = "+",
-	close = "×",
-	check = "✓",
-	success = "✓",
-	info = "!",
-	error = "!",
-	rare = "✦",
-	locked = "▪",
-	runeLuck = "♣",
-	runeBulk = "▤",
-	runeSpeed = "ϟ",
-	runeClone = "▣",
-	titleLuck = "♣",
-	spawnSpeed = "ϟ",
-	spawnAmount = "▤",
-	comboWindow = "◷",
-	tickSpeed = "◷",
-	rps = "✦",
-	timePlayed = "◷",
-	ascensions = "↑",
-	transcendences = "⇈",
-	essenceCollected = "◆",
-	runesOpened = "❖",
-	robuxSpent = "⬡",
-	titlesRolled = "♛",
-	collectRange = "⊕",
-	walkSpeed = "➜",
-	fieldCapacity = "▤",
-	shardMult = "◇",
-	magnetLevel = "∩",
-	keepSpawnUpgrades = "⬟",
-	keepEssenceUpgrades = "⬟",
-	autoAscend = "⇈",
-	mineSpeed = "ϟ",
-	siphonRange = "⊕",
-	cometFrequency = "◷",
-	auraPower = "✶",
-	starSpawnSpeed = "✦",
-	starCapacity = "▤",
-	galaxyFeedMult = "◎",
-	runeIndex = "❖",
-	titleIndex = "♛",
-}
 local aliases: { [string]: string } = {
 	sett = "settings",
 	inv = "titles",
@@ -166,8 +105,47 @@ local aliases: { [string]: string } = {
 	voidMult = "voidMatter",
 	starlightMult = "starlight",
 	quasarMult = "quasarCores",
+	stardust = "sparkle",
+	starlight = "sparkle",
+	rps = "sparkle",
+	auraPower = "sparkle",
+	rare = "sparkle",
+	tokens = "token",
+	starTokens = "token",
+	robuxSpent = "robux",
+	essenceCollected = "essence",
+	runesOpened = "runes",
+	runeIndex = "runes",
+	titlesRolled = "crown",
+	titleIndex = "crown",
+	success = "check",
+	error = "info",
+	titleLuck = "runeLuck",
+	runeSpeed = "energy",
+	spawnSpeed = "energy",
+	mineSpeed = "energy",
+	comboWindow = "timePlayed",
+	cometFrequency = "timePlayed",
+	tickSpeed = "timePlayed",
+	ascensions = "upgrades",
+	transcendences = "upgrades",
+	autoAscend = "upgrades",
+	spawnAmount = "runeBulk",
+	fieldCapacity = "runeBulk",
+	starCapacity = "runeBulk",
+	starSpawnSpeed = "cometShards",
+	galaxyFeedMult = "galaxy",
+	siphonRange = "collectRange",
+	shardMult = "shards",
+	keepSpawnUpgrades = "classes",
+	keepEssenceUpgrades = "classes",
 }
 local Glyphs = {}
+local ROBUX_IMAGE = "rbxasset://textures/ui/common/robux@3x.png"
+
+local function iconKey(name: string): string
+	return aliases[name] or aliases[string.lower(name)] or name
+end
 
 local function piece(parent: Instance, shape: Piece, color: Color3, trim: number)
 	local frame = Gui.frame(
@@ -195,19 +173,29 @@ function Glyphs.draw(
 	position: UDim2,
 	tint: Color3?
 ): Frame
-	local key = aliases[name] or aliases[string.lower(name)] or name
+	local key = iconKey(name)
 	local root = Gui.frame(parent, "Icon_" .. key, size, position)
 	Gui.square(root)
 	local color = tint or Style.white
-	local shapes = drawings[key]
-	if shapes then
+	if key == "robux" then
+		local image = Instance.new("ImageLabel")
+		image.Name = "RobuxMark"
+		image.BackgroundTransparency = 1
+		image.Size = UDim2.fromScale(1, 1)
+		image.ScaleType = Enum.ScaleType.Fit
+		image.Image = ROBUX_IMAGE
+		image.ImageTransparency = 0
+		image.ImageColor3 = color
+		image.Parent = root
+	else
+		local shapes = drawings[key] or IconArt.shapes[key] or IconArt.shapes.essence
 		for _, shape in shapes do
 			piece(root, shape, Style.black, -0.05)
 		end
 		for _, shape in shapes do
 			piece(root, shape, color, 0)
 		end
-		local interior = details[key]
+		local interior = details[key] or IconArt.details[key]
 		if interior then
 			for _, shape in interior do
 				piece(root, shape, Style.black, 0)
@@ -221,15 +209,6 @@ function Glyphs.draw(
 			piece(root, { 0.62, 0.45, 0.11, 0.23, -45, 0.17 }, color, 0)
 			piece(root, { 0.62, 0.57, 0.11, 0.23, 45, 0.17 }, color, 0)
 		end
-	else
-		local glyph = Style.text(root, glyphs[key] or glyphs[string.lower(key)] or "◆", {
-			size = UDim2.fromScale(1, 1),
-			position = UDim2.fromScale(0, 0),
-			stroke = 2.5,
-			textSize = 90,
-		})
-		glyph.FontFace = Font.fromEnum(Enum.Font.GothamBlack)
-		glyph.TextColor3 = color
 	end
 	return root
 end
@@ -241,11 +220,19 @@ function Glyphs.icon(name: string): (Instance) -> Instance
 end
 
 function Glyphs.hasVisiblePieces(parent: Instance, name: string): boolean
-	local icon = parent:FindFirstChild("Icon_" .. name, true)
+	local icon = parent:FindFirstChild("Icon_" .. iconKey(name), true)
 	if not icon or not icon:IsA("Frame") or not icon.Visible then
 		return false
 	end
 	for _, child in icon:GetChildren() do
+		if
+			child:IsA("ImageLabel")
+			and child.Visible
+			and child.ImageTransparency < 1
+			and child.Image ~= ""
+		then
+			return true
+		end
 		if
 			child:IsA("Frame")
 			and child.Visible
@@ -258,6 +245,41 @@ function Glyphs.hasVisiblePieces(parent: Instance, name: string): boolean
 		end
 	end
 	return false
+end
+
+function Glyphs.assertNoMissingFontGlyphs(icon: Instance)
+	for _, part in icon:GetDescendants() do
+		if
+			part:IsA("TextLabel")
+			and string.find(part.FontFace.Family:lower(), "montserrat", 1, true)
+		then
+			assert(
+				not string.find(part.Text, "[\128-\255]"),
+				"Non-ASCII Montserrat icon in " .. icon.Name
+			)
+		end
+	end
+end
+
+function Glyphs.selfTest()
+	local preview = Instance.new("Folder")
+	local names: { [string]: boolean } = { robux = true }
+	for name in drawings do
+		names[name] = true
+	end
+	for name in IconArt.shapes do
+		names[name] = true
+	end
+	for name in aliases do
+		names[name] = true
+	end
+	for name in names do
+		local icon = Glyphs.icon(name)(preview)
+		assert(Glyphs.hasVisiblePieces(preview, name), "Icon has no visible art: " .. name)
+		Glyphs.assertNoMissingFontGlyphs(icon)
+		icon:Destroy()
+	end
+	preview:Destroy()
 end
 
 return Glyphs

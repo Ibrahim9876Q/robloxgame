@@ -33,7 +33,7 @@ local pages: { Page } = {
 	{ id = "tree", title = "Skill Tree", accent = Kit.colors.tree, caption = "TREE" },
 	{ id = "classes", title = "Classes", accent = Kit.colors.classes, caption = "CLASSES" },
 	{ id = "teleport", title = "Teleport", accent = Kit.colors.teleport, caption = "TELEPORT" },
-	{ id = "settings", title = "Settings", accent = Kit.colors.settings, caption = "SETT" },
+	{ id = "settings", title = "Settings", accent = Kit.colors.settings, caption = "SETTINGS" },
 }
 local byId: { [PageId]: Page } = {
 	upgrades = { id = "upgrades", title = "Upgrades", accent = Kit.colors.upgrades },

@@ -1,6 +1,6 @@
 --!strict
 -- Refs 12–13 and capture-08, measured at 1920×1080:
--- Flat-topped hexagons ~64×55 px, with ~50 px between columns and ~56 px
+-- Flat-topped hexagons ~70×61 px, with ~55 px between columns and ~62 px
 -- between same-column centers. Icon ~36×36, counts 9–11 px, MAX ~14 px.
 -- 1.5–2 px effect-color rim, 0 px corner radius. Fill runs from nearly
 -- black RGB(8,4,12) to a 16% tint of the node's accent; maxed icons are dark.
@@ -20,6 +20,7 @@ local Types = require(Shared.Types)
 local Gui = require(script.Parent.Components.Gui)
 local Button = require(script.Parent.Components.Button)
 local Kit = require(script.Parent.Kit)
+local Artwork = require(script.Parent.SkillTreeArtwork)
 local Milestone = require(script.Parent.Milestone)
 local Scope = require(script.Parent.Scope)
 local Theme = require(script.Parent.Theme)
@@ -37,8 +38,8 @@ type Node = {
 	locked: boolean?,
 }
 type Branch = { line: Frame, parent: string }
-local CANVAS = Vector2.new(1000, 416)
-local HEX = 64
+local CANVAS = Vector2.new(1000, 460)
+local HEX = 70
 local HOLD = 0.46
 local INK = Color3.fromRGB(13, 9, 18)
 local WHITE = Color3.fromRGB(255, 255, 255)
@@ -74,7 +75,7 @@ local function center(def: NodeDef): Vector2
 	-- Flat-top axial coordinates give odd columns a half-row stagger.
 	local q = def.grid.X
 	local r = def.grid.Y - math.ceil(q / 2)
-	return Vector2.new(CANVAS.X / 2 + q * 50, 36 + (r + q / 2) * 56)
+	return Vector2.new(CANVAS.X / 2 + q * 55, 36 + (r + q / 2) * 62)
 end
 
 local function inRange(tree: Types.TreeId, lastRow: number): boolean
@@ -277,13 +278,14 @@ function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Sna
 			previous:Destroy()
 		end
 		local def = node.def
-		local nodeButton = Kit.hex(canvas, {
-			icon = def.effect.stat,
-			color = if locked then node.color:Lerp(INK, 0.58) else node.color,
-			label = string.format("%d/%d", level, def.maxLevel),
-			maxed = level >= def.maxLevel,
-			size = HEX,
-		})
+		local nodeButton = Artwork.node(
+			canvas,
+			HEX,
+			def.effect.stat,
+			if locked then node.color:Lerp(INK, 0.36) else node.color,
+			string.format("%d/%d", level, def.maxLevel),
+			level >= def.maxLevel
+		)
 		nodeButton.Name = def.id
 		nodeButton.AnchorPoint = Vector2.new(0.5, 0.5)
 		nodeButton.Position = OFFSET(node.position.X, node.position.Y)

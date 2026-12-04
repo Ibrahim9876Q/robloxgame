@@ -121,10 +121,20 @@ function Hud.start()
 	local RuneController = require(script.Parent.RuneController)
 	RuneGainFeed.mount(root, RuneController.feed)
 	local drawWallet = HudWallet.mount(root, scope)
-	local drawProgress = HudStatus.progress(root, HudStatus.strip(playerGui, scope), player)
-	HudStatus.eventPill(playerGui, player, scope)
+	local fill, stripScreen = HudStatus.strip(playerGui, scope)
+	local drawProgress = HudStatus.progress(root, fill, player)
+	local eventScreen = HudStatus.eventPill(playerGui, player, scope)
 	HudStatus.boosts(root, player, scope)
 	mountDock(dockRoot, Scope.new(dockScreen), dockScreen)
+	local function refreshVisibility()
+		local show = playerGui:GetAttribute("SkillTreeOpen") ~= true
+		screen.Enabled = show
+		dockScreen.Enabled = show
+		stripScreen.Enabled = show
+		eventScreen.Enabled = show
+	end
+	scope.add(playerGui:GetAttributeChangedSignal("SkillTreeOpen"):Connect(refreshVisibility))
+	refreshVisibility()
 	local showZone = Announcement.new(root, true)
 	local zone: Types.ZoneId? = nil
 	local elapsed = 0
@@ -156,6 +166,7 @@ function Hud.start()
 		drawProgress(state)
 	end)
 	if RunService:IsStudio() then
+		Glyphs.selfTest()
 		for _, page in Navigation.pages do
 			assert(
 				Glyphs.hasVisiblePieces(dockRoot, page.id),

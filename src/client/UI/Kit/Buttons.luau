@@ -9,6 +9,7 @@ local Glyphs = require(script.Parent.Glyphs)
 local Style = require(script.Parent.Style)
 local Palette = require(script.Parent.Palette)
 local Motion = require(script.Parent.Motion)
+local Scope = require(script.Parent.Parent.Scope)
 local Buttons = {}
 
 export type BigProps = {
@@ -82,13 +83,50 @@ function Buttons.buyButton(parent: Instance, props: BuyProps): GuiButton
 	)
 	button.Name = "Buy"
 	button.AnchorPoint = Vector2.new(0.5, 1)
-	local prefix = if props.robux then "⬡ " else ""
-	Style.text(button, prefix .. props.price, {
+	local price = Style.text(button, props.price, {
 		size = UDim2.fromScale(0.93, 0.88),
 		position = UDim2.fromScale(0.035, 0.06),
 		stroke = 2.5,
 		textSize = 23,
 	})
+	if props.robux then
+		local icon =
+			Glyphs.draw(button, "robux", UDim2.fromScale(0.18, 0.56), UDim2.fromScale(0.30, 0.5))
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		local image = icon:FindFirstChildOfClass("ImageLabel")
+		local function layoutPrice()
+			local visible = price.Text ~= "OWNED"
+			icon.Visible = visible
+			if not visible then
+				price.Position = UDim2.fromScale(0.035, 0.06)
+				price.Size = UDim2.fromScale(0.93, 0.88)
+				price.TextXAlignment = Enum.TextXAlignment.Center
+				return
+			end
+			local size = button.AbsoluteSize
+			local mark = if size.X > 0 then math.min(0.60 * size.Y / size.X, 0.21) else 0.18
+			local textWidth = if size.X > 0 and price.TextBounds.X > 0
+				then math.min(price.TextBounds.X / size.X, 0.68)
+				else 0.34
+			local gap = 0.023
+			local start = 0.5 - (mark + gap + textWidth) / 2
+			icon.Position = UDim2.fromScale(start, 0.5)
+			icon.Size = UDim2.fromScale(mark, 0.60)
+			price.TextXAlignment = Enum.TextXAlignment.Left
+			price.Position = UDim2.fromScale(start + mark + gap, 0.06)
+			price.Size = UDim2.fromScale(0.68, 0.88)
+		end
+		local scope = Scope.new(button)
+		scope.add(button:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPrice))
+		scope.add(price:GetPropertyChangedSignal("TextBounds"):Connect(layoutPrice))
+		scope.add(price:GetPropertyChangedSignal("Text"):Connect(layoutPrice))
+		if image then
+			scope.add(price:GetPropertyChangedSignal("TextColor3"):Connect(function()
+				image.ImageColor3 = price.TextColor3
+			end))
+		end
+		layoutPrice()
+	end
 	return button
 end
 
@@ -106,28 +144,34 @@ function Buttons.closeButton(parent: Instance, onClick: () -> ()): GuiButton
 	return button
 end
 
+local hexAspect = math.sqrt(3) / 2
+local function hexLayer(parent: Instance, color: Color3, fraction: number)
+	-- The union of three rectangles with four shared hex vertices forms the face.
+	for _, angle in { 0, 60, -60 } do
+		local part = Gui.frame(
+			parent,
+			"HexFace",
+			UDim2.fromScale(fraction / 2, fraction),
+			UDim2.fromScale(0.5, 0.5)
+		)
+		part.AnchorPoint = Vector2.new(0.5, 0.5)
+		part.Rotation = angle
+		part.BackgroundTransparency = 0
+		part.BackgroundColor3 = color
+	end
+end
+
 function Buttons.hex(parent: Instance, props: HexProps): GuiButton
 	local button = Style.button(
 		parent,
-		UDim2.fromOffset(props.size, props.size * math.sqrt(3) / 2),
+		UDim2.fromOffset(props.size, props.size * hexAspect),
 		UDim2.fromScale(0, 0)
 	)
 	button.Name = "Hex"
 	button.BackgroundTransparency = 1
-	Gui.aspect(button, 2 / math.sqrt(3))
-	local hex = Style.text(button, "⬢", {
-		size = UDim2.fromScale(1.19, 1.33),
-		position = UDim2.fromScale(-0.095, -0.165),
-		stroke = 1.6,
-		textSize = math.ceil(props.size * 1.5),
-		colors = { props.color:Lerp(Style.black, 0.93), props.color:Lerp(Style.black, 0.75) },
-	})
-	hex.FontFace = Font.fromEnum(Enum.Font.GothamBlack)
-	local stroke = hex:FindFirstChildOfClass("UIStroke")
-	if stroke then
-		stroke.Color = props.color
-		stroke.Transparency = 0.26
-	end
+	Gui.aspect(button, 1 / hexAspect)
+	hexLayer(button, props.color:Lerp(Style.black, 0.28), 1)
+	hexLayer(button, props.color:Lerp(Style.black, 0.89), 0.91)
 	Glyphs.draw(
 		button,
 		props.icon,

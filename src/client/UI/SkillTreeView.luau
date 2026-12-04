@@ -9,6 +9,7 @@
 -- Galaxy picker fits the gap above the first node at y≈225. EXIT is
 -- ~226×61 at x=8, y=1000, with 2 px wine rim and ~3 px corners.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local UserInputService = game:GetService("UserInputService")
@@ -23,6 +24,7 @@ local Gui = require(script.Parent.Components.Gui)
 local Kit = require(script.Parent.Kit)
 local Milestone = require(script.Parent.Milestone)
 local Scope = require(script.Parent.Scope)
+local Artwork = require(script.Parent.SkillTreeArtwork)
 local Graph = require(script.Parent.SkillTreeGraph)
 local Portals = require(script.Parent.SkillTreePortals)
 local Theme = require(script.Parent.Theme)
@@ -104,37 +106,6 @@ for _, def in Config.Trees do
 	table.insert(trees[def.tree].nodes, def)
 end
 
-local function backdrop(screen: ScreenGui): Frame
-	local fill = Gui.frame(screen, "SkillTreeBackdrop", scale(1, 1))
-	fill.BackgroundColor3 = Color3.new(1, 1, 1)
-	fill.Active = true
-	fill.ClipsDescendants = true
-	local shade = Gui.gradient(fill, rgb(16, 16, 16), rgb(23, 0, 28), 151)
-	shade.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, rgb(16, 16, 16)),
-		ColorSequenceKeypoint.new(0.53, rgb(19, 11, 24)),
-		ColorSequenceKeypoint.new(1, rgb(23, 0, 28)),
-	})
-
-	-- The outlines share a label per row, so the texture costs 24 instances.
-	local pattern = string.rep("⬡  ", 47)
-	for row = 0, 23 do
-		local line = Instance.new("TextLabel")
-		line.Name = "HexPattern"
-		line.BackgroundTransparency = 1
-		line.Font = Enum.Font.Gotham
-		line.Text = pattern
-		line.TextColor3 = rgb(86, 61, 104)
-		line.TextTransparency = 0.955
-		line.TextXAlignment = Enum.TextXAlignment.Center
-		line.TextScaled = true
-		line.Size = scale(1.08, 0.05)
-		line.Position = scale(if row % 2 == 0 then -0.04 else -0.029, (row - 1) / 22)
-		line.Parent = fill
-	end
-	return fill
-end
-
 local function balanceLine(parent: Frame): (Tree, Snapshot, boolean) -> ()
 	local row = Gui.frame(parent, "Balance", scale(0.65, 0.038), scale(0.5, 0.103))
 	row.AnchorPoint = Vector2.new(0.5, 0)
@@ -178,7 +149,7 @@ local function build(
 	initial: string,
 	close: () -> ()
 ): (Frame, (Snapshot, string?) -> ())
-	local fill = backdrop(screen)
+	local fill = Gui.frame(screen, "Content", scale(1, 1))
 	-- Keep the 1080p staging area inside the safe viewport on landscape phones.
 	local root = Gui.frame(fill, "SkillTree", scale(0.986, 0.981), scale(0.5, 0.5))
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -207,18 +178,13 @@ local function build(
 	hint.FontFace = Kit.font("Bold")
 	local field = Gui.frame(root, "Nodes", scale(0.96, 0.704), scale(0.02, 0.218))
 
-	local exit = Kit.tab(root, { label = "EXIT", color = rgb(167, 47, 59), onClick = close })
-	exit.Name = "Exit"
-	exit.Size = scale(0.118, 0.051)
-	exit.Position = scale(0.003, 0.988)
-	exit.AnchorPoint = Vector2.new(0, 1)
-	Gui.aspect(exit, 226 / 56)
+	Artwork.exit(fill, close)
 
 	local current = state
 	local mounted: string? = nil
 	local graph: ((Snapshot) -> ())? = nil
 	local highlights: { [string]: UIStroke } = {}
-	local marks: { [string]: TextLabel } = {}
+	local marks: { [string]: Frame } = {}
 	local function render(snapshot: Snapshot, selected: string?)
 		current = snapshot
 		local id = selected or mounted or initial
@@ -259,13 +225,14 @@ local function build(
 		tab.Size = scale(0.135, 1)
 		tab.Position = scale((index - 1) / #treeIds + 0.004, 0)
 		highlights[treeId] = Gui.stroke(tab, rgb(247, 226, 255), 1.3, 1)
-		marks[treeId] = Kit.text(tab, "◆", {
-			size = scale(0.10, 0.36),
-			position = scale(0.89, 0.035),
-			colors = { rgb(255, 220, 151), rgb(190, 113, 75) },
-			textSize = 11,
-			stroke = 1,
-		})
+		local lock = Gui.frame(tab, "Locked", scale(0.06, 0.26), scale(0.94, 0.24))
+		lock.AnchorPoint = Vector2.new(0.5, 0.5)
+		lock.BackgroundColor3 = rgb(236, 182, 109)
+		lock.BackgroundTransparency = 0
+		lock.Rotation = 45
+		Gui.square(lock)
+		Gui.stroke(lock, rgb(37, 19, 33), 1)
+		marks[treeId] = lock
 	end
 
 	if not state.data.settings.reducedEffects then
@@ -299,19 +266,26 @@ function SkillTreeView.start(playerGui: PlayerGui, beforeOpen: (() -> ())?)
 	local player = Players.LocalPlayer
 	local scope = Scope.new(screen)
 	local overlay: Frame? = nil
+	local backdrop: ScreenGui? = nil
 	local marker: Frame? = nil
 	local render: ((Snapshot, string?) -> ())? = nil
 
 	local function close()
-		if overlay then
-			overlay:Destroy()
+		local content = overlay
+		if content then
 			overlay, render = nil, nil
-			if marker then
-				local old = marker
-				marker = nil
+			local old = marker
+			marker = nil
+			screen.Enabled = false
+			content:Destroy()
+			if backdrop then
+				backdrop:Destroy()
+				backdrop = nil
+			end
+			playerGui:SetAttribute("SkillTreeOpen", false)
+			if old then
 				old:Destroy()
 			end
-			screen.Enabled = false
 			Budget.fit(playerGui, player)
 			SkillTreeView.onClosed:Fire()
 		end
@@ -344,7 +318,9 @@ function SkillTreeView.start(playerGui: PlayerGui, beforeOpen: (() -> ())?)
 			beforeOpen()
 		end
 		overlay, render = build(screen, state, treeId or "galaxy", close)
+		backdrop = Artwork.backdrop(playerGui, screen.DisplayOrder - 1)
 		screen.Enabled = true
+		playerGui:SetAttribute("SkillTreeOpen", true)
 		Budget.fit(playerGui, player)
 		return true
 	end
@@ -357,6 +333,7 @@ function SkillTreeView.start(playerGui: PlayerGui, beforeOpen: (() -> ())?)
 		end,
 	}
 	scope.onDestroy(function()
+		close()
 		host = nil
 	end)
 	scope.state(function(state)
@@ -366,12 +343,13 @@ function SkillTreeView.start(playerGui: PlayerGui, beforeOpen: (() -> ())?)
 	end)
 	scope.add(UserInputService.InputBegan:Connect(function(input, processed)
 		if
-			not processed
-			and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB)
+			input.KeyCode == Enum.KeyCode.Escape
+			or (not processed and input.KeyCode == Enum.KeyCode.ButtonB)
 		then
 			close()
 		end
 	end))
+	scope.add(GuiService.MenuOpened:Connect(close))
 	Portals.start(screen, treeIds, open)
 end
 
@@ -384,7 +362,11 @@ function SkillTreeView.open(parent: Instance)
 	end
 	local active = host
 	if active then
-		active.open(nil, parent)
+		if active.isOpen() then
+			active.close()
+		else
+			active.open(nil, parent)
+		end
 	end
 end
 

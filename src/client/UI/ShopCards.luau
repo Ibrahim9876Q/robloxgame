@@ -5,7 +5,9 @@
 -- Card trim ~2 px with 3 px radius. Coin outer diameter ~111 px, rim
 -- ~14 px, outline ~2.5 px. Gold ring RGB (255, 223, 39) → (245, 150, 0)
 -- → (241, 57, 7). Pink ring RGB (255, 226, 148) → (252, 122, 150)
--- → (251, 20, 145). Card names ~25 px with 2.5 px dark stroke.
+-- → (251, 20, 145). Dark inset disc ~70% of diameter, with a thin top highlight
+-- on the outer edge. Secondary coins are ~57% of the main coin's diameter.
+-- Card names ~25 px with 2.5 px dark stroke.
 local Gui = require(script.Parent.Components.Gui)
 local Kit = require(script.Parent.Kit)
 
@@ -45,21 +47,36 @@ function Cards.coin(
 )
 	local ring = Gui.frame(parent, "TokenCoin", UDim2.fromScale(0.8, height), UDim2.fromScale(x, y))
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.BackgroundColor3 = if faint then Color3.fromRGB(130, 118, 108) else Color3.new(1, 1, 1)
+	ring.BackgroundColor3 = if faint then Color3.fromRGB(143, 133, 118) else Color3.new(1, 1, 1)
+	ring.BackgroundTransparency = 0
 	Gui.square(ring)
-	Gui.corner(ring, 999)
-	Gui.stroke(ring, Color3.fromRGB(20, 7, 4), 2.6)
+	local ringCorner = Gui.corner(ring, 0)
+	ringCorner.CornerRadius = UDim.new(0.5, 0)
+	Gui.stroke(ring, Color3.fromRGB(20, 7, 4), if faint then 1.6 else 2.6)
 	Cards.gradient(ring, mint[1], mint[2], mint[3])
+
+	local rim = Gui.stroke(ring, Color3.new(1, 1, 1), 1, if faint then 0.72 else 0.24)
+	local edgeLight = Gui.gradient(rim, mint[1]:Lerp(Color3.new(1, 1, 1), 0.65), mint[1], 90)
+	edgeLight.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.47, 0.92),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+
 	local center =
-		Gui.frame(ring, "Inset", UDim2.fromScale(0.73, 0.73), UDim2.fromScale(0.135, 0.135))
-	center.BackgroundColor3 = Color3.fromRGB(21, 13, 10)
-	Gui.corner(center, 999)
-	Gui.stroke(center, Color3.fromRGB(38, 15, 8), 1.3)
+		Gui.frame(ring, "Inset", UDim2.fromScale(0.70, 0.70), UDim2.fromScale(0.15, 0.15))
+	center.BackgroundColor3 = Color3.new(1, 1, 1)
+	center.BackgroundTransparency = 0
+	local insetCorner = Gui.corner(center, 0)
+	insetCorner.CornerRadius = UDim.new(0.5, 0)
+	Gui.gradient(center, Color3.fromRGB(43, 25, 14), Color3.fromRGB(17, 10, 8))
+	Gui.stroke(center, Color3.fromRGB(39, 14, 5), if faint then 1 else 1.6)
+
 	local star = Kit.text(center, "★", {
 		size = UDim2.fromScale(0.8, 0.8),
 		position = UDim2.fromScale(0.10, 0.085),
-		colors = { mint[2], mint[3] },
-		stroke = 2.2,
+		colors = { mint[2]:Lerp(mint[1], 0.22), mint[3] },
+		stroke = if faint then 1.4 else 2.2,
 		textSize = 55,
 	})
 	star.FontFace = Font.fromEnum(Enum.Font.GothamBlack)

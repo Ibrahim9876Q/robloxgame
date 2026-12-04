@@ -98,7 +98,7 @@ function HudStatus.progress(root: Frame, fill: Frame, player: Player): Draw
 	end
 end
 
-function HudStatus.strip(playerGui: PlayerGui, lifetime: Scope.Scope): Frame
+function HudStatus.strip(playerGui: PlayerGui, lifetime: Scope.Scope): (Frame, ScreenGui)
 	local screen, root = Gui.screen(playerGui, "EssenceProgressStrip", 9)
 	screen.ScreenInsets = Enum.ScreenInsets.None
 	screen.ClipToDeviceSafeArea = false
@@ -111,10 +111,10 @@ function HudStatus.strip(playerGui: PlayerGui, lifetime: Scope.Scope): Frame
 	lifetime.onDestroy(function()
 		screen:Destroy()
 	end)
-	return fill
+	return fill, screen
 end
 
-function HudStatus.eventPill(playerGui: PlayerGui, player: Player, lifetime: Scope.Scope)
+function HudStatus.eventPill(playerGui: PlayerGui, player: Player, lifetime: Scope.Scope): ScreenGui
 	local screen, root = Gui.screen(playerGui, "EssenceLiveEvent", 11)
 	screen.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
 	local pill =
@@ -166,6 +166,7 @@ function HudStatus.eventPill(playerGui: PlayerGui, player: Player, lifetime: Sco
 		screen:Destroy()
 	end)
 	refresh()
+	return screen
 end
 
 function HudStatus.boosts(root: Frame, player: Player, scope: Scope.Scope)

@@ -57,24 +57,35 @@ local function buyRobux(
 )
 	local player = Players.LocalPlayer
 	local ownershipAttribute = "ShopPass_" .. key
-	local priceText = "⬡ " .. groupDigits(price)
+	local priceText = groupDigits(price)
 	local button = Kit.buyButton(card, {
-		price = groupDigits(price),
+		price = priceText,
 		robux = true,
 		onClick = function()
 			Net.event("ShopPurchase"):FireServer(key)
 		end,
 	})
-	local label = button:FindFirstChildOfClass("TextLabel")
+	local label: TextLabel? = nil
+	for _, child in button:GetDescendants() do
+		if child:IsA("TextLabel") and child.Text:sub(-#priceText) == priceText then
+			label = child
+			break
+		end
+	end
+	local originalText = if label then label.Text else priceText
+	local icon = button:FindFirstChild("Icon_robux", true)
 	local function draw()
 		local owned = isPass and player:GetAttribute(ownershipAttribute) == true
 		button.Active = not owned
 		button.Selectable = not owned
 		if label then
-			label.Text = if owned then "OWNED" else priceText
+			label.Text = if owned then "OWNED" else originalText
 			label.TextColor3 = if id and not owned
 				then Color3.new(1, 1, 1)
 				else Color3.fromRGB(174, 177, 170)
+		end
+		if icon and icon:IsA("GuiObject") then
+			icon.Visible = not owned
 		end
 	end
 	draw()
@@ -189,14 +200,17 @@ function ShopView.new(parent: Frame): Render
 		Color3.fromRGB(30, 46, 21),
 		Color3.fromRGB(48, 75, 33)
 	)
-	local info = Kit.text(strip, "Earn Star Tokens while you play, then spend them on boosts.", {
-		size = UDim2.fromScale(0.55, 0.88),
+	local info = Kit.text(strip, "Earn Star Tokens as you play.", {
+		size = UDim2.fromScale(0.47, 0.88),
 		position = UDim2.fromScale(0.017, 0.055),
 		align = Enum.TextXAlignment.Left,
 		textSize = 15,
 		stroke = 1.5,
 	})
 	info.FontFace = Kit.font("Bold")
+	info.TextWrapped = false
+	info.TextScaled = true
+	info.TextTruncate = Enum.TextTruncate.AtEnd
 	local jumpToOffers = Kit.buyButton(strip, {
 		price = "TOKEN BOOSTS",
 		robux = false,
@@ -204,8 +218,8 @@ function ShopView.new(parent: Frame): Render
 			jump(offerSection.Position.Y.Offset)
 		end,
 	})
-	jumpToOffers.Size = UDim2.fromScale(0.19, 0.84)
-	jumpToOffers.Position = UDim2.fromScale(0.63, 0.92)
+	jumpToOffers.Size = UDim2.fromScale(0.185, 0.84)
+	jumpToOffers.Position = UDim2.fromScale(0.61, 0.92)
 	local balance = Kit.panel(parent, {
 		size = UDim2.fromScale(0.279, 0.127),
 		position = UDim2.fromScale(0.702, 0.018),
