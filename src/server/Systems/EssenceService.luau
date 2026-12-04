@@ -158,11 +158,12 @@ local function fieldGeometry(part: BasePart, definition: Types.FieldDef, geometr
 	local field: Field =
 		{ part = part, definition = definition, floors = { [part] = true }, edges = {} }
 	local center = part.CFrame:PointToWorldSpace(Vector3.yAxis * (part.Size.Y / 2))
-	for _, plot in geometry:GetChildren() do
-		local floor = plot:FindFirstChild("Field Foundation")
-		if not floor or not floor:IsA("BasePart") then
+	-- Plots sit inside per-floor folders (Geometry/Floor1/<plot>), so search descendants.
+	for _, floor in geometry:GetDescendants() do
+		if floor.Name ~= "Field Foundation" or not floor:IsA("BasePart") then
 			continue
 		end
+		local plot = floor.Parent :: Instance
 		local top = floor.CFrame:PointToWorldSpace(Vector3.yAxis * (floor.Size.Y / 2))
 		if (center - top).Magnitude > FLOOR_ALIGNMENT_TOLERANCE then
 			continue
