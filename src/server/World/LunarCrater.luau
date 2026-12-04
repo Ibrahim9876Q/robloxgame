@@ -2,6 +2,7 @@
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
+local Visuals = require(script.Parent.PropVisuals)
 
 local Lunar = {}
 
@@ -19,58 +20,32 @@ local NODE_SITES = {
 }
 
 local function earthrise(island: Ground.Island)
-	local parent = Build.folder(island.geometry, "Earthrise")
+	local parent = Build.model(island.geometry, "Earthrise", Enum.ModelStreamingMode.Persistent)
 	local at = Ground.at(island, -54, 57, -239)
-	Ground.ball(
-		parent,
-		"Atmospheric Limb",
-		Vector3.one * 73,
-		CFrame.new(at),
-		Enum.Material.Neon,
-		Color3.fromRGB(100, 173, 255)
-	).Transparency =
-		0.86
-	Ground.ball(
-		parent,
-		"Ocean Globe",
-		Vector3.one * 68,
-		CFrame.new(at),
-		Enum.Material.SmoothPlastic,
-		Color3.fromRGB(48, 111, 207)
-	)
-	local continents = {
-		{ x = -0.38, y = 0.32, size = Vector2.new(13, 22), tilt = -0.26 },
-		{ x = -0.23, y = -0.23, size = Vector2.new(9, 15), tilt = 0.44 },
-		{ x = 0.4, y = 0.36, size = Vector2.new(22, 11), tilt = -0.14 },
-		{ x = 0.23, y = -0.09, size = Vector2.new(11, 20), tilt = 0.31 },
-		{ x = 0.60, y = -0.37, size = Vector2.new(10, 8), tilt = -0.4 },
-	}
-	local visible = CFrame.lookAt(at, island.frame.Position)
-	for _, patch in continents do
-		local normal = visible:VectorToWorldSpace(Vector3.new(patch.x, patch.y, -1).Unit)
-		local center = at + normal * 33.3
-		Ground.ball(
-			parent,
-			"Continent",
-			Vector3.new(patch.size.X, patch.size.Y, 3.4),
-			CFrame.lookAt(center, at) * CFrame.Angles(0, 0, patch.tilt),
-			Enum.Material.SmoothPlastic,
-			Color3.fromRGB(99, 183, 145)
-		)
-	end
-	for _, y in { -0.54, 0.12, 0.61 } do
-		local normal = visible:VectorToWorldSpace(Vector3.new(0.12, y, -1).Unit)
-		local center = at + normal * 33.2
-		Ground.ball(
-			parent,
-			"Cloud Bank",
-			Vector3.new(25, 4, 2.9),
-			CFrame.lookAt(center, at) * CFrame.Angles(0, 0, -0.37),
-			Enum.Material.SmoothPlastic,
-			Color3.fromRGB(213, 232, 254)
-		).Transparency =
-			0.26
-	end
+	local frame = CFrame.lookAt(at, Vector3.new(island.frame.X, at.Y, island.frame.Z))
+	Visuals.place(parent, "earthrise", frame, {
+		name = "Ocean Globe",
+		floorWide = true,
+		fallbackShape = "None",
+	})
+	Visuals.place(parent, "earthrise_land", frame, {
+		name = "Continents and Polar Caps",
+		floorWide = true,
+		fallbackShape = "None",
+	})
+	Visuals.place(parent, "earthrise_clouds", frame, {
+		name = "Cloud Bands",
+		transparency = 0.26,
+		floorWide = true,
+		fallbackShape = "None",
+	})
+	Visuals.place(parent, "earthrise_limb", frame, {
+		name = "Atmospheric Limb",
+		material = Enum.Material.Neon,
+		transparency = 0.94,
+		floorWide = true,
+		fallbackShape = "None",
+	})
 end
 
 function Lunar.build(_ctx: Build.Context, world: Folder, island: Ground.Island)

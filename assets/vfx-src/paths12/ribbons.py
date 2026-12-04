@@ -3,6 +3,7 @@
 import json
 import math
 import re
+from bisect import bisect_left
 from collections import defaultdict
 
 from surfaces import Mesh, grain, lerp, tint
@@ -123,7 +124,7 @@ class Path:
             return max(containing, key=lambda item: item[1])[2]
         return max(nearest, key=lambda item: item[0])[2]
 
-    def samples(self):
+    def samples(self, softened_risers=False):
         start, end = self.limits
         curvature = abs(self.bend) * 2 * math.pi ** 2 / self.length ** 2
         interval = min(8.4, math.sqrt(8 * 0.10 / curvature)) if curvature else 10.2
@@ -146,8 +147,11 @@ class Path:
                         high = mid
                 switch = (low + high) * 0.5
                 point = self.point(switch)
-                if abs(height_at(current, point) - height_at(previous, point)) > 0.11:
-                    before, after = max(start, switch - 0.035 / self.length), min(end, switch + 0.035 / self.length)
+                rise = height_at(current, point) - height_at(previous, point)
+                if abs(rise) > 0.11:
+                    bevel = min(0.22, max(0.10, abs(rise) * 0.28)) if softened_risers else 0.035
+                    before = max(start, switch - (bevel if rise > 0 else 0.035) / self.length)
+                    after = min(end, switch + (bevel if rise < 0 else 0.035) / self.length)
                     times.extend([before, after])
                     ordinary = [point for point in ordinary if abs(point - switch) * self.length > 0.29]
             previous_t, previous = t, current
@@ -156,10 +160,24 @@ class Path:
         for t in sorted(set(times)):
             if not result or (t - result[-1]) * self.length >= 0.028:
                 result.append(t)
+        if softened_risers:
+            for foot in self.feet:
+                if not foot["name"].endswith("Terrace Stair"):
+                    continue
+                center = tuple(sum(axis) / 4 for axis in zip(*foot["polygon"]))
+                t = self.project(center)
+                index = bisect_left(result, t)
+                if index == 0 or index == len(result) or self.support(t) is not foot:
+                    continue
+                a, b = result[index - 1:index + 1]
+                y0, y1 = (height_at(self.support(p), self.point(p)) for p in (a, b))
+                grade = y0 + (y1 - y0) * (t - a) / (b - a)
+                if abs(grade - height_at(foot, self.point(t))) > 0.055:
+                    result.insert(index, t)
         return result
 
 
-def sweep(path, terrain):
+def sweep(path, terrain, upper=False):
     mesh = Mesh()
     half = path.width / 2
     # From the left underside through two bevels and narrow crystal fillets to the right underside.
@@ -170,17 +188,20 @@ def sweep(path, terrain):
                (-half + 0.70, 0.0, (55, 67, 96)), (0, 0.0, (51, 59, 88)),
                (half - 0.70, 0.0, (55, 67, 96)), (half - 0.53, 0.001, fillet),
                (half - 0.37, -0.006, fillet), (half, -0.18, collar), (half, -0.56, (23, 30, 50))]
+    if upper:
+        del profile[5]
+    crystal = (2, len(profile) - 4)
     previous = None
     first = None
     peak_raise = 0
-    for t in path.samples():
+    for t in path.samples(softened_risers=upper and path.floor == 3):
         foot = path.support(t)
         row = []
         for i, (lateral, rise, rgb) in enumerate(profile):
             x, z = path.station(t, lateral)
             collider = height_at(foot, (x, z))
             ground = terrain.height(x, z)
-            bump = max(0, ground + 0.078 - (collider + 0.035)) if 2 <= i <= 8 else 0
+            bump = max(0, ground + 0.078 - (collider + 0.035)) if 2 <= i <= len(profile) - 3 else 0
             peak_raise = max(peak_raise, bump)
             y = collider + 0.035 + rise + bump
             if i in (0, len(profile) - 1) and math.isfinite(ground):
@@ -189,7 +210,7 @@ def sweep(path, terrain):
             row.append(mesh.vertex((x, y, z), tint(rgb, bias)))
         if previous:
             for i in range(len(row) - 1):
-                mesh.face((previous[i], previous[i + 1], row[i + 1], row[i]), 1 if i in (2, 7) else 0)
+                mesh.face((previous[i], previous[i + 1], row[i + 1], row[i]), 1 if i in crystal else 0)
         else:
             first = row
         previous = row
@@ -219,13 +240,13 @@ def sweep(path, terrain):
     return mesh
 
 
-def build_routes(layout, root):
+def build_routes(layout, root, floors=(1, 2, 3), upper=False):
     districts = {
         1: [("pale_hollow", "rune_sanctum", "aura_shrine")],
         2: [("storm_spire", "starfall_isle"), ("twilight_field", "lunar_crater"), ("comet_reach", "rift")],
         3: [("astral_field", "solar_array"), ("nebula_drift", "void_singularity"), ("constellation_peak",)],
     }
-    for floor in (1, 2, 3):
+    for floor in floors:
         filename = root / "build/map-export" / f"floor{floor}.json"
         info = json.loads(filename.read_text(encoding="utf-8-sig"))
         terrain = Terrain(root, floor)
@@ -235,6 +256,6 @@ def build_routes(layout, root):
             mesh = Mesh()
             for entry in floor_paths:
                 if entry["id"] in ids:
-                    mesh.join(sweep(Path(entry, info["footprints"]), terrain))
+                    mesh.join(sweep(Path(entry, info["footprints"]), terrain, upper=upper))
             origin = tuple(round((min(axis) + max(axis)) / 2, 2) for axis in zip(*mesh.vertices))
             yield f"floor{floor}_paths{index:02d}", mesh, origin

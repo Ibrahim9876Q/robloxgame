@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
+local Visuals = require(script.Parent.PropVisuals)
 
 local Solar = {}
 local GOLD = Color3.fromRGB(253, 191, 87)
@@ -11,7 +12,7 @@ local WHITE_GOLD = Color3.fromRGB(255, 229, 153)
 
 local function mirror(island: Ground.Island, foot: Vector3, focus: Vector3, index: number)
 	local parent = island.geometry
-	Build.disc(
+	local base = Build.disc(
 		parent,
 		"Mirror Footing",
 		foot + Vector3.yAxis * 0.22,
@@ -21,48 +22,22 @@ local function mirror(island: Ground.Island, foot: Vector3, focus: Vector3, inde
 		island.stone,
 		true
 	)
-	Build.disc(
-		parent,
-		"Mirror Bearing",
-		foot + Vector3.yAxis * 1.8,
-		1.32,
-		3.3,
-		Enum.Material.Metal,
-		GOLD
-	)
+	Visuals.walkSurface(base, "heliostat_foot", CFrame.new(foot))
 	local model = Build.model(parent, "Heliostat" .. index, Enum.ModelStreamingMode.Atomic)
 	local axle = foot + Vector3.yAxis * (4.3 + index % 3)
 	local pose = CFrame.lookAt(axle, focus + Vector3.yAxis * 9)
-	local back = Build.part(
-		model,
-		"Mirror Chassis",
-		Vector3.new(8.4, 6.5, 0.5),
-		pose,
-		Enum.Material.Metal,
-		Color3.fromRGB(121, 79, 54)
-	)
-	model.PrimaryPart = back
-	for column = -1, 1 do
-		local plate = Build.part(
-			model,
-			"Reflector",
-			Vector3.new(2.56, 5.76, 0.25),
-			pose * CFrame.new(column * 2.68, 0, -0.31) * CFrame.Angles(0, column * 0.05, 0),
-			Enum.Material.Metal,
-			WHITE_GOLD
-		)
-		plate.Reflectance = 0.38
-	end
-	for _, y in { -3.0, 3.0 } do
-		Build.part(
-			model,
-			"Mirror Inlay",
-			Vector3.new(7.9, 0.16, 0.1),
-			pose * CFrame.new(0, y, -0.49),
-			Enum.Material.Neon,
-			GOLD
-		)
-	end
+	model.PrimaryPart = Build.anchor(model, "Mirror Axle", Vector3.one, pose)
+	Visuals.place(model, "heliostat", pose, {
+		name = "Heliostat Reflector",
+		material = Enum.Material.Metal,
+		fallbackShape = "None",
+	})
+	Visuals.place(model, "heliostat_inlay", pose, {
+		name = "Reflector Engraving",
+		color = GOLD,
+		material = Enum.Material.Neon,
+		fallbackShape = "None",
+	})
 	model:SetAttribute("MirrorIndex", index)
 	model:SetAttribute("FocusPosition", focus)
 	CollectionService:AddTag(model, "FxMirror")
@@ -70,7 +45,7 @@ end
 
 function Solar.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 	local focus = Ground.at(island, -48, 0, -13)
-	Build.disc(
+	local court = Build.disc(
 		island.geometry,
 		"Collector Court",
 		focus - Vector3.yAxis * 0.35,
@@ -80,34 +55,35 @@ function Solar.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 		Color3.fromRGB(77, 57, 64),
 		true
 	)
-	Ground.activityRing(island, "Collector Outline", focus, 33.3)
+	local frame = CFrame.new(focus + Vector3.yAxis * 0.02) * island.frame.Rotation
+	Visuals.walkSurface(court, "collector_court", frame)
+	Visuals.place(island.geometry, "collector_court_inlay", frame, {
+		name = "Collector Circuit",
+		color = GOLD,
+		material = Enum.Material.Neon,
+		floorWide = true,
+		fallbackShape = "None",
+	})
 	local pad = Ground.pad(ctx, island, "SolarFocus", focus, 8, WHITE_GOLD)
-	local shaft = Build.disc(
+	Visuals.place(
 		island.geometry,
-		"Focused Sunlight",
-		pad.Position + Vector3.yAxis * 9,
-		4.65,
-		18,
-		Enum.Material.Neon,
-		WHITE_GOLD
+		"lift_column_beam",
+		CFrame.new(pad.Position + Vector3.yAxis * 9),
+		{
+			name = "Focused Sunlight",
+			scale = Vector3.new(4.65, 18, 4.65),
+			color = WHITE_GOLD,
+			material = Enum.Material.Neon,
+			transparency = 0.89,
+			fallbackShape = "None",
+		}
 	)
-	shaft.Transparency = 0.89
 	Build.pointLight(pad, WHITE_GOLD, 25, 1.65)
 	for index = 1, 8 do
 		local angle = (index / 8) * 2 * math.pi + math.pi / 8
 		local radial =
 			island.frame:VectorToWorldSpace(Vector3.new(math.cos(angle), 0, math.sin(angle)))
 		mirror(island, focus + radial * 27, focus, index)
-		Build.stroke(
-			island.geometry,
-			"Collector Circuit",
-			focus + radial * 10 + Vector3.yAxis * 0.075,
-			focus + radial * 24 + Vector3.yAxis * 0.075,
-			0.28,
-			0.09,
-			Enum.Material.Neon,
-			GOLD
-		)
 	end
 end
 

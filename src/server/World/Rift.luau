@@ -37,7 +37,7 @@ function Rift.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 			true
 		)
 		collider.CastShadow = false
-		Visuals.fallback(collider, group)
+		Visuals.failureFallback(collider, group)
 	end
 	Visuals.place(parent, "rift_stairs", frame, {
 		name = "Carved Rift Approach",

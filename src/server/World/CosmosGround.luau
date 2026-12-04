@@ -3,6 +3,7 @@
 local Build = require(script.Parent.Build)
 local Layout = require(script.Parent.Layout)
 local Props = require(script.Parent.Props)
+local Visuals = require(script.Parent.PropVisuals)
 
 local Ground = {}
 
@@ -104,7 +105,7 @@ function Ground.pad(
 	color: Color3
 ): Part
 	local top = center + Vector3.yAxis * 0.2
-	Build.disc(
+	local collider = Build.disc(
 		island.geometry,
 		name .. " Plinth",
 		center + Vector3.yAxis * 0.09,
@@ -114,18 +115,27 @@ function Ground.pad(
 		island.stone,
 		true
 	)
-	Ground.activityRing(island, name .. " Rim", top, radius + 0.32)
+	local padFrame = CFrame.new(top) * island.frame.Rotation
+	local baseScale = (radius + 1.25) / 10
+	Visuals.walkSurface(collider, "activity_pad", padFrame, Vector3.new(baseScale, 1, baseScale))
+	local ringScale = (radius + 0.32) / 8.95
+	Visuals.place(island.geometry, "activity_pad_inlay", padFrame, {
+		name = name .. " Rim",
+		scale = Vector3.new(ringScale, 1, ringScale),
+		color = color,
+		material = Enum.Material.Neon,
+		fallbackShape = "None",
+	})
 	local anchor = Build.pad(ctx, name, top - Vector3.yAxis * 0.1, radius)
-	local light = Build.disc(
-		anchor,
-		"Inset",
-		top + Vector3.yAxis * 0.02,
-		radius * 0.8,
-		0.035,
-		Enum.Material.Neon,
-		color
-	)
-	light.Transparency = 0.68
+	local lens = radius * 0.8
+	Visuals.place(anchor, "pad_lens", padFrame + Vector3.yAxis * 0.02, {
+		name = "Inset",
+		scale = Vector3.new(lens, 1.4, lens),
+		color = color,
+		material = Enum.Material.Neon,
+		transparency = 0.68,
+		fallbackShape = "None",
+	})
 	return anchor
 end
 

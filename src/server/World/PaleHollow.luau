@@ -72,7 +72,7 @@ function PaleHollow.build(ctx: Build.Context, world: Folder)
 	}
 	local arrival = PaleHollow.arrival
 	local approach = Vector3.new(arrival.X, 0, arrival.Z)
-	Masonry.field(ctx, parent, "pale_field", Vector3.yAxis * 0.18, 92, PALE.accent)
+	Masonry.field(ctx, parent, "pale_field", Vector3.yAxis * 0.18, 92)
 	Build.region(ctx, "pale_hollow", CFrame.new(0, 22, 0), Vector3.new(209, 66, 222))
 	Build.spawn(ctx, "pale_hollow", arrival, Vector3.zero)
 	Routes.sign(ctx, "pale_hollow")

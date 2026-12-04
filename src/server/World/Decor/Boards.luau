@@ -6,6 +6,8 @@ local BakedBoards = require(script.Parent.BakedBoards)
 local Geometry = require(script.Parent.Geometry)
 local Placement = require(script.Parent.Placement)
 local Themes = require(script.Parent.Themes)
+local SurfaceArt = require(script.Parent.Parent.SurfaceArt)
+local BakedPlacement = require(game:GetService("ReplicatedStorage").Shared.Mesh.BakedPlacement)
 
 local Boards = {}
 local basalt = Enum.Material.Basalt
@@ -344,6 +346,19 @@ function Boards.frame(
 	local retainingFoot = face:FindFirstChild("Board Retaining Foot")
 	if retainingFoot and retainingFoot:IsA("BasePart") then
 		retainingFoot.Parent = plinth
+		local size = retainingFoot.Size
+		local options: BakedPlacement.Props = {
+			name = "Baked Board Retaining Foot",
+			parent = plinth,
+			cframe = retainingFoot.CFrame * CFrame.new(0, size.Y / 2, 0),
+			scale = size / V(18, 1.6, 3.8),
+			color = Color3.new(1, 1, 1):Lerp(accent, 0.24),
+			floorWide = true,
+			fallbackShape = "None",
+		}
+		if BakedPlacement.place("paths12/board_retaining_foot", options) then
+			SurfaceArt.hide(retainingFoot)
+		end
 	end
 	local mountY = if plaque then -h - 0.37 else -h - 0.92
 	local footSize = V(

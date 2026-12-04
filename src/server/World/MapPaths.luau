@@ -5,6 +5,7 @@ local Placement = require(game:GetService("ReplicatedStorage").Shared.Mesh.Baked
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local Layout = require(script.Parent.Layout)
+local SurfaceArt = require(script.Parent.SurfaceArt)
 
 local Paths = {}
 local AXIS = Vector3.yAxis
@@ -34,7 +35,7 @@ local function deck(
 		stone,
 		true
 	)
-	part.CastShadow = false
+	SurfaceArt.hide(part)
 	part:SetAttribute("MapWalkway", true)
 	part:SetAttribute("MapPathCollider", true)
 end
@@ -162,31 +163,21 @@ function Paths.curved(
 end
 
 function Paths.mount(floor: Instance, index: number)
-	local group = string.format("floor%d_paths", index)
 	local art = Instance.new("Model")
 	art.Name = "Baked Path Ribbons"
 	art.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	for chunk = 1, CHUNKS[index] do
-		local key = string.format("%s%02d", group, chunk)
+		local key = string.format("floor%d_paths%02d", index, chunk)
 		local options: Placement.Props = {
 			name = "Baked " .. key,
 			parent = art,
 			floor = index,
 			floorWide = true,
 			fallbackShape = "None",
-			fallbackGroup = group,
 		}
 		if not Placement.place("paths12/" .. key, options) then
 			art:Destroy()
 			return
-		end
-	end
-	-- Publish a complete ribbon set before making the physical slabs invisible.
-	-- A client that cannot hydrate the set can reveal the same slabs locally.
-	for _, part in floor:GetDescendants() do
-		if part:IsA("BasePart") and part:GetAttribute("MapPathCollider") == true then
-			part.Transparency = 1
-			Placement.fallback(part, group, 0)
 		end
 	end
 	art.Parent = floor

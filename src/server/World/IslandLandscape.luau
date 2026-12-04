@@ -8,6 +8,7 @@ local MapMesh = require(script.Parent.MapMesh)
 local Paths = require(script.Parent.MapPaths)
 local WalkSurface = require(script.Parent.MapMesh.WalkSurface)
 local Scenery = require(script.Parent.CosmosScenery)
+local SurfaceArt = require(script.Parent.SurfaceArt)
 local Paving = require(script.Parent.TerrainPaving)
 local WorldTerrain = require(script.Parent.WorldTerrain)
 
@@ -33,9 +34,17 @@ local function basin(parent: Instance, floor: number)
 		Enum.Material.Glass,
 		spec.color
 	)
-	water.Transparency = 0.2
-	water.Reflectance = 0.2
 	water:SetAttribute("MapWater", true)
+	water:SetAttribute("MapProp", true)
+	local scale = spec.radius / 16
+	SurfaceArt.mount(
+		parent,
+		"basin_water",
+		CFrame.new(water.Position + Vector3.yAxis * 0.095),
+		Vector3.new(scale, 1, scale),
+		spec.color:Lerp(Color3.new(1, 1, 1), 0.60),
+		{ water }
+	)
 end
 
 function Landscape.build(world: Folder)

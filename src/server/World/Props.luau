@@ -89,7 +89,7 @@ function Props.lantern(parent: Instance, base: Vector3, accent: Color3, lit: boo
 			Enum.Material.Slate,
 			finish
 		)
-		Visuals.fallback(part, group)
+		Visuals.failureFallback(part, group)
 	end
 	Visuals.place(model, "lantern", frame, {
 		name = "Caged Lantern Post",

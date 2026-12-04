@@ -325,6 +325,17 @@ function Audit.check(world: Instance)
 	for _, item in world:GetDescendants() do
 		if item:IsA("BasePart") then
 			table.insert(parts, item)
+			if
+				item:GetAttribute("MapSurfaceCollider") == true
+				and not (
+					item.Anchored
+					and item.CanCollide
+					and item.CanQuery
+					and item.Transparency == 1
+				)
+			then
+				table.insert(failures, item:GetFullName() .. " is not an invisible walk surface")
+			end
 			if item.Material == Enum.Material.Brick then
 				table.insert(failures, item:GetFullName() .. " uses brick")
 			end

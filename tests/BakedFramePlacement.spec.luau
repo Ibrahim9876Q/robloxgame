@@ -56,6 +56,40 @@ local function proxyPose(anchor, pose: CFrame, key: string)
 	samePose(anchor.CFrame, center, anchor:GetFullName())
 end
 
+local feet, terraces = 0, 0
+for _, part in world:GetDescendants() do
+	if part.Name == "Board Retaining Foot" then
+		local plinth = assert(part.Parent)
+		local art =
+			assert(plinth:FindFirstChild("Baked Board Retaining Foot"), plinth:GetFullName())
+		assert(part.Transparency == 1 and part.CanCollide and part.CanQuery)
+		proxyPose(
+			art,
+			part.CFrame * r.CFrame.new(0, part.Size.Y / 2, 0),
+			"paths12/board_retaining_foot"
+		)
+		feet += 1
+	elseif part.Name == "District Approach" then
+		local walls, meshes = {}, {}
+		for _, child in part:GetChildren() do
+			if child.Name == "Terrace Retaining Wall" or child.Name == "Terrace Coping" then
+				assert(child.Transparency == 1)
+				if child.Name == "Terrace Retaining Wall" then
+					table.insert(walls, child)
+				end
+			elseif child:GetAttribute("BakedMesh") == "paths12/terrace_wall" then
+				table.insert(meshes, child)
+			end
+		end
+		assert(#walls == #meshes, part:GetFullName())
+		for index, wall in walls do
+			proxyPose(meshes[index], wall.CFrame * r.CFrame.new(0, 1.31, 0), "paths12/terrace_wall")
+			terraces += 1
+		end
+	end
+end
+assert(feet > 0 and terraces > 0, "Missing baked retaining feet or terraces")
+
 for _, frame in world:GetDescendants() do
 	if frame.Name ~= "BoardFrame" or not frame:IsA("Model") then
 		continue

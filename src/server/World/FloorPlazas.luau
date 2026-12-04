@@ -68,7 +68,7 @@ local function terminal(
 			Build.slate,
 			true
 		)
-		Visuals.fallback(guard, railGroup)
+		Visuals.failureFallback(guard, railGroup)
 	end
 	local back = Build.part(
 		geometry,
@@ -79,7 +79,7 @@ local function terminal(
 		Build.slate,
 		true
 	)
-	Visuals.fallback(back, railGroup)
+	Visuals.failureFallback(back, railGroup)
 	local threshold = PlazaFinish.deck(
 		geometry,
 		"Lift Approach",

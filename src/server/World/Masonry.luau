@@ -36,10 +36,8 @@ function Masonry.field(
 	parent: Instance,
 	id: string,
 	center: Vector3,
-	width: number,
-	accent: Color3
+	width: number
 )
-	local pale = id == "pale_field"
 	local foundation = Masonry.deck(
 		parent,
 		"Field Foundation",
@@ -47,8 +45,8 @@ function Masonry.field(
 		width + 0.3,
 		width + 0.3,
 		2.6,
-		if pale then Enum.Material.Slate else Enum.Material.Concrete,
-		if pale then Color3.fromRGB(11, 18, 32) else Build.ash,
+		Enum.Material.Slate,
+		Color3.fromRGB(11, 18, 32),
 		id
 	)
 	-- The lower apron bridges the voxel clearance at the field edge.
@@ -58,7 +56,7 @@ function Masonry.field(
 		Vector3.new(width + 7.6, 3.8, width + 7.6),
 		foundation.CFrame * CFrame.new(0, -0.89, 0),
 		Enum.Material.Basalt,
-		if pale then Color3.fromRGB(12, 18, 30) else Build.charcoal,
+		Build.charcoal,
 		true
 	)
 	local anchor = Build.anchor(
@@ -68,18 +66,8 @@ function Masonry.field(
 		CFrame.new(center - Vector3.new(0, 0.5, 0))
 	)
 	anchor:SetAttribute("FieldId", id)
-	FieldPaving.decorate(parent, id, center, width, accent)
-	local fallback: { BasePart } = { foundation, apron }
-	for _, detail in parent:GetChildren() do
-		if
-			detail:IsA("BasePart")
-			and detail.Transparency < 1
-			and (detail.Name == "Basalt Curb" or detail.Name == "Honed Plot Tile")
-		then
-			table.insert(fallback, detail)
-		end
-	end
-	SurfaceArt.mount(parent, id, CFrame.new(center), nil, nil, fallback)
+	FieldPaving.build(parent, center, width)
+	SurfaceArt.mount(parent, id, CFrame.new(center), nil, nil, { foundation, apron })
 end
 
 function Masonry.board(

@@ -65,7 +65,9 @@ function Scenery.reservations(world: Instance): { Grid }
 	for _, part in assert(world:FindFirstChild("Geometry")):GetDescendants() do
 		if
 			not part:IsA("BasePart")
-			or (part.Transparency >= 1 and part:GetAttribute("MapPathCollider") ~= true)
+			or (part.Transparency >= 1 and part:GetAttribute("MapSurfaceCollider") ~= true and part:GetAttribute(
+				"MapWater"
+			) ~= true)
 			or part:GetAttribute("MapMeshChunk") == true
 		then
 			continue
@@ -250,8 +252,10 @@ function Scenery.slots(world: Instance)
 				end
 			end
 			-- Give the canopy a chance to claim clear ground before arranging smaller props.
+			-- Constellation needs another candidate after the model footing and obstacle checks.
+			local treeTarget = if island.id == "constellation_peak" then 4 else 3
 			for i = 0, 55 do
-				if treeCount >= 3 then
+				if treeCount >= treeTarget then
 					break
 				end
 				local angle = i * 2.399963

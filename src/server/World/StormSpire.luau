@@ -3,6 +3,7 @@
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local Props = require(script.Parent.Props)
+local Visuals = require(script.Parent.PropVisuals)
 
 local StormSpire = {}
 
@@ -15,68 +16,24 @@ function StormSpire.build(ctx: Build.Context, _world: Folder, island: Ground.Isl
 	Build.info(ctx, "storm_spire", color)
 
 	local center = Ground.at(island, 0, 0, -27)
-	Build.disc(
-		parent,
-		"Conduit Foundation",
-		center + Vector3.yAxis * 0.4,
-		14,
-		0.8,
-		Enum.Material.Basalt,
-		Build.black
-	)
-	Build.disc(
-		parent,
-		"Upper Plinth",
-		center + Vector3.yAxis * 1.4,
-		10,
-		1.2,
-		Enum.Material.Slate,
-		Build.slate
-	)
-	Build.disc(
-		parent,
-		"Storm Spire",
-		center + Vector3.yAxis * 21,
-		4.5,
-		42,
-		Enum.Material.Basalt,
-		Build.charcoal
-	)
-	Build.disc(
-		parent,
-		"Lightning Source",
-		center + Vector3.yAxis * 41.5,
-		3.8,
-		2.2,
-		Enum.Material.Neon,
-		color
-	)
-	for index = 1, 4 do
-		local ring = center + Vector3.yAxis * (4 + index * 8)
-		local radius = 11 - index * 0.87
-		Build.ring(
-			parent,
-			"Induction Coil",
-			ring,
-			radius,
-			12,
-			0.82,
-			0.51,
-			Enum.Material.Metal,
-			Build.ash
-		)
-		Build.ring(
-			parent,
-			"Conduit Discharge",
-			ring + Vector3.yAxis * 0.32,
-			radius,
-			12,
-			0.27,
-			0.13,
-			Enum.Material.Neon,
-			color
-		)
-	end
+	local landmark = CFrame.new(center) * island.frame.Rotation
+	Visuals.place(parent, "storm_spire_foundation", landmark, {
+		name = "Conduit Foundation and Upper Plinth",
+		floorWide = true,
+		fallbackShape = "None",
+	})
+	Visuals.place(parent, "storm_spire", landmark, {
+		name = "Storm Spire",
+		floorWide = true,
+		fallbackShape = "None",
+	})
+	Visuals.place(parent, "storm_spire_inlay", landmark, {
+		name = "Induction Coils and Lightning Source",
+		color = color,
+		material = Enum.Material.Neon,
+		floorWide = true,
+		fallbackShape = "None",
+	})
 	for _, side in { -1, 1 } do
 		local pylon = Ground.at(island, side * 14, 0, -12)
 		Props.pier(parent, CFrame.lookAt(pylon, pad), 6.5, 2.2)

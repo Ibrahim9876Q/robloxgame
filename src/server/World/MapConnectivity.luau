@@ -38,7 +38,7 @@ local function buildIndex(parts: { BasePart }, failures: { string }): { Index }
 	for _, part in parts do
 		if
 			not part.CanCollide
-			or (part.Transparency >= 1 and part:GetAttribute("MapPathCollider") ~= true)
+			or (part.Transparency >= 1 and part:GetAttribute("MapSurfaceCollider") ~= true)
 			or part:GetAttribute("MapMeshChunk") == true
 		then
 			continue

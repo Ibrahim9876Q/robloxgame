@@ -53,7 +53,7 @@ function Paving.collect(world: Instance, footingsOnly: boolean?): Surfaces
 	for _, part in world:GetDescendants() do
 		if
 			not part:IsA("Part")
-			or (part.Transparency >= 1 and part:GetAttribute("MapPathCollider") ~= true)
+			or (part.Transparency >= 1 and part:GetAttribute("MapSurfaceCollider") ~= true)
 		then
 			continue
 		end

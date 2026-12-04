@@ -40,7 +40,7 @@ function Nebula.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 		{ paving }
 	)
 	if top > 0.6 then
-		Build.part(
+		local approach = Build.part(
 			parent,
 			"Drift Basin Approach",
 			Vector3.new(4.2, depth * 0.65, 79),
@@ -48,6 +48,14 @@ function Nebula.build(ctx: Build.Context, _world: Folder, island: Ground.Island)
 			Enum.Material.Slate,
 			island.stone,
 			true
+		)
+		SurfaceArt.mount(
+			parent,
+			"basin_approach",
+			approach.CFrame * CFrame.new(0, approach.Size.Y / 2, 0),
+			approach.Size / Vector3.new(4.2, 1.4, 79),
+			Color3.new(1, 1, 1):Lerp(island.accent, 0.24),
+			{ approach }
 		)
 	end
 	Ground.field(ctx, island, "nebula_field", field, Vector2.new(62, 80))

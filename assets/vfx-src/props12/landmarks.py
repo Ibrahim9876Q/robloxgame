@@ -177,7 +177,6 @@ def portal_horizon():
 
 def portal_stairs():
     body, inlay = Sculpt(), Sculpt()
-    box(body, (0, 4.55, -.35), (21, 12, .70), INK, STONE, .19)
     for index in range(1, 7):
         height, depth = index * .53, 9.32 - (index - 1) * 1.43
         box(body, (0, depth, height / 2), (8.4, 1.43, height), INK, EDGE, .10)
@@ -185,6 +184,10 @@ def portal_stairs():
              (4.025, depth + .74, height - .04), .054, LIGHT, WHITE)
     landing = 9.32 - 5.5 * 1.43 - 2.7 / 2
     box(body, (0, landing, 1.59), (8.4, 2.7, 3.18), INK, STONE)
+    for side in (-1, 1):
+        x = side * 3.7
+        line(inlay, (x, landing - 1.18, 3.195), (x, landing + 1.18, 3.195), .044,
+             LIGHT, WHITE, 4)
     for side in (-1, 1):
         x = side * 4.13
         trace(body, [(x, 9.50, 2.06), (x, 7.9, 2.66), (x, 3.6, 4.30), (x, 1.95, 4.90)],
@@ -200,6 +203,10 @@ def rift_stairs():
         box(body, (0, -2.1 - step * .5, step * .21), (18, 19 - step * 3, step * .42), INK, EDGE, .16)
         line(inlay, (-8.625, 7.3 - step * 2, step * .42 + .025),
              (8.625, 7.3 - step * 2, step * .42 + .025), .051, LIGHT, WHITE)
+        for side in (-1, 1):
+            x, y, z = side * 7.66, 7.3 - step * 2, step * .42 + .026
+            trace(inlay, [(x - side * .36, y, z), (x, y - .31, z), (x + side * .36, y, z)],
+                  .042, LIGHT, WHITE, 4)
     return {"body": body, "inlay": inlay}
 
 

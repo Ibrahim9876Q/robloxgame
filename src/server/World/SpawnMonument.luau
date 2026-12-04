@@ -24,7 +24,7 @@ local function nameplate(parent: Model)
 		Enum.Material.Slate,
 		Build.black
 	)
-	Visuals.fallback(panel, FALLBACK_GROUP)
+	Visuals.failureFallback(panel, FALLBACK_GROUP)
 
 	local display = Instance.new("SurfaceGui")
 	display.Name = "Monument Lettering"
@@ -71,7 +71,7 @@ local function pedestal(parent: Folder)
 		Build.charcoal
 	)
 	slab.CastShadow = false
-	Visuals.fallback(slab, FALLBACK_GROUP)
+	Visuals.failureFallback(slab, FALLBACK_GROUP)
 	for _, step in
 		{
 			{ name = "Monument Lower Step", y = 0.25, radius = 5.6, height = 0.5 },
@@ -89,7 +89,7 @@ local function pedestal(parent: Folder)
 			true
 		)
 		collider.CastShadow = false
-		Visuals.fallback(collider, FALLBACK_GROUP)
+		Visuals.failureFallback(collider, FALLBACK_GROUP)
 	end
 	for _, side in { -1, 1 } do
 		local post = Build.part(
@@ -100,7 +100,7 @@ local function pedestal(parent: Folder)
 			Enum.Material.Basalt,
 			Build.slate
 		)
-		Visuals.fallback(post, FALLBACK_GROUP)
+		Visuals.failureFallback(post, FALLBACK_GROUP)
 	end
 	Visuals.place(monument, "monument", FRAME, {
 		name = "Carved Essence Monument",

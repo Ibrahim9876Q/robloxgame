@@ -295,7 +295,7 @@ local function mineralSpring(model: Model, frame: CFrame, theme: Theme, falls: b
 		Enum.PartType.Cylinder
 	)
 	local fallbackGroup = key .. tostring(frame.Position)
-	Visuals.fallback(foundation, fallbackGroup)
+	Visuals.failureFallback(foundation, fallbackGroup)
 	Visuals.place(model, key, frame, {
 		name = if falls then "Spring Escarpment" else "Mineral Basin",
 		color = pale:Lerp(theme.stone, 0.32),

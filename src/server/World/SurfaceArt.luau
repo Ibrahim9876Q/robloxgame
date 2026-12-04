@@ -4,33 +4,38 @@ local Placement = require(game:GetService("ReplicatedStorage").Shared.Mesh.Baked
 
 local SurfaceArt = {}
 
+function SurfaceArt.hide(part: BasePart)
+	part.Transparency = 1
+	part.CastShadow = false
+	if part.CanCollide then
+		part:SetAttribute("MapSurfaceCollider", true)
+	end
+end
+
 function SurfaceArt.mount(
 	parent: Instance,
 	key: string,
 	top: CFrame,
 	scale: Vector3?,
 	color: Color3?,
-	fallback: { BasePart }
-)
-	local group = string.format("%s@%.2f,%.2f,%.2f", key, top.X, top.Y, top.Z)
-	local anchor = Placement.place("paths12/" .. key, {
-		name = "Baked " .. key,
+	surfaces: { BasePart }
+): Part?
+	for _, part in surfaces do
+		SurfaceArt.hide(part)
+	end
+	local name = key:match("[^/]+$") or key
+	local meshKey = if key:find("/", 1, true) then key else "paths12/" .. key
+	return Placement.place(meshKey, {
+		name = "Baked " .. name,
 		parent = parent,
 		cframe = top,
 		scale = scale,
 		color = color,
 		material = Enum.Material.SmoothPlastic,
 		fallbackShape = "None",
-		fallbackGroup = group,
-		allowOrigin = key == "pale_field",
+		floorWide = true,
+		allowOrigin = name == "pale_field",
 	})
-	if not anchor then
-		return
-	end
-
-	for _, part in fallback do
-		Placement.fallback(part, group)
-	end
 end
 
 return SurfaceArt

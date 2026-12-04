@@ -3,6 +3,8 @@
 local Build = require(script.Parent.Build)
 local Layout = require(script.Parent.Layout)
 local Paths = require(script.Parent.MapPaths)
+local SurfaceArt = require(script.Parent.SurfaceArt)
+local Placement = require(game:GetService("ReplicatedStorage").Shared.Mesh.BakedPlacement)
 
 local Routes = {}
 local bends: { [string]: number } = {
@@ -44,7 +46,7 @@ local function retainingWalls(
 		local top = CFrame.lookAt(start:Lerp(finish, 0.5), finish)
 		local length = (finish - start).Magnitude
 		local rock = district.stone:Lerp(Build.charcoal, 0.47)
-		Build.part(
+		local wall = Build.part(
 			parent,
 			"Terrace Retaining Wall",
 			Vector3.new(4.5, 5.5, length),
@@ -52,7 +54,7 @@ local function retainingWalls(
 			Enum.Material.Rock,
 			rock
 		)
-		Build.part(
+		local coping = Build.part(
 			parent,
 			"Terrace Coping",
 			Vector3.new(5.15, 0.68, length - 0.35),
@@ -60,6 +62,20 @@ local function retainingWalls(
 			Enum.Material.Limestone,
 			rock:Lerp(Build.bone, 0.3)
 		)
+		local options: Placement.Props = {
+			name = "Baked Terrace Walls and Coping",
+			parent = parent,
+			cframe = top,
+			scale = Vector3.new(1, 1, length / 16),
+			floor = district.floor,
+			floorWide = true,
+			color = Build.white:Lerp(district.accent, 0.24),
+			fallbackShape = "None",
+		}
+		if Placement.place("paths12/terrace_wall", options) then
+			SurfaceArt.hide(wall)
+			SurfaceArt.hide(coping)
+		end
 	end
 end
 

@@ -100,8 +100,10 @@ local function bytes(path: string): number
 	return total
 end
 local size = bytes(mesh)
+-- Round 2 adds the upper-floor landmarks and structural kit to the replicated source.
+local sourceLimit = 2_125_000
 assert(
-	originalCount == 60 and size <= 2e6,
+	originalCount == 60 and size <= sourceLimit,
 	string.format("Packed mesh budget exceeded: %d assets, %d bytes", count, size)
 )
 assert(not pcall(Codec.decode, buffer.create(19)), "Malformed container was accepted")

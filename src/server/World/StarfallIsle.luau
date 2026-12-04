@@ -4,6 +4,7 @@ local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local Props = require(script.Parent.Props)
 local SurfaceArt = require(script.Parent.SurfaceArt)
+local Visuals = require(script.Parent.PropVisuals)
 
 local Starfall = {}
 
@@ -29,7 +30,7 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 	)
 	Ground.field(ctx, island, "star_field", field, Vector2.new(64, 47))
 	local dais = Ground.at(island, -43, 0.22, 8)
-	Build.disc(
+	local collider = Build.disc(
 		parent,
 		"Galaxy Dais",
 		dais - Vector3.yAxis * 0.28,
@@ -39,34 +40,15 @@ function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island
 		Color3.fromRGB(164, 145, 119),
 		true
 	)
-	Ground.activityRing(island, "Outer Galaxy Ring", dais, 21.25)
-	Build.ring(
-		parent,
-		"Galaxy Dial",
-		dais + Vector3.yAxis * 0.09,
-		16.8,
-		12,
-		0.25,
-		0.12,
-		Enum.Material.Neon,
-		Color3.fromRGB(180, 159, 255),
-		math.pi / 12
-	)
-	for index = 0, 11 do
-		local angle = index * math.pi / 6
-		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local plane = dais + Vector3.yAxis * 0.09
-		Build.stroke(
-			parent,
-			"Galaxy Hour Mark",
-			plane + radial * 18.05,
-			plane + radial * 20.7,
-			0.33,
-			0.085,
-			Enum.Material.Neon,
-			island.accent
-		)
-	end
+	local dial = CFrame.new(dais) * island.frame.Rotation
+	Visuals.walkSurface(collider, "galaxy_dais", dial)
+	Visuals.place(parent, "galaxy_dais_inlay", dial, {
+		name = "Galaxy Dial Engraving",
+		color = island.accent,
+		material = Enum.Material.Neon,
+		floorWide = true,
+		fallbackShape = "None",
+	})
 	for _, x in { -61, -25 } do
 		local base = Ground.at(island, x, 0.22, 8)
 		local foot = CFrame.lookAt(base, Vector3.new(dais.X, base.Y, dais.Z))

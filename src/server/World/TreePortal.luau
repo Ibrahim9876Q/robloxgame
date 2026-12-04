@@ -9,6 +9,7 @@
 local Build = require(script.Parent.Build)
 local Props = require(script.Parent.Props)
 local Visuals = require(script.Parent.PropVisuals)
+local SurfaceArt = require(script.Parent.SurfaceArt)
 
 local TreePortal = {}
 local RED = Color3.fromRGB(242, 14, 73)
@@ -33,7 +34,7 @@ local function stairs(model: Model, frame: CFrame, group: string)
 			true
 		)
 		tread.CastShadow = false
-		Visuals.fallback(tread, group)
+		Visuals.failureFallback(tread, group)
 	end
 	local landingLength = 2.7
 	local landingZ = firstCenter + 5.5 * pitch + landingLength / 2
@@ -47,7 +48,7 @@ local function stairs(model: Model, frame: CFrame, group: string)
 		true
 	)
 	threshold.CastShadow = false
-	Visuals.fallback(threshold, group)
+	Visuals.failureFallback(threshold, group)
 	Visuals.place(model, "portal_stairs", frame, {
 		name = "Carved Portal Stair",
 		fallbackGroup = group,
@@ -108,7 +109,8 @@ function TreePortal.build(parent: Instance, court: BasePart, frame: CFrame)
 	)
 	foundation.CastShadow = false
 	local group = "Tree Portal " .. court.Name
-	Visuals.fallback(foundation, group)
+	local top = foundation.CFrame + Vector3.yAxis * (foundation.Size.Y * 0.5)
+	SurfaceArt.mount(model, "portal_foundation", top, nil, nil, { foundation })
 	frame = footing * CFrame.new(0, 0.3, 0)
 	model:SetAttribute("MapPortal", court.Name)
 	model:SetAttribute("MapFrame", frame)

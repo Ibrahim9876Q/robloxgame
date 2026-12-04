@@ -2,62 +2,15 @@
 
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
+local Visuals = require(script.Parent.PropVisuals)
 
 local Constellation = {}
 local GEM = Color3.fromRGB(139, 178, 255)
 local PAD_IDLE = Color3.fromRGB(79, 106, 156)
 
-local function observatory(island: Ground.Island, center: Vector3)
-	local radius = 34
-	local shell = Ground.ball(
-		island.geometry,
-		"Observatory Dome",
-		Vector3.one * (radius * 2),
-		CFrame.new(center - Vector3.yAxis * 0.65),
-		Enum.Material.Glass,
-		Color3.fromRGB(95, 142, 213)
-	)
-	shell.Transparency = 0.87
-	-- Six structural meridians make the slotted dome legible from below.
-	for meridian = 0, 5 do
-		local angle = meridian * math.pi / 3 + math.pi / 6
-		local radial =
-			island.frame:VectorToWorldSpace(Vector3.new(math.cos(angle), 0, math.sin(angle)))
-		local from = center + radial * radius
-		for section = 1, 5 do
-			local latitude = section * math.pi / 10
-			local to = center
-				+ radial * (math.cos(latitude) * radius)
-				+ Vector3.yAxis * (math.sin(latitude) * radius)
-			Build.stroke(
-				island.geometry,
-				"Observatory Rib",
-				from,
-				to,
-				0.83,
-				0.42,
-				Enum.Material.Metal,
-				island.stone:Lerp(GEM, 0.56)
-			)
-			from = to
-		end
-	end
-	Build.ring(
-		island.geometry,
-		"Observatory Crown",
-		center + Vector3.yAxis * 30,
-		14.7,
-		24,
-		0.49,
-		0.18,
-		Enum.Material.Neon,
-		island.accent
-	)
-end
-
 function Constellation.build(_ctx: Build.Context, world: Folder, island: Ground.Island)
 	local center = Ground.at(island, -46, 0.19, -13)
-	Build.disc(
+	local floor = Build.disc(
 		island.geometry,
 		"Star Map Floor",
 		center - Vector3.yAxis * 0.22,
@@ -67,27 +20,35 @@ function Constellation.build(_ctx: Build.Context, world: Folder, island: Ground.
 		Color3.fromRGB(86, 117, 158),
 		true
 	)
-	Ground.activityRing(island, "Celestial Meridian", center, 33.45)
-	Build.ring(
-		island.geometry,
-		"Coordinate Ring",
-		center + Vector3.yAxis * 0.07,
-		24,
-		24,
-		0.25,
-		0.09,
-		Enum.Material.Metal,
-		GEM
-	)
-	observatory(island, center)
+	local frame = CFrame.new(center) * island.frame.Rotation
+	Visuals.walkSurface(floor, "star_map", frame)
+	Visuals.place(island.geometry, "star_map_inlay", frame, {
+		name = "Celestial Meridian",
+		color = GEM,
+		material = Enum.Material.Neon,
+		floorWide = true,
+		fallbackShape = "None",
+	})
+	Visuals.place(island.geometry, "observatory", frame, {
+		name = "Observatory Ribs and Crown",
+		floorWide = true,
+		fallbackShape = "None",
+	})
+	Visuals.place(island.geometry, "observatory_shell", frame, {
+		name = "Observatory Dome",
+		color = Color3.fromRGB(95, 142, 213),
+		material = Enum.Material.Glass,
+		transparency = 0.87,
+		doubleSided = true,
+		floorWide = true,
+		fallbackShape = "None",
+	})
 
 	local pads = Build.model(world, "Constellation", Enum.ModelStreamingMode.Persistent)
-	local positions: { Vector3 } = {}
 	for index = 1, 9 do
 		local row = math.floor((index - 1) / 3)
 		local column = (index - 1) % 3
 		local at = Ground.at(island, -46 + (column - 1) * 15, 0.19, -13 + (1 - row) * 15)
-		positions[index] = at
 		local anchor = Build.disc(
 			pads,
 			"Pad" .. index,
@@ -98,7 +59,7 @@ function Constellation.build(_ctx: Build.Context, world: Folder, island: Ground.
 			PAD_IDLE
 		)
 		anchor.Transparency = 1
-		Build.disc(
+		local plate = Build.disc(
 			island.geometry,
 			"Star Pad Plate",
 			at + Vector3.yAxis * 0.045,
@@ -108,42 +69,22 @@ function Constellation.build(_ctx: Build.Context, world: Folder, island: Ground.
 			island.stone,
 			true
 		)
-		local inset = Build.disc(
-			anchor,
-			"Inset",
-			at + Vector3.yAxis * 0.145,
-			3.91,
-			0.025,
-			Enum.Material.Neon,
-			PAD_IDLE
-		)
-		inset.Transparency = 0.54
-		Build.ring(
-			island.geometry,
-			"Pad Setting",
-			at + Vector3.yAxis * 0.14,
-			4.3,
-			6,
-			0.21,
-			0.08,
-			Enum.Material.Neon,
-			GEM
-		)
-	end
-	local lines =
-		{ { 1, 2 }, { 2, 3 }, { 1, 5 }, { 3, 5 }, { 4, 6 }, { 5, 7 }, { 5, 9 }, { 7, 8 }, { 8, 9 } }
-	for _, link in lines do
-		Build.stroke(
-			island.geometry,
-			"Star Chart Link",
-			positions[link[1]] + Vector3.yAxis * 0.056,
-			positions[link[2]] + Vector3.yAxis * 0.056,
-			0.24,
-			0.07,
-			Enum.Material.Neon,
-			GEM
-		).Transparency =
-			0.38
+		local padFrame = CFrame.new(at + Vector3.yAxis * 0.125) * island.frame.Rotation
+		Visuals.walkSurface(plate, "star_pad", padFrame)
+		Visuals.place(island.geometry, "star_pad_inlay", padFrame, {
+			name = "Pad Setting",
+			color = GEM,
+			material = Enum.Material.Neon,
+			fallbackShape = "None",
+		})
+		Visuals.place(anchor, "pad_lens", CFrame.new(at + Vector3.yAxis * 0.145), {
+			name = "Inset",
+			scale = Vector3.new(3.91, 1, 3.91),
+			color = PAD_IDLE,
+			material = Enum.Material.Neon,
+			transparency = 0.54,
+			fallbackShape = "None",
+		})
 	end
 end
 

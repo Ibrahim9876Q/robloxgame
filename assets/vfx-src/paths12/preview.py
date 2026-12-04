@@ -97,7 +97,7 @@ def orb(scene, position, scale, glass):
             mesh.face((a[i], b[i], b[j], a[j]))
         mesh.face((rings[2][i], poles[1], rings[2][j]))
     mesh.object("Essence stand-in", scene.collection, [glass])
-    lamp(scene, "Essence wash", blender_point((x, y * 0.55, z)), (0.09, 1, 0.32), 32 * scale, size=1.1)
+    lamp(scene, "Essence wash", blender_point((x, y - scale * 0.72, z)), (0.09, 1, 0.32), 32 * scale, size=1.1)
 
 
 def ground(scene, terrain, crop, rock):

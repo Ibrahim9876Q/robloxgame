@@ -29,7 +29,14 @@ type AuthoredFallback = {
 	group: string,
 	original: number,
 	visibleTransparency: number?,
-	hydrated: boolean?,
+	shown: boolean?,
+}
+export type Snapshot = {
+	eligible: number,
+	hydrated: number,
+	pending: number,
+	failed: number,
+	templates: number,
 }
 
 local function removeVisual(record: Record)
@@ -66,7 +73,10 @@ local function draw(record: Record, template: MeshPart?)
 	end
 end
 
-function Hydrator.watch(world: Instance, mobile: boolean): ((Vector3?) -> (), () -> ())
+function Hydrator.watch(
+	world: Instance,
+	mobile: boolean
+): ((Vector3?) -> (), () -> (), () -> Snapshot)
 	local radius, gap = if mobile then 220 else 300, 40
 	-- A floor holds up to ~620 anchors and ~75 unique meshes (Phase 12); desktop draws all of them.
 	local instanceLimit, templateLimit = if mobile then 420 else 760, if mobile then 56 else 96
@@ -75,7 +85,7 @@ function Hydrator.watch(world: Instance, mobile: boolean): ((Vector3?) -> (), ()
 	local failed: { [string]: boolean } = {}
 	local fallbackParts: { [BasePart]: { floor: number, original: number }? } = {}
 	local authoredFallbacks: { [BasePart]: AuthoredFallback? } = {}
-	local readyFallbackGroups: { [string]: boolean } = {}
+	local failedFallbackGroups: { [string]: boolean } = {}
 	local fallbackFloor: number? = nil
 	local currentFloor: number? = nil
 	local wanted: { [Record]: boolean } = {}
@@ -101,6 +111,9 @@ function Hydrator.watch(world: Instance, mobile: boolean): ((Vector3?) -> (), ()
 						else instance.LocalTransparencyModifier,
 					visibleTransparency = transparency,
 				}
+				if not transparency then
+					instance.LocalTransparencyModifier = 1
+				end
 			end
 		end
 	end
@@ -159,24 +172,17 @@ function Hydrator.watch(world: Instance, mobile: boolean): ((Vector3?) -> (), ()
 
 	local function refreshMap()
 		if currentFloor and world:GetAttribute("GroundMode") == "Mesh" then
-			local any = false
 			for _, record in records do
 				if
 					record
 					and record.map
 					and record.floor == currentFloor
+					and failed[record.key]
 					and record.key:find("_surface", 1, true)
 				then
-					any = true
-					if not record.visual then
-						showFallback(currentFloor)
-						return
-					end
+					showFallback(currentFloor)
+					return
 				end
-			end
-			if not any then
-				showFallback(currentFloor)
-				return
 			end
 		end
 		showFallback(nil)
@@ -186,29 +192,23 @@ function Hydrator.watch(world: Instance, mobile: boolean): ((Vector3?) -> (), ()
 		if next(authoredFallbacks) == nil then
 			return
 		end
-		table.clear(readyFallbackGroups)
+		table.clear(failedFallbackGroups)
 		for _, record in records do
-			if record then
-				local fallback = record.fallbackGroup
-				if fallback and readyFallbackGroups[fallback] ~= false then
-					local group = record.groupKey and groups[record.groupKey]
-					readyFallbackGroups[fallback] = record.visual ~= nil
-						and group ~= nil
-						and group.template ~= nil
-				end
+			if record and record.active and record.fallbackGroup and failed[record.key] then
+				failedFallbackGroups[record.fallbackGroup] = true
 			end
 		end
 		for part, entry in authoredFallbacks do
 			if entry then
-				local hydrated = readyFallbackGroups[entry.group] == true
-				if hydrated ~= entry.hydrated then
-					entry.hydrated = hydrated
+				local show = failedFallbackGroups[entry.group] == true
+				if show ~= entry.shown then
+					entry.shown = show
 					if entry.visibleTransparency then
-						part.Transparency = if hydrated
-							then entry.original
-							else entry.visibleTransparency
+						part.Transparency = if show
+							then entry.visibleTransparency
+							else entry.original
 					else
-						part.LocalTransparencyModifier = if hydrated then 1 else entry.original
+						part.LocalTransparencyModifier = if show then entry.original else 1
 					end
 				end
 			end
@@ -313,6 +313,10 @@ function Hydrator.watch(world: Instance, mobile: boolean): ((Vector3?) -> (), ()
 			local template = Presentation.load(pending.key)
 			if not template then
 				failed[pending.key] = true
+				if not closed then
+					refreshMap()
+					refreshAuthoredFallbacks()
+				end
 			elseif closed or groups[pending.key] ~= pending then
 				template:Destroy()
 			else
@@ -382,7 +386,9 @@ function Hydrator.watch(world: Instance, mobile: boolean): ((Vector3?) -> (), ()
 				if record.groupKey ~= key then
 					record.groupKey = key
 					group.members[record] = true
-					draw(record, group.template)
+					if group.template then
+						draw(record, group.template)
+					end
 				end
 			elseif failed[key] and (record.groupKey or not record.active) then
 				-- Only a mesh that failed to build shows its primitive fallback.
@@ -435,7 +441,28 @@ function Hydrator.watch(world: Instance, mobile: boolean): ((Vector3?) -> (), ()
 			leaveAuthoredFallback(part)
 		end
 	end
-	return update, stop
+	local function snapshot(): Snapshot
+		local result: Snapshot =
+			{ eligible = #candidates, hydrated = 0, pending = 0, failed = 0, templates = 0 }
+		for record in wanted do
+			if failed[record.key] then
+				result.failed += 1
+			elseif record.groupKey then
+				if record.visual then
+					result.hydrated += 1
+				else
+					result.pending += 1
+				end
+			end
+		end
+		for _, group in groups do
+			if group and group.template then
+				result.templates += 1
+			end
+		end
+		return result
+	end
+	return update, stop, snapshot
 end
 
 return Hydrator

@@ -117,13 +117,14 @@ local function harness(mobile: boolean)
 		})
 	)
 
-	local update, stop = source().watch(world, mobile)
+	local update, stop, snapshot = source().watch(world, mobile)
 	return {
 		active = active,
 		loaded = loaded,
 		destroyed = destroyed,
 		warnings = warnings,
 		update = update,
+		snapshot = snapshot,
 		stop = function()
 			stop()
 			assert(connections == 0 and next(active) == nil)
@@ -192,9 +193,11 @@ local proxy1 = desktop.place("", 400, 1, true)
 local proxy2 = desktop.place("", 400, 2, true)
 
 desktop.update(r.Vector3.zero)
-assert(proxy1.Transparency == 0 and proxy2.Transparency == 1)
-assert(desktop.active[tree] == "primitive" and desktop.active[outside] == nil)
+assert(proxy1.Transparency == 1 and proxy2.Transparency == 1)
+assert(desktop.active[tree] == nil and desktop.active[outside] == nil)
+assert(desktop.snapshot().pending == 4, "Queued anchors should remain invisible")
 desktop.flush()
+desktop.update(r.Vector3.zero)
 assert(desktop.loaded[1] == "map/floor1_surface01" and #desktop.loaded == 3)
 assert(desktop.active[tree] == "mesh" and desktop.active[secondTree] == "mesh")
 assert(
@@ -219,16 +222,35 @@ assert(proxy2.Transparency == 1)
 local phone = harness(true)
 local phoneFar = phone.place("trees/phoneFar", 245, 1)
 local near = {}
-for i = 1, 18 do
-	near[i] = phone.place("propkit/item" .. i, i * 8, 1)
+for i = 1, 58 do
+	near[i] = phone.place("propkit/item" .. i, i * 3, 1)
 end
 phone.update(r.Vector3.zero)
 phone.flush()
-assert(#phone.loaded == 16 and phone.active[phoneFar] == nil)
-assert(phone.active[near[1]] == "mesh" and phone.active[near[18]] == "primitive")
+assert(#phone.loaded == 56 and phone.active[phoneFar] == nil)
+assert(phone.active[near[1]] == "mesh" and phone.active[near[58]] == nil)
+assert(phone.snapshot().hydrated == 56 and phone.snapshot().eligible == 58)
 phone.update(r.Vector3.new(0, 440, 0))
 assert(next(phone.active) == nil and phone.destroyed["propkit/item1"] == 1)
 phone.stop()
+
+for _, settings in { { mobile = false, limit = 760 }, { mobile = true, limit = 420 } } do
+	local crowded = harness(settings.mobile)
+	local pathAnchor = crowded.place("paths12/floor1", 900, 1, false, nil, true)
+	for i = 1, settings.limit do
+		crowded.place("trees/shared", 1 + i % 190, 1)
+	end
+	crowded.update(r.Vector3.zero)
+	assert(
+		next(crowded.active) == nil,
+		"Instance cap admission showed a substitute before hydration"
+	)
+	crowded.flush()
+	assert(crowded.active[pathAnchor] == "mesh", "Infrastructure lost its slot in a crowded floor")
+	local counts = crowded.snapshot()
+	assert(counts.eligible == settings.limit + 1 and counts.hydrated == settings.limit)
+	crowded.stop()
+end
 
 local traveler = harness(false)
 local queued = traveler.place("trees/neverVisible", 10, 1)
@@ -246,20 +268,33 @@ local path = paths.place("paths12/floor1", 900, 1, false, "floor1 paths", true)
 local authored = paths.place("", 400, 1, true, "floor1 paths")
 local hiddenCollider = paths.place("", 400, 1, true, "floor1 paths", false, 0)
 local incomplete = paths.place("", 400, 1, true, "floor1 partial group")
+local incompleteCollider = paths.place("", 400, 1, true, "floor1 partial group", false, 0)
 paths.place("paths12/segment1", 900, 1, false, "floor1 partial group", true)
 paths.place("paths12/blocked", 900, 1, false, "floor1 partial group", true)
 paths.update(r.Vector3.zero)
-assert(authored.LocalTransparencyModifier == 0 and incomplete.LocalTransparencyModifier == 0)
-assert(hiddenCollider.Transparency == 0, "Missing mesh did not reveal the hidden collider locally")
+assert(authored.LocalTransparencyModifier == 1 and incomplete.LocalTransparencyModifier == 1)
+assert(
+	hiddenCollider.Transparency == 1 and incompleteCollider.Transparency == 1,
+	"Pending mesh showed a fallback collider"
+)
 paths.flush()
 assert(paths.active[path] == "mesh" and authored.LocalTransparencyModifier == 1)
 assert(hiddenCollider.Transparency == 1 and hiddenCollider.LocalTransparencyModifier == 0)
-assert(incomplete.LocalTransparencyModifier == 0, "An incomplete path group hid its fallback")
+assert(
+	incomplete.LocalTransparencyModifier == 0 and incompleteCollider.Transparency == 0,
+	"A confirmed mesh failure did not reveal its fallback"
+)
 paths.update(r.Vector3.new(0, 220, 0))
-assert(authored.LocalTransparencyModifier == 0, "Evicted path did not restore authored fallback")
-assert(hiddenCollider.Transparency == 0)
+assert(
+	authored.LocalTransparencyModifier == 1 and incomplete.LocalTransparencyModifier == 1,
+	"An evicted path revealed authored fallback"
+)
+assert(hiddenCollider.Transparency == 1 and incompleteCollider.Transparency == 1)
 paths.stop()
-assert(hiddenCollider.Transparency == 1, "Stopping hydration did not restore server transparency")
+assert(
+	authored.LocalTransparencyModifier == 0 and hiddenCollider.Transparency == 1,
+	"Stopping hydration did not restore original transparency"
+)
 
 local a = harness(false)
 a.place("propkit/board_crest", 0, 1)

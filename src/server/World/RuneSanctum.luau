@@ -27,7 +27,7 @@ local function stonework(parent: Model, frame: CFrame, def: Types.RuneAltarDef)
 		Enum.Material.Slate,
 		Build.slate
 	)
-	Visuals.fallback(proxy, group)
+	Visuals.failureFallback(proxy, group)
 	Visuals.place(parent, "altar", frame, {
 		name = "Runic Platform",
 		color = Build.white:Lerp(def.secondary, 0.18),
@@ -102,7 +102,7 @@ function RuneSanctum.altar(
 	)
 	collider.CastShadow = false
 	local courtGroup = "Altar Court " .. id
-	Visuals.fallback(collider, courtGroup)
+	Visuals.failureFallback(collider, courtGroup)
 	Visuals.place(parent, "altar_court", CFrame.new(base), {
 		name = "Carved Altar Court",
 		color = Build.white:Lerp(definition.secondary, 0.18),

@@ -17,7 +17,6 @@ function PlazaFinish.deck(
 ): Part
 	local deck =
 		Build.part(parent, name, size, frame, Enum.Material.Slate, SLATE:Lerp(accent, 0.08), true)
-	deck.CastShadow = false
 	local key = asset or (if name == "Lift Approach" then "lift_approach" else "court")
 	local scale = if key == "court" then size / Vector3.new(48, 1.1, 22) else nil
 	SurfaceArt.mount(
