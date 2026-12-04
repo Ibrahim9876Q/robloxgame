@@ -5,6 +5,7 @@ local Fx = require(script.Parent.Parent.Primitives)
 local Geometry = require(script.Parent.Parent.Geometry)
 local Streams = require(script.Parent.Parent.CosmicStreams)
 local Textures = require(script.Parent.Parent.Textures)
+local BackdropMeshes = require(script.Parent.BackdropMeshes)
 local Meshes = require(script.Parent.Meshes)
 
 local Sky = {}
@@ -123,27 +124,45 @@ local function planet(
 	ice: Color3,
 	tilt: CFrame
 )
-	local pose = CFrame.new(position) * tilt
-	local body, rings = Meshes.planet(scene.root, pose, size / 1.82, color, ice)
-	if body and rings then
-		addCelestial(scene, body, position, tilt)
-		addCelestial(scene, rings, position, tilt)
-		return
-	end
-	local globe =
-		Cosmos.orb(scene.root, "Distant Ringed Planet", CFrame.new(position), size, color, 0.05)
-	local ring = Geometry.circle(
-		globe,
-		ColorSequence.new(color:Lerp(ice, 0.43), ice),
-		4,
-		1,
-		size * 0.067,
-		0.57
-	)
-	Geometry.resize(ring, size * 0.77, 0, tilt)
-	local outer = Geometry.circle(globe, ColorSequence.new(ice), 4, 1, size * 0.022, 0.43)
-	Geometry.resize(outer, size * 0.87, 0, tilt)
-	addCelestial(scene, globe, position, CFrame.identity)
+	task.defer(function()
+		local root = scene.root
+		if not root.Parent then
+			return
+		end
+		local body, rings = BackdropMeshes.planet(size, color, ice)
+		if not root.Parent then
+			if body then
+				body:Destroy()
+			end
+			if rings then
+				rings:Destroy()
+			end
+			return
+		end
+		local pose = CFrame.new((scene.origin or Vector3.zero) + position) * tilt
+		if body and rings then
+			for _, part in { body, rings } do
+				part:PivotTo(pose)
+				part.Parent = root
+				addCelestial(scene, part, position, tilt)
+			end
+			return
+		end
+		local anchor = Fx.pivot("Distant Planet Fallback Mount", pose, root)
+		BackdropMeshes.fallbackSphere(anchor, size, color, 0.05)
+		local ring = Geometry.circle(
+			anchor,
+			ColorSequence.new(color:Lerp(ice, 0.43), ice),
+			4,
+			1,
+			size * 0.067,
+			0.57
+		)
+		Geometry.resize(ring, size * 0.77, 0, CFrame.identity)
+		local outer = Geometry.circle(anchor, ColorSequence.new(ice), 4, 1, size * 0.022, 0.43)
+		Geometry.resize(outer, size * 0.87, 0, CFrame.identity)
+		addCelestial(scene, anchor, position, tilt)
+	end)
 end
 
 local function aurora(parent: Instance, bearing: number, height: number, width: number): Aurora

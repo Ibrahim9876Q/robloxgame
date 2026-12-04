@@ -1,6 +1,7 @@
 --!strict
 local Debris = game:GetService("Debris")
 
+local BackdropMeshes = require(script.Parent.Atmosphere.BackdropMeshes)
 local Cosmos = require(script.Parent.Cosmos)
 local Fx = require(script.Parent.Primitives)
 local Geometry = require(script.Parent.Geometry)
@@ -26,14 +27,8 @@ local function projectile(
 	local unit = travel.Unit
 	local frame = CFrame.lookAt(origin, origin + unit)
 	local size = if falling then 8.5 else 6.5
-	local head = Cosmos.orb(
-		parent,
-		if falling then "MeteorFireball" else "SkyComet",
-		frame,
-		size,
-		color:Lerp(Fx.white, 0.38),
-		0
-	)
+	local head = Fx.pivot(if falling then "MeteorFireball" else "SkyComet", frame, parent)
+	local fadeHead = BackdropMeshes.glow(head, size, color:Lerp(Fx.white, 0.38), 1)
 	local tail = Fx.attach(head, Vector3.new(0, 0, 60))
 	local start = Fx.attach(head, Vector3.zero)
 	local plume =
@@ -67,7 +62,7 @@ local function projectile(
 		head.CFrame = CFrame.lookAt(position, position + unit)
 		local exposure = math.min(p * 10, (1 - p) * 14, 1)
 		plume.Width0, spine.Width0 = size * 2.5 * exposure, size * 0.8 * exposure
-		head.Transparency = 1 - exposure * 0.97
+		fadeHead(1 - exposure * 0.97)
 		tail.Position = Vector3.new(
 			math.sin(p * 19) * 6,
 			math.cos(p * 15) * 5,
@@ -82,16 +77,10 @@ local function storm(
 	index: number,
 	reduced: boolean
 ): (number, boolean) -> ()
-	local orb = Cosmos.orb(
-		pivot,
-		"StormOrb",
-		pivot.CFrame,
-		if index == 1 then 9.5 else 6.1,
-		color:Lerp(Fx.white, 0.12),
-		0.04
-	)
-	local glow =
-		Cosmos.orb(pivot, "IonShell", pivot.CFrame, if index == 1 then 13 else 9.4, color, 0.72)
+	local orb = Fx.pivot("StormOrb", pivot.CFrame, pivot)
+	BackdropMeshes.glow(orb, if index == 1 then 9.5 else 6.1, color:Lerp(Fx.white, 0.12), 0.04)
+	local glow = Fx.pivot("IonShell", pivot.CFrame, pivot)
+	BackdropMeshes.glow(glow, if index == 1 then 13 else 9.4, color, 0.72)
 	local center = Fx.attach(orb, Vector3.zero)
 	local tip = Fx.attach(orb, Vector3.zero)
 	local flare = Fx.beam(center, tip, ColorSequence.new(color, Fx.white), 4.4, 0.55)
