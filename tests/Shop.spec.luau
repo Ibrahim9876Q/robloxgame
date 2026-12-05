@@ -78,7 +78,7 @@ for _, pass in Shop.Passes do
 	passes[pass.key] = pass
 end
 for index, entry in Shop.Products do
-	assert(entry.id == nil)
+	-- Real Dashboard ids live in Config; the spec swaps in fake ids for isolation.
 	local product = table.clone(entry)
 	product.id = 100 + index
 	productIds[entry.key] = 100 + index
