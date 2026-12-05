@@ -78,6 +78,23 @@ function Cards.amount(amount: number): string
 	return (backwards:reverse():gsub("^,", ""))
 end
 
+function Cards.oddsLink(parent: Frame, size: UDim2, position: UDim2, open: () -> (), left: boolean?)
+	local link = Style.button(parent, size, position)
+	link.Name = "RuneOddsLink"
+	link.BackgroundTransparency = 1
+	link.FontFace = Font.fromEnum(Enum.Font.GothamBold)
+	link.TextColor3 = Color3.fromRGB(231, 255, 246)
+	link.TextXAlignment = if left then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+	link.RichText = true
+	link.Text = "<u>View Rune Odds</u>"
+	link.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = 8
+	limit.MaxTextSize = 13
+	limit.Parent = link
+	Style.press(link, open)
+end
+
 function Cards.price(
 	parent: Instance,
 	size: UDim2,
@@ -103,12 +120,8 @@ function Cards.price(
 	value.TextWrapped = false
 	value.TextScaled = true
 	local iconSize = UDim2.fromScale(0.19, 0.52)
-	local robux = Art.mark(button, "robux", iconSize, Color3.fromRGB(13, 64, 27))
-	local token = Art.mark(button, "token", iconSize)
-	for _, mark in { token, robux } do
-		mark.AnchorPoint = Vector2.new(1, 0.5)
-		mark.Position = UDim2.fromScale(0.315, 0.5)
-	end
+	local mark: Frame? = nil
+	local markedCurrency: Currency? = nil
 	return button,
 		function(currency, price, enabled, showCurrency)
 			local withIcon = showCurrency ~= false
@@ -129,7 +142,23 @@ function Cards.price(
 			value.TextColor3 = if tokens
 				then Color3.fromRGB(89, 48, 13)
 				else Color3.fromRGB(13, 67, 30)
-			robux.Visible, token.Visible = withIcon and not tokens, withIcon and tokens
+			if not withIcon or markedCurrency ~= currency then
+				if mark then
+					mark:Destroy()
+					mark, markedCurrency = nil, nil
+				end
+				if withIcon then
+					local icon = Art.mark(
+						button,
+						if tokens then "token" else "robux",
+						iconSize,
+						if tokens then nil else Color3.fromRGB(13, 64, 27)
+					)
+					icon.AnchorPoint = Vector2.new(1, 0.5)
+					icon.Position = UDim2.fromScale(0.315, 0.5)
+					mark, markedCurrency = icon, currency
+				end
+			end
 			value.Position = UDim2.fromScale(if withIcon then 0.36 else 0.035, 0.09)
 			value.Size = UDim2.fromScale(if withIcon then 0.60 else 0.93, 0.82)
 			value.TextXAlignment = if withIcon
@@ -213,15 +242,12 @@ function Cards.tile(parent: Frame, item: Item, onBuy: () -> (), onDetails: (() -
 	Cards.label(
 		card,
 		item.description,
-		UDim2.fromScale(0.88, if onDetails then 0.13 else 0.16),
+		UDim2.fromScale(0.88, if onDetails then 0.105 else 0.16),
 		UDim2.fromScale(0.06, 0.63),
 		14
 	)
 	if onDetails then
-		local details =
-			Cards.button(card, UDim2.fromScale(0.64, 0.07), UDim2.fromScale(0.18, 0.772), onDetails)
-		details.BackgroundTransparency = 1
-		Cards.label(details, "Rune Odds", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 12, true)
+		Cards.oddsLink(card, UDim2.fromScale(0.72, 0.075), UDim2.fromScale(0.14, 0.742), onDetails)
 	end
 	local _, price =
 		Cards.price(card, UDim2.fromScale(0.84, 0.165), UDim2.fromScale(0.08, 0.823), onBuy)

@@ -40,7 +40,6 @@ local marks: { [string]: { Piece } } = {
 		{ 0.5, 0.5, 0.90, 0.10, 0, 0.5 },
 		{ 0.5, 0.5, 0.10, 0.90, 0, 0.5 },
 	},
-	energy = { { 0.52, 0.49, 0.28, 0.78, 30, 0.03 }, { 0.49, 0.48, 0.59, 0.18, -13, 0.05 } },
 	upgrades = {
 		{ 0.33, 0.39, 0.29, 0.13, 45 },
 		{ 0.33, 0.59, 0.29, 0.13, -45 },
@@ -79,9 +78,60 @@ local function draw(parent: Instance, name: string, fill: Color3)
 	end
 end
 
+local function bolt(parent: Instance, fill: Color3)
+	-- Horizontal slices follow the solid outline, including the two sharp shoulders.
+	local spans = {
+		{
+			top = 0.04,
+			bottom = 0.40,
+			left = 0.72,
+			right = 0.72,
+			endLeft = 0.34,
+			endRight = 0.55,
+			rows = 13,
+		},
+		{
+			top = 0.40,
+			bottom = 0.56,
+			left = 0.34,
+			right = 0.84,
+			endLeft = 0.17,
+			endRight = 0.68,
+			rows = 6,
+		},
+		{
+			top = 0.56,
+			bottom = 0.96,
+			left = 0.46,
+			right = 0.68,
+			endLeft = 0.28,
+			endRight = 0.28,
+			rows = 14,
+		},
+	}
+	for _, span in spans do
+		local height = (span.bottom - span.top) / span.rows
+		for row = 1, span.rows do
+			local t = (row - 0.5) / span.rows
+			local left = span.left + (span.endLeft - span.left) * t
+			local right = span.right + (span.endRight - span.right) * t
+			Art.shape(
+				parent,
+				fill,
+				(left + right) / 2,
+				span.top + (row - 0.5) * height,
+				right - left,
+				height + 0.004
+			)
+		end
+	end
+end
+
 function Art.icon(parent: Instance, name: string, color: Color3?)
 	local fill = color or WHITE
-	if name == "robux" then
+	if name == "energy" then
+		bolt(parent, fill)
+	elseif name == "robux" then
 		local image = Instance.new("ImageLabel")
 		image.Name = "Robux"
 		image.BackgroundTransparency = 1

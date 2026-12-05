@@ -13,11 +13,18 @@ local Cards = require(script.Parent.ShopCards)
 local Chrome = require(script.Parent.ShopChrome)
 local Dialogs = require(script.Parent.ShopDialogs)
 local Catalog = require(script.Parent.ShopCatalog)
+local Budget = require(script.Parent.WorldGuiBudget)
 local Scope = require(script.Parent.Scope)
 local Theme = require(script.Parent.Theme)
 local Shake = require(script.Parent.Parent.Controllers.ScreenShakeController)
 
 type Paint = { key: string, robuxOnly: boolean?, draw: Cards.Price }
+type Tab = {
+	scroll: ScrollingFrame,
+	featured: Catalog.FeaturedControls?,
+	fit: (number, boolean) -> (),
+	paints: { Paint },
+}
 local ShopView = {}
 local player = Players.LocalPlayer
 local closeActive: (() -> ())? = nil
@@ -57,8 +64,9 @@ end
 local function mount(parent: Frame, close: () -> ())
 	local scope = Scope.new(parent)
 	local latest: Types.ClientState? = nil
-	local page: Chrome.Page = "Featured"
-	local paints: { Paint } = {}
+	local page: Chrome.Page? = nil
+	local tabs: { [Chrome.Page]: Tab } = {}
+	local activeTab: Tab? = nil
 	local chrome: Chrome.Controls
 	local transition: Tween? = nil
 	local content = Gui.frame(parent, "CatalogViewport", UDim2.fromScale(1, 1))
@@ -98,8 +106,10 @@ local function mount(parent: Frame, close: () -> ())
 	end
 
 	local function paintPrices()
-		for _, paint in paints do
-			viewPrice(paint)
+		if activeTab then
+			for _, paint in activeTab.paints do
+				viewPrice(paint)
+			end
 		end
 	end
 
@@ -147,32 +157,18 @@ local function mount(parent: Frame, close: () -> ())
 		Dialogs.odds(parent, state, factor, key == "luckSurge")
 	end
 
-	local function bind(key: string, draw: Cards.Price, robuxOnly: boolean?)
-		table.insert(paints, { key = key, draw = draw, robuxOnly = robuxOnly })
-	end
-
-	local pages, featured, fitCatalog = Catalog.new(content, bind, checkout, details)
-
-	local function setPage(nextPage: Chrome.Page)
-		if nextPage == page then
-			return
-		end
-		if transition then
-			transition:Cancel()
-		end
-		pages[page].Visible = false
-		page = nextPage
-		local scroll = pages[page]
-		scroll.Visible = true
-		chrome.setPage(page)
-		featured.animate(page == "Featured" and not Theme.reduced())
-		if not Theme.reduced() then
-			scroll.Position = UDim2.fromOffset(11, 0)
-			transition = Theme.tween(scroll, TAB_SLIDE, { Position = UDim2.fromOffset(0, 0) })
+	local function animateFeatured(active: boolean)
+		local featured = activeTab and activeTab.featured
+		if featured then
+			featured.animate(active)
 		end
 	end
 
 	local function updateBundle()
+		local featured = activeTab and activeTab.featured
+		if not featured then
+			return
+		end
 		local endsAt = Shop.Bundle.endsAt
 		local claimed = latest and latest.data.counters[Shop.Bundle.claimCounter] == 1
 		local alreadyHasPerk = false
@@ -214,15 +210,6 @@ local function mount(parent: Frame, close: () -> ())
 		updateBundle()
 	end
 
-	chrome = Chrome.new(
-		parent,
-		close,
-		setPage,
-		setCurrency,
-		string.format("+1 every %dm %02ds", Shop.TOKEN_INTERVAL // 60, Shop.TOKEN_INTERVAL % 60)
-	)
-	chrome.setPage(page)
-	setCurrency(currency)
 	local function fit()
 		local size = parent.AbsoluteSize
 		if size.X < 1 or size.Y < 1 then
@@ -232,10 +219,69 @@ local function mount(parent: Frame, close: () -> ())
 		local inset = math.clamp(math.round(size.X * 0.0225), 8, 28)
 		content.Position = UDim2.fromOffset(inset, top)
 		content.Size = UDim2.new(1, -inset * 2, 1, -top - inset)
-		fitCatalog(math.max(1, math.floor(size.X - inset * 2 - 5)), size.X < 610)
+		if activeTab then
+			activeTab.fit(math.max(1, math.floor(size.X - inset * 2 - 5)), size.X < 610)
+		end
 	end
+
+	local function setPage(nextPage: Chrome.Page)
+		if nextPage == page then
+			return
+		end
+		if transition then
+			transition:Cancel()
+			transition = nil
+		end
+		local previous = activeTab
+		if previous then
+			animateFeatured(false)
+			previous.scroll.Parent = nil
+		end
+		local tab = tabs[nextPage]
+		if not tab then
+			local paints: { Paint } = {}
+			local scroll, featured, fitTab = Catalog.build(
+				content,
+				nextPage,
+				function(key, draw, robuxOnly)
+					table.insert(paints, { key = key, draw = draw, robuxOnly = robuxOnly })
+				end,
+				checkout,
+				details
+			)
+			tab = { scroll = scroll, featured = featured, fit = fitTab, paints = paints }
+			tabs[nextPage] = tab
+		end
+		page, activeTab = nextPage, tab
+		local slide = previous ~= nil and not Theme.reduced()
+		tab.scroll.Position = UDim2.fromOffset(if slide then 11 else 0, 0)
+		tab.scroll.Parent = content
+		chrome.setPage(nextPage)
+		fit()
+		paintPrices()
+		updateBundle()
+		animateFeatured(latest ~= nil and not Theme.reduced())
+		if slide then
+			transition = Theme.tween(tab.scroll, TAB_SLIDE, { Position = UDim2.fromOffset(0, 0) })
+		end
+		if previous then
+			local playerGui = parent:FindFirstAncestorWhichIsA("PlayerGui")
+			if playerGui then
+				Budget.fit(playerGui, player)
+			end
+		end
+	end
+
+	chrome = Chrome.new(
+		parent,
+		close,
+		setPage,
+		setCurrency,
+		string.format("+1 every %dm %02ds", Shop.TOKEN_INTERVAL // 60, Shop.TOKEN_INTERVAL % 60)
+	)
+	chrome.setCurrency(currency)
 	scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
-	fit()
+	setPage("Featured")
 
 	local setBalance = Counter.bind(chrome.amount, BigNum.zero(), function(value)
 		return Cards.amount(math.round(BigNum.toNumber(value)))
@@ -281,6 +327,11 @@ local function mount(parent: Frame, close: () -> ())
 		if transition then
 			transition:Cancel()
 		end
+		for _, tab in tabs do
+			if tab ~= activeTab then
+				tab.scroll:Destroy()
+			end
+		end
 	end)
 	scope.state(function(state)
 		local before = latest
@@ -289,7 +340,7 @@ local function mount(parent: Frame, close: () -> ())
 			BigNum.new(state.data.tokens),
 			before == nil or state.data.settings.reducedEffects
 		)
-		featured.animate(page == "Featured" and not state.data.settings.reducedEffects)
+		animateFeatured(not state.data.settings.reducedEffects)
 		if before and state.data.tokens < before.data.tokens then
 			burst()
 		end

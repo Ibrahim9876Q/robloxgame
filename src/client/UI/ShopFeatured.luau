@@ -16,6 +16,15 @@ type Offer = {
 }
 local WHITE = Color3.new(1, 1, 1)
 local Featured = {}
+export type Controls = {
+	bundle: Cards.Price,
+	skip: Cards.Price,
+	luck: Cards.Price,
+	status: (string) -> (),
+	separatePrice: (string) -> (),
+	animate: (boolean) -> (),
+	fit: (boolean) -> (),
+}
 
 local function deal(parent: Frame, offer: Offer): (Frame, Cards.Price)
 	local panel = Gui.frame(parent, offer.name, UDim2.fromScale(1, 1))
@@ -32,8 +41,8 @@ local function deal(parent: Frame, offer: Offer): (Frame, Cards.Price)
 	local title = Cards.label(
 		panel,
 		offer.name,
-		UDim2.fromScale(0.49, 0.29),
-		UDim2.fromScale(0.265, 0.21),
+		UDim2.fromScale(0.49, if offer.details then 0.25 else 0.29),
+		UDim2.fromScale(0.265, if offer.details then 0.14 else 0.21),
 		25,
 		true,
 		true
@@ -42,28 +51,19 @@ local function deal(parent: Frame, offer: Offer): (Frame, Cards.Price)
 	local description = Cards.label(
 		panel,
 		offer.description,
-		UDim2.fromScale(0.49, 0.30),
-		UDim2.fromScale(0.265, 0.46),
+		UDim2.fromScale(0.49, if offer.details then 0.28 else 0.30),
+		UDim2.fromScale(0.265, if offer.details then 0.41 else 0.46),
 		14,
 		false,
 		true
 	)
 	description.TextColor3 = WHITE
 	if offer.details then
-		local detail = Cards.button(
+		Cards.oddsLink(
 			panel,
-			UDim2.fromScale(0.43, 0.17),
-			UDim2.fromScale(0.265, 0.77),
-			offer.details
-		)
-		detail.BackgroundTransparency = 1
-		Cards.label(
-			detail,
-			"Rune Odds",
-			UDim2.fromScale(1, 1),
-			UDim2.fromScale(0, 0),
-			12,
-			true,
+			UDim2.fromScale(0.46, 0.22),
+			UDim2.fromScale(0.265, 0.72),
+			offer.details,
 			true
 		)
 	end
@@ -72,7 +72,7 @@ local function deal(parent: Frame, offer: Offer): (Frame, Cards.Price)
 	return panel, price
 end
 
-function Featured.new(parent: Frame, buyBundle: () -> (), skip: Offer, luck: Offer)
+function Featured.new(parent: Frame, buyBundle: () -> (), skip: Offer, luck: Offer): Controls
 	local bundle = Gui.frame(parent, "CosmicStarter", UDim2.fromScale(0.62, 1))
 	Cards.round(bundle, 21)
 	Cards.fill(bundle, Color3.fromRGB(255, 138, 59), Color3.fromRGB(116, 42, 247), 3)

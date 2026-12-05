@@ -124,10 +124,6 @@ function RuneGainFeed.mount(
 	sound.Volume = 0.12
 	sound.Parent = stack
 
-	for _ = 1, MAX_ROWS do
-		table.insert(rows, makeRow(stack))
-	end
-
 	local function hide(row: Row)
 		stopTimer(row)
 		row.reset()
@@ -135,6 +131,7 @@ function RuneGainFeed.mount(
 		row.key = ""
 		row.target = ZERO
 		row.setCount(ZERO, true)
+		row.root.Parent = nil
 	end
 
 	local function fit()
@@ -207,10 +204,14 @@ function RuneGainFeed.mount(
 		end
 		for _, row in rows do
 			if not row.root.Visible then
+				row.root.Parent = stack
 				return row, true
 			end
 		end
-		error("Rune gain pool exhausted")
+		local row = makeRow(stack)
+		table.insert(rows, row)
+		fit()
+		return row, true
 	end
 
 	local function drawGain(gain: Batch.Gain, featured: boolean)
@@ -331,6 +332,9 @@ function RuneGainFeed.mount(
 		end
 		for _, row in rows do
 			stopTimer(row)
+			if row.root.Parent == nil then
+				row.root:Destroy()
+			end
 		end
 	end)
 end

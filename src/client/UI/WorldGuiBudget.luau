@@ -116,19 +116,31 @@ function WorldGuiBudget.detach(gui: LayerCollector)
 	gui:Destroy()
 end
 
-function WorldGuiBudget.fit(playerGui: PlayerGui, player: Player)
-	local screenCost = math.max(0, #playerGui:GetDescendants() - mountedCost)
+function WorldGuiBudget.fit(playerGui: PlayerGui, player: Player): number
+	-- Some boards add rows as their data arrives, after the initial attachment.
+	for gui, allocation in allocations do
+		if gui.Parent == playerGui then
+			local cost = 1 + #gui:GetDescendants()
+			mountedCost += cost - allocation.cost
+			allocation.cost = cost
+		else
+			release(gui)
+		end
+	end
+	local count = #playerGui:GetDescendants()
+	local screenCost = math.max(0, count - mountedCost)
 	available = math.clamp(LIMIT - EFFECT_HEADROOM - screenCost, 0, WORLD_LIMIT)
 	if mountedCost > available then
+		local before = mountedCost
 		makeRoom(0, -1, WorldContext.position(player) or Vector3.zero, available)
+		count -= before - mountedCost
 	end
+	return count
 end
 
 function WorldGuiBudget.observe(playerGui: PlayerGui, player: Player)
-	if not RunService:IsStudio() then
-		return
-	end
 	local scope = Scope.new(playerGui)
+	local studio = RunService:IsStudio()
 	local peaks: { [number]: number } = {}
 	local elapsed = 0
 	local peak = 0
@@ -139,7 +151,10 @@ function WorldGuiBudget.observe(playerGui: PlayerGui, player: Player)
 			return
 		end
 		elapsed = 0
-		local count = #playerGui:GetDescendants()
+		local count = WorldGuiBudget.fit(playerGui, player)
+		if not studio then
+			return
+		end
 		local position = WorldContext.position(player)
 		local zone = if position then WorldContext.zoneAt(position) else nil
 		local over = count > LIMIT
