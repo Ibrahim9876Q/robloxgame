@@ -18,6 +18,7 @@ local Gui = require(script.Parent.Components.Gui)
 local Kit = require(script.Parent.Kit)
 local Glyphs = require(script.Parent.Kit.Glyphs)
 local Milestone = require(script.Parent.Milestone)
+local Theme = require(script.Parent.Theme)
 
 type Draw = (Types.ClientState) -> ()
 local AltarPanels = {}
@@ -148,10 +149,14 @@ type MilestoneRow = {
 	scope: TextLabel,
 }
 
-local function rewardText(def: Types.RuneMilestoneDef): (string, Color3, string)
+local function rewardText(
+	def: Types.RuneMilestoneDef,
+	runes: { [string]: number }
+): (string, Color3, string)
 	if def.kind == "unlockRune" then
 		local rune = def.runeId and Catalog.byId[def.runeId]
-		return if rune then "UNLOCKS " .. string.upper(rune.name) else string.upper(def.label),
+		return "UNLOCKS "
+			.. (if rune then Catalog.displayName(rune, runes[rune.id] or 0) else "???"),
 			UNLOCK,
 			"TO THIS RUNE ONLY"
 	end
@@ -204,13 +209,22 @@ local function milestonesView(root: Frame, altar: Types.RuneAltarDef): Draw
 	local complete = line(panel, "ALL MILESTONES REACHED", 0.39, 0.18, GREEN)
 	local milestones = Catalog.milestones[altar.id]
 	local lastOpened: number? = nil
+	local lastDiscovered = false
+	local unlockRuneId: string? = nil
+	for _, milestone in milestones do
+		if milestone.kind == "unlockRune" then
+			unlockRuneId = milestone.runeId
+			break
+		end
+	end
 	return function(state)
 		local progress = state.data.runeAltars[altar.id]
 		local opened = if progress then progress.opened else 0
-		if opened == lastOpened then
+		local discovered = unlockRuneId ~= nil and (state.data.runes[unlockRuneId] or 0) > 0
+		if opened == lastOpened and discovered == lastDiscovered then
 			return
 		end
-		lastOpened = opened
+		lastOpened, lastDiscovered = opened, discovered
 		local index = 1
 		local previous = 0
 		for _, milestone in milestones do
@@ -220,9 +234,11 @@ local function milestonesView(root: Frame, altar: Types.RuneAltarDef): Draw
 			end
 			local row = rows[index]
 			if index == 1 then
-				fill.Size = UDim2.fromScale((opened - previous) / (milestone.opened - previous), 1)
+				local earned = BigNum.new(opened - previous)
+				local goal = BigNum.new(milestone.opened - previous)
+				fill.Size = UDim2.fromScale(Theme.fraction(earned, goal), 1)
 			end
-			local reward, color, note = rewardText(milestone)
+			local reward, color, note = rewardText(milestone, state.data.runes)
 			row.box.Visible = true
 			write(row.opens, BigNum.format(milestone.opened) .. " OPENS")
 			if row.reward.Text ~= reward then

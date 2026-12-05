@@ -2,6 +2,7 @@
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BigNum = require(Shared.Util.BigNum)
 local Formulas = require(Shared.Formulas)
+local RuneFormulas = require(Shared.RuneFormulas)
 local Types = require(Shared.Types)
 local Catalog = require(script.Parent.RuneCatalog)
 local Counter = require(script.Parent.Components.Counter)
@@ -107,10 +108,15 @@ function Cards.rune(
 	local rarity = label(root, tier.name, 0.125, 0.082, color:Lerp(WHITE, 0.42), 16)
 	rarity.FontFace = Kit.font("Bold")
 	local seal = emblem(root, color, 0.23, 0.305)
+	local badge = panel(root, UDim2.fromScale(0.22, 0.102), UDim2.fromScale(0.75, 0.345), color)
+	badge.Name = "MaxBadge"
+	label(badge, "MAX", 0, 1, color, 17)
+	badge.Visible = false
 
 	local boosts =
 		Gui.frame(root, "Boosts", UDim2.fromScale(0.94, 0.236), UDim2.fromScale(0.03, 0.55))
 	Gui.panelFace(boosts, color, BLACK)
+	local mystery = label(boosts, "???", 0.17, 0.66, WHITE, 20)
 	local boostLabels: { TextLabel } = {}
 	local lineHeight = 0.89 / #def.boosts
 	for index, boost in def.boosts do
@@ -123,7 +129,18 @@ function Cards.rune(
 	local footer =
 		Gui.frame(root, "Figures", UDim2.fromScale(0.94, 0.178), UDim2.fromScale(0.03, 0.802))
 	local count = stat(footer, "OWNED", 0)
-	local tweenCount = Counter.bind(count, BigNum.zero())
+	local cap = RuneFormulas.runeCapCount(def)
+	local capText = string.format("%.0f", cap)
+	local tweenCount = Counter.bind(count, BigNum.zero(), function(value)
+		local amount = BigNum.toNumber(value)
+		if amount < 1 then
+			return "0"
+		end
+		local owned = if amount < 1e6
+			then string.format("%d", math.floor(amount + 1e-6))
+			else BigNum.format(value)
+		return owned .. " / " .. capText
+	end)
 	local chance = stat(footer, "CHANCE", 0.545)
 	local lastCount: number? = nil
 	local lastChance: number? = nil
@@ -132,10 +149,15 @@ function Cards.rune(
 	return root,
 		function(owned, probability, available, reduced)
 			if lastCount ~= owned or lastAvailable ~= available then
-				tweenCount(BigNum.new(owned), reduced or lastCount == nil)
+				tweenCount(
+					BigNum.new(owned),
+					reduced or lastCount == nil or lastCount == 0 or owned == 0
+				)
 				lastCount, lastAvailable = owned, available
 				local discovered = owned > 0
-				name.Text = if discovered then string.upper(def.name) else "???"
+				name.Text = Catalog.displayName(def, owned)
+				mystery.Visible = not discovered
+				badge.Visible = discovered and owned >= cap
 				rarity.Text = string.upper(tier.name)
 					.. (if available or discovered then "" else " / MILESTONE")
 				seal.Color = ColorSequence.new(
@@ -143,16 +165,16 @@ function Cards.rune(
 					BLACK:Lerp(color, 0.12)
 				)
 				for index, boost in def.boosts do
-					local magnitude = if discovered
-						then Formulas.runeBoost(def, boost, owned)
-						else boost.cap
-					local capped = discovered and Formulas.runeBoostCapped(def, boost, owned)
-					boostLabels[index].Text = (if discovered then "" else "UP TO ")
-						.. (if boost.kind == "add" then "+" else "x")
-						.. BigNum.format(magnitude)
-						.. " "
-						.. string.upper(StatNames[boost.stat])
-						.. (if capped then " [MAX]" else "")
+					local boostLabel = boostLabels[index]
+					boostLabel.Visible = discovered
+					if discovered then
+						boostLabel.Text = (if boost.kind == "add" then "+" else "x")
+							.. BigNum.format(Formulas.runeBoost(def, boost, owned))
+							.. " "
+							.. string.upper(StatNames[boost.stat])
+					else
+						boostLabel.Text = ""
+					end
 				end
 			elseif reduced and not lastReduced then
 				tweenCount(BigNum.new(owned), true)

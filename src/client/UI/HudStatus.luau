@@ -76,11 +76,11 @@ function HudStatus.progress(root: Frame, fill: Frame, player: Player): Draw
 	return function(state)
 		local progress = state.data.essenceThisAscension
 		local requirement = state.stats.ascendRequirement
-		local fraction = Theme.fraction(progress, requirement)
+		local fraction = Theme.fraction(progress, requirement, true)
 		heading.Text = string.format(
 			"Progress to Ascension %d: %.2f%%",
 			state.data.ascensions + 1,
-			fraction * 100
+			if BigNum.gte(progress, requirement) then 100 else math.min(fraction * 100, 99.99)
 		)
 		sub.Text = BigNum.format(progress) .. "/" .. BigNum.format(requirement) .. " Essence"
 		if fraction ~= lastFraction or state.data.settings.reducedEffects then

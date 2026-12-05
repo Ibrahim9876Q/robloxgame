@@ -50,8 +50,8 @@ function WorldBuilder.buildGeometry(): Folder
 	FloorPlazas.lift(context, floors, 2, 163, -23)
 	PaleHollow.build(context, world)
 	Cosmos.build(context, world, floors)
-	local atmosphere = Lighting.apply(world)
-	SpawnMonument.build(floors[1], atmosphere)
+	Lighting.apply(world)
+	SpawnMonument.build(floors[1])
 	return world
 end
 

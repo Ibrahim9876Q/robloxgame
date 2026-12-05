@@ -1,6 +1,7 @@
 --!strict
 
 local Landforms = require(script.Parent.LayoutLandforms)
+local Mountain = require(script.Parent.FloorTwoLayout)
 
 local Heights = {}
 Heights.cell = 4
@@ -64,12 +65,14 @@ local function hill(
 end
 
 local function design(profile: Profile, x: number, z: number): number
+	if profile.floor == Mountain.floor then
+		return profile.base + Mountain.relief(x, z)
+	end
 	if math.max(math.abs(x), math.abs(z)) <= profile.half then
 		if profile.floor == 1 then
 			return profile.base
 		end
-		local otherZ = if profile.floor == 2 then 29 else -58
-		return profile.base + hill(x, z, -48, -45, 25, 8) + hill(x, z, 60, otherZ, 23.5, 7.4)
+		return profile.base + hill(x, z, -48, -45, 25, 8) + hill(x, z, 60, -58, 23.5, 7.4)
 	end
 
 	local column, nextColumn, blend = bearing(profile, x, z)
@@ -95,8 +98,7 @@ local function design(profile: Profile, x: number, z: number): number
 	local texture = math.noise(x / 43 + 2.2, z / 43 - profile.floor) * 1.35
 	local basin = Landforms.basin(profile.floor)
 	local waterBowl = hill(x, z, basin.center.X, basin.center.Z, basin.radius * 1.4, 4.8)
-	local crater = if profile.floor == 2 then hill(x, z, -241, 110, 44, 3.2) else 0
-	return y + crown * crown * ledge * ledge * 16 + texture - waterBowl - crater
+	return y + crown * crown * ledge * ledge * 16 + texture - waterBowl
 end
 
 function Heights.coordinate(index: number): number

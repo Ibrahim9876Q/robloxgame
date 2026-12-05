@@ -3,6 +3,7 @@
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
 local Layout = require(script.Parent.Layout)
+local Mountain = require(script.Parent.FloorTwoLayout)
 local Heights = require(script.Parent.TerrainHeights)
 local Paving = require(script.Parent.TerrainPaving)
 local WalkSurface = require(script.Parent.MapMesh.WalkSurface)
@@ -14,7 +15,8 @@ local function readColumn(floor: number, x: number, z: number): (number?, Enum.M
 	local altitude = Layout.floors[floor].center.Y
 	local bottom = altitude - 80
 	local start = Vector3.new(x * CELL, bottom, z * CELL)
-	local finish = Vector3.new(start.X + CELL, altitude + 76, start.Z + CELL)
+	local above = if floor == Mountain.floor then Mountain.headroom + CELL else 76
+	local finish = Vector3.new(start.X + CELL, altitude + above, start.Z + CELL)
 	local materials, occupancy = Workspace.Terrain:ReadVoxels(Region3.new(start, finish), CELL)
 	for y = #occupancy[1], 1, -1 do
 		local fill = occupancy[1][y][1]

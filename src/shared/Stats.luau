@@ -211,7 +211,9 @@ function Stats.compute(data: Types.PlayerData, timestamp: number?): Types.Derive
 		values.essenceMult *= title.essenceMult
 	end
 	local ascendRequirement = Progression.ascendRequirement(data.ascensions, data.transcendences)
-	values.essenceMult *= Config.EssenceTiers[tier].valueMult
+	values.essenceMult *= Config.EssenceTiers[tier].valueMult * Progression.rebirthMultiplier(
+		data.rebirths
+	)
 	values.spawnAmount = math.max(Config.BASE_SPAWN_AMOUNT, math.floor(values.spawnAmount))
 	values.fieldCapacity = math.clamp(
 		math.floor(values.fieldCapacity),

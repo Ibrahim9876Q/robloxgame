@@ -38,17 +38,19 @@ function Chances.new(parent: BillboardGui, altar: Types.RuneAltarDef): (Types.Cl
 	})
 
 	local lastLuck, lastOpened = -1, -1
+	local probabilities: { number } = {}
 	return function(state)
 		local stats = Formulas.altarStats(state.data, altar.id, state.stats)
 		local progress = state.data.runeAltars[altar.id]
 		local opened = if progress then progress.opened else 0
-		if stats.luck == lastLuck and opened == lastOpened then
-			return
+		if stats.luck ~= lastLuck or opened ~= lastOpened then
+			lastLuck, lastOpened = stats.luck, opened
+			probabilities = Catalog.probabilities(altar.id, stats.luck, opened)
 		end
-		lastLuck, lastOpened = stats.luck, opened
-		local probabilities = Catalog.probabilities(altar.id, stats.luck, opened)
 		for index, rune in pool do
-			local value = string.upper(rune.name) .. " | " .. Catalog.chance(probabilities[index])
+			local value = Catalog.displayName(rune, state.data.runes[rune.id] or 0)
+				.. " | "
+				.. Catalog.chance(probabilities[index])
 			local label = labels[index]
 			if label.Text ~= value then
 				label.Text = value

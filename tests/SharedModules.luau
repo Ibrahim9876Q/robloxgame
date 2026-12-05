@@ -27,6 +27,7 @@ for _, name in
 		"Currencies",
 		"EssenceTiers",
 		"Fields",
+		"Rebirth",
 		"RuneAltars",
 		"RuneMilestones",
 		"Runes",

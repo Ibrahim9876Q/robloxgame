@@ -4,6 +4,7 @@
 -- view dimmed by a translucent black veil. Header/body treatment in Kit.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
 local Types = require(Shared.Types)
 local StateController = require(script.Parent.StateController)
 
@@ -20,6 +21,7 @@ local TeleportView = require(UI.TeleportView)
 local SettingsView = require(UI.SettingsView)
 local RunesView = require(UI.RunesView)
 local StatsView = require(UI.StatsView)
+local RebirthView = require(UI.RebirthView)
 local ShopView = require(UI.ShopView)
 local SkillTreeView = require(UI.SkillTreeView)
 local Budget = require(UI.WorldGuiBudget)
@@ -92,6 +94,9 @@ local views: { [Navigation.PageId]: View } = {
 	runes = RunesView,
 	titles = TitlesView,
 	stats = StatsView,
+	rebirth = MenuView.new("Rebirth", "rebirths", Config.Rebirth.accent, function(parent)
+		return RebirthView.new(parent)
+	end),
 	tree = SkillTreeView,
 	classes = ClassesView,
 	teleport = TeleportView,

@@ -22,6 +22,7 @@ local Gui = require(script.Parent.Components.Gui)
 local Controls = require(script.Parent.Kit.Controls)
 local Counter = require(script.Parent.Components.Counter)
 local Scope = require(script.Parent.Scope)
+local Navigation = require(script.Parent.Navigation)
 
 type Snapshot = Types.ClientState
 type Tile = { title: string, color: Color3, value: (Snapshot) -> Types.BigNum? }
@@ -152,13 +153,35 @@ local function profile(parent: Frame): (Snapshot) -> ()
 	for index, line in profileLines do
 		local label = Kit.text(panel, "", {
 			size = scale(0.96, 0.052),
-			position = scale(0.02, 0.616 + (index - 1) * 0.056),
+			position = scale(0.02, 0.603 + (index - 1) * 0.047),
 			colors = { line.color:Lerp(WHITE, 0.16), line.color },
 			textSize = 19,
 		})
 		label.FontFace = Kit.font("Bold")
 		labels[index] = label
 	end
+	Controls.action(
+		panel,
+		"UPGRADES",
+		scale(0.45, 0.09),
+		scale(0.04, 0.884),
+		Kit.colors.upgrades,
+		function()
+			Navigation.open:Fire("upgrades")
+		end,
+		19
+	)
+	Controls.action(
+		panel,
+		"REBIRTH",
+		scale(0.45, 0.09),
+		scale(0.51, 0.884),
+		Config.Rebirth.accent,
+		function()
+			Navigation.open:Fire("rebirth")
+		end,
+		19
+	)
 	return function(state)
 		for index, line in profileLines do
 			labels[index].Text = line.value(state, player)

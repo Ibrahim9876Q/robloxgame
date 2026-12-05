@@ -4,7 +4,6 @@ local Config = require(Shared.Config)
 local Types = require(Shared.Types)
 local BoardCards = require(script.Parent.BoardCards)
 local BoardPlates = require(script.Parent.BoardPlates)
-local Button = require(script.Parent.Components.Button)
 local Gui = require(script.Parent.Components.Gui)
 local Panel = require(script.Parent.Components.Panel)
 local Milestone = require(script.Parent.Milestone)
@@ -168,89 +167,44 @@ local function destination(
 end
 
 function WayfindingBoard.directory(surface: SurfaceGui, homeFloor: number): Draw
-	local panel = banner(surface, "", floorColors[homeFloor])
+	local panel = banner(surface, "FLOOR " .. homeFloor .. " DIRECTORY", floorColors[homeFloor])
 	local header = panel.root:FindFirstChild("Header")
 	if header and header:IsA("Frame") then
 		header.Size = UDim2.fromScale(0.967, 0.182)
 	end
 	panel.body.Position = UDim2.fromScale(0.0195, 0.218)
 	panel.body.Size = UDim2.fromScale(0.961, 0.764)
-	local buttons: { Button.Button } = {}
+	local holder = Gui.frame(
+		panel.body,
+		"Destinations",
+		UDim2.fromScale(0.99, 0.96),
+		UDim2.fromScale(0.005, 0.015)
+	)
+	local zones = floorZones[homeFloor]
+	local columns = if #zones > 3 then 2 else 1
+	local rows = math.ceil(#zones / columns)
+	local xGap, yGap = 0.018, 0.035
+	local width = (1 - xGap * (columns - 1)) / columns
+	local height = math.min(0.46, (1 - yGap * (rows - 1)) / rows)
 	local cardDraws: { (boolean) -> () } = {}
-	local current = homeFloor
-	local page: Frame? = nil
-	local lastState: Types.ClientState? = nil
-	local function draw(state: Types.ClientState)
-		lastState = state
-		for index, zone in floorZones[current] do
+	for index, zone in zones do
+		local cell = index - 1
+		cardDraws[index] = destination(
+			holder,
+			zone,
+			UDim2.fromScale(width, height),
+			UDim2.fromScale(
+				cell % columns * (width + xGap),
+				math.floor(cell / columns) * (height + yGap)
+			),
+			columns > 1
+		)
+	end
+	return function(state)
+		for index, zone in zones do
 			cardDraws[index](WayfindingBoard.isOpen(zone, state))
 		end
 	end
-
-	local function selectFloor(floor: number)
-		if current == floor and page then
-			return
-		end
-		current = floor
-		panel.setHeading("FLOOR " .. floor .. " DIRECTORY", floorColors[floor])
-		for index, button in buttons do
-			button.setAccent(if index == floor then floorColors[index] else Theme.line)
-			button.root.Interactable = index ~= floor
-			button.root.Selectable = index ~= floor
-			button.label.TextColor3 = if index == floor then Theme.text else Theme.muted
-		end
-		if page then
-			page:Destroy()
-		end
-		table.clear(cardDraws)
-		local holder = Gui.frame(
-			panel.body,
-			"Destinations",
-			UDim2.fromScale(0.99, 0.831),
-			UDim2.fromScale(0.005, 0.155)
-		)
-		page = holder
-		local zones = floorZones[floor]
-		local columns = if #zones > 3 then 2 else 1
-		local rows = math.ceil(#zones / columns)
-		local xGap, yGap = 0.018, 0.035
-		local width = (1 - xGap * (columns - 1)) / columns
-		local height = (1 - yGap * (rows - 1)) / rows
-		for index, zone in zones do
-			local cell = index - 1
-			cardDraws[index] = destination(
-				holder,
-				zone,
-				UDim2.fromScale(width, height),
-				UDim2.fromScale(
-					cell % columns * (width + xGap),
-					math.floor(cell / columns) * (height + yGap)
-				),
-				columns > 1
-			)
-		end
-		if lastState then
-			draw(lastState)
-		end
-	end
-
-	for floor, color in floorColors do
-		local button = Button.new(
-			panel.body,
-			"FLOOR " .. floor,
-			UDim2.fromScale(0.318, 0.113),
-			UDim2.fromScale(0.006 + (floor - 1) * 0.335, 0.014),
-			color,
-			function()
-				selectFloor(floor)
-			end,
-			48
-		)
-		button.root.Name = "Floor" .. floor
-		buttons[floor] = button
-	end
-	selectFloor(homeFloor)
-	return draw
 end
 
 function WayfindingBoard.route(surface: SurfaceGui, zone: Types.ZoneDef): Draw

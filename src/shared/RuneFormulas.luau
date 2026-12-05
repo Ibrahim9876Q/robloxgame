@@ -65,6 +65,22 @@ function RuneFormulas.runeBoostCapped(
 	return uncapped(boost, count) >= boost.cap
 end
 
+function RuneFormulas.runeCapCount(def: Types.RuneDef): number
+	local needed = 0
+	for _, boost in def.boosts do
+		local bonus = if boost.kind == "add" then math.ceil(boost.cap) else boost.cap - 1
+		local count = math.ceil((math.max(0, bonus) / boost.perStack) ^ 2)
+		-- Use the same calculation as the live boost at floating-point boundaries.
+		if count > 0 and RuneFormulas.runeBoostCapped(def, boost, count - 1) then
+			count -= 1
+		elseif not RuneFormulas.runeBoostCapped(def, boost, count) then
+			count += 1
+		end
+		needed = math.max(needed, count)
+	end
+	return needed
+end
+
 function RuneFormulas.runeUnlocked(
 	altarId: Types.RuneAltarId,
 	runeId: string,

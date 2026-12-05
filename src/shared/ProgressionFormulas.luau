@@ -8,6 +8,26 @@ local ONE = BigNum.one()
 local ASCEND_BASE = table.freeze(BigNum.new(Config.ASCEND_REQUIREMENT))
 local TRANSCEND_REQUIREMENT = BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT)
 
+function ProgressionFormulas.rebirthMultiplier(rebirths: number): number
+	return 1 + Config.Rebirth.bonusPerRebirth * rebirths
+end
+
+function ProgressionFormulas.applyRebirth(data: Types.PlayerData)
+	local reset = Config.Rebirth.reset
+	for _, def in Config.Currencies do
+		if reset.currencies[def.id] then
+			data.currencies[def.id] = BigNum.zero()
+		end
+	end
+	for _, def in Config.Upgrades do
+		if reset.upgradeBoards[def.board] then
+			data.upgrades[def.id] = nil
+		end
+	end
+	data.rebirths += 1
+	data.rebirthsLifetime += 1
+end
+
 local function eraScale(transcendences: number): Types.BigNum
 	return BigNum.powNum(Config.ASCEND_TRANSCENDENCE_GROWTH, math.sqrt(transcendences))
 end

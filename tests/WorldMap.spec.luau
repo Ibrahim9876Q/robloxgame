@@ -103,7 +103,7 @@ local function checkEssenceField(name: string, expectedY: number)
 end
 
 checkEssenceField("pale_field", 0.18)
-checkEssenceField("twilight_field", 213.18)
+checkEssenceField("twilight_field", 220.18)
 checkEssenceField("astral_field", 448.18)
 
 for floor, count in { 1, 3, 3 } do

@@ -3,6 +3,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local BigNum = require(Shared.Util.BigNum)
 local Formulas = require(Shared.Formulas)
 local Types = require(Shared.Types)
+local ProgressFraction = require(Shared.Util.ProgressFraction)
 
 local Milestone = {}
 
@@ -24,7 +25,7 @@ function Milestone.read(
 		return 1, "Open", true
 	end
 	local text = BigNum.format(math.min(current, target)) .. " / " .. BigNum.format(target)
-	return if met or target <= 0 then 1 else math.clamp(current / target, 0, 1),
+	return if met then 1 else ProgressFraction.read(BigNum.new(current), BigNum.new(target)),
 		text .. " " .. units[requirement.kind],
 		met
 end

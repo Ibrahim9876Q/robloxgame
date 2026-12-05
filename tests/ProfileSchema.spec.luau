@@ -56,7 +56,7 @@ local function same(expected: unknown, actual: unknown)
 end
 
 local migrated = assert(Schema.migrate(legacy), "The actual v1 save shape should migrate")
-assert(migrated.schemaVersion == 6 and legacy.schemaVersion == 1)
+assert(migrated.schemaVersion == C.SCHEMA_VERSION and legacy.schemaVersion == 1)
 assert(migrated.settings.screenShake and migrated.settings.screenShakeIntensity == 1)
 assert(next(migrated.runeAltars) == nil)
 assert(migrated.bestTitleRank == Modules.Formulas.titleRank("starforged"))
@@ -80,7 +80,7 @@ assert(migrated.galaxy.stage == 1 and migrated.galaxy.level == 0 and B.isZero(mi
 same(migrated, assert(Schema.migrate(migrated), "A current profile should keep every value"))
 local fresh = Schema.new(123)
 assert(
-	fresh.schemaVersion == 6
+	fresh.schemaVersion == C.SCHEMA_VERSION
 		and fresh.settings.screenShake
 		and fresh.settings.screenShakeIntensity == 1
 )
@@ -103,7 +103,7 @@ version2.schemaVersion = 2
 version2.runeAltars = nil
 version2.bestTitleRank = nil
 local upgraded = assert(Schema.migrate(version2), "A Phase 8 profile should load")
-assert(upgraded.schemaVersion == 6 and next(upgraded.runeAltars) == nil)
+assert(upgraded.schemaVersion == C.SCHEMA_VERSION and next(upgraded.runeAltars) == nil)
 assert(upgraded.bestTitleRank == migrated.bestTitleRank)
 for key, value in version2 do
 	if key ~= "schemaVersion" then
@@ -159,7 +159,7 @@ version5.counters = { [paidCounter] = 140, [luckCounter] = saved.lastOnline + 87
 version5.robuxSpent = 25
 version5.tokens = 41
 local v6 = assert(Schema.migrate(version5), "Version 5 profiles must keep their progression")
-assert(v6.schemaVersion == 6)
+assert(v6.schemaVersion == C.SCHEMA_VERSION)
 assert(v6.settings.screenShake and v6.settings.screenShakeIntensity == 1)
 same(version5.settings, v6.settings)
 same(version5.runeAltars, v6.runeAltars)
@@ -197,7 +197,7 @@ phase9.runeAltars = {
 }
 phase9.bestTitleRank = math.huge
 local fixed = assert(Schema.migrate(phase9))
-assert(fixed.schemaVersion == 6 and phase9.schemaVersion == 3)
+assert(fixed.schemaVersion == C.SCHEMA_VERSION and phase9.schemaVersion == 3)
 assert(fixed.tokens == 0 and fixed.tokenTick == 0 and fixed.robuxSpent == 0)
 assert(
 	next(fixed.purchases) == nil

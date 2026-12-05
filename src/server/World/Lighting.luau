@@ -69,7 +69,6 @@ function WorldLighting.apply(world: Folder): Model
 		end
 	end
 
-	-- SpawnMonument also parents its crown to this persistent model.
 	return Build.model(world, "Atmosphere", Enum.ModelStreamingMode.Persistent)
 end
 

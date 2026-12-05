@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Kit = require(script.Parent.Kit)
 
 export type PageId =
@@ -17,6 +18,7 @@ export type PageId =
 	| "settings"
 	| "upgrades"
 	| "galaxy"
+	| "rebirth"
 export type Page = {
 	id: PageId,
 	title: string,
@@ -38,6 +40,7 @@ local pages: { Page } = {
 local byId: { [PageId]: Page } = {
 	upgrades = { id = "upgrades", title = "Upgrades", accent = Kit.colors.upgrades },
 	galaxy = { id = "galaxy", title = "Galaxy", accent = Kit.colors.galaxy, zone = "starfall_isle" },
+	rebirth = { id = "rebirth", title = "Rebirth", accent = Config.Rebirth.accent },
 }
 for _, page in pages do
 	byId[page.id] = page

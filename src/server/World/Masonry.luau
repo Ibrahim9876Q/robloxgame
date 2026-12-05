@@ -2,6 +2,7 @@
 
 local Build = require(script.Parent.Build)
 local FieldPaving = require(script.Parent.FieldPaving)
+local PlazaFinish = require(script.Parent.PlazaFinish)
 local SurfaceArt = require(script.Parent.SurfaceArt)
 local Surfaces = require(script.Parent.Surfaces)
 
@@ -70,35 +71,24 @@ function Masonry.field(
 	SurfaceArt.mount(parent, id, CFrame.new(center), nil, nil, { foundation, apron })
 end
 
-function Masonry.board(
-	ctx: Build.Context,
-	parent: Instance,
-	name: string,
-	base: Vector3,
-	target: Vector3,
-	accent: Color3
-)
-	local board = Build.board(ctx, name, base, target, accent)
+function Masonry.board(ctx: Build.Context, parent: Instance, name: string, accent: Color3)
+	local board = Build.placeBoard(ctx.boards, name, accent)
 	local floorFrame = board.CFrame * CFrame.new(0, -board.Size.Y / 2 - 0.96, 0)
 	local width = board.Size.X
-	local terrace = Build.part(
+	local terrace = PlazaFinish.deck(
 		parent,
 		"Board Terrace",
-		Vector3.new(width + 3.7, 1.25, 7.2),
 		floorFrame * CFrame.new(0, -0.625, -1.0),
-		Enum.Material.Slate,
-		Build.slate,
-		true
+		Vector3.new(width + 3.7, 1.25, 7.2),
+		accent
 	)
 	Surfaces.reserve(terrace)
-	Build.part(
+	PlazaFinish.deck(
 		parent,
 		"Board Terrace Approach",
-		Vector3.new(width + 2.9, 0.65, 3.4),
 		floorFrame * CFrame.new(0, -0.33, -6.14),
-		Enum.Material.Cobblestone,
-		Build.charcoal,
-		true
+		Vector3.new(width + 2.9, 0.65, 3.4),
+		accent
 	)
 end
 

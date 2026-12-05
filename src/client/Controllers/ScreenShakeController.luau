@@ -168,6 +168,9 @@ function ScreenShakeController.start()
 		-- Its shockwaves and particles have their own separate owners.
 		task.defer(EffectsMotion.unwatch, Shared.Effects.Burst)
 	end
+	scope.add(Net.event("Rebirthed").OnClientEvent:Connect(function()
+		ScreenShake.action("rebirth")
+	end))
 	scope.add(Net.event("Ascended").OnClientEvent:Connect(function(result: Ascend)
 		removeLegacyShake()
 		ScreenShake.action("ascend", Theme.tier(result.tier).color)

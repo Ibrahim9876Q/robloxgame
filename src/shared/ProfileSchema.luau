@@ -37,6 +37,8 @@ function ProfileSchema.new(timestamp: number): Types.ProfileData
 		upgrades = {},
 		ascensions = 0,
 		transcendences = 0,
+		rebirths = 0,
+		rebirthsLifetime = 0,
 		zones = { pale_hollow = true },
 		runes = {},
 		runesOpenedTotal = 0,
@@ -274,6 +276,7 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 			and version ~= 3
 			and version ~= 4
 			and version ~= 5
+			and version ~= 6
 			and version ~= Config.SCHEMA_VERSION
 		)
 	then
@@ -283,6 +286,20 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 	-- V1 needs the Phase 8 defaults. V1 and V2 have no history of openings by altar.
 	local data = table.clone(source)
 	data.schemaVersion = Config.SCHEMA_VERSION
+	if version < 7 then
+		data.rebirths = 0
+		data.rebirthsLifetime = 0
+	end
+	local rebirths, rebirthsLifetime = data.rebirths, data.rebirthsLifetime
+	if
+		type(rebirths) ~= "number"
+		or type(rebirthsLifetime) ~= "number"
+		or not ProfileSchema.isWhole(rebirths)
+		or not ProfileSchema.isWhole(rebirthsLifetime)
+		or rebirthsLifetime < rebirths
+	then
+		return nil
+	end
 	local currencies = repairCurrencies(data.currencies)
 	local galaxy = repairGalaxy(data.galaxy)
 	local settings = data.settings

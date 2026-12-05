@@ -11,6 +11,7 @@ local Gui = require(script.Parent.Gui)
 local Theme = require(script.Parent.Parent.Theme)
 local Icons = require(script.Parent.Parent.Icons)
 local Feedback = require(script.Parent.Parent.UpgradeFeedback)
+local effectText = require(script.Parent.Parent.UpgradeEffectText)
 
 local UpgradeCard = {}
 
@@ -65,16 +66,17 @@ function UpgradeCard.new(parent: Instance, def: Types.UpgradeDef, world: boolean
 		)
 	)
 	level.TextColor3 = Theme.text
-	Gui.left(
+	local effect = Gui.left(
 		Gui.text(
 			root,
-			def.description,
+			"",
 			UDim2.fromScale(0.90, 0.17),
 			UDim2.fromScale(0.055, 0.456),
 			if world then 28 else 16,
 			true
 		)
 	)
+	effect.Name = "CurrentAndNextEffect"
 	local costIcon = Icons.new(
 		root,
 		def.currency,
@@ -127,12 +129,13 @@ function UpgradeCard.new(parent: Instance, def: Types.UpgradeDef, world: boolean
 	local celebrate = Feedback.bind(root)
 
 	local function update(state: Types.ClientState)
-		local count = state.data.upgrades[def.id] or 0
+		local count = math.clamp(state.data.upgrades[def.id] or 0, 0, def.maxLevel)
 		local full = count >= def.maxLevel
 		if count ~= shownLevel then
 			shownLevel = count
 			nextCost = if full then BigNum.zero() else Formulas.upgradeCost(def, count)
 			level.Text = "Level: " .. BigNum.format(count) .. "/" .. BigNum.format(def.maxLevel)
+			effect.Text = effectText(def.effect, count, def.maxLevel)
 			cost.Text = if full then "" else BigNum.format(nextCost)
 			costIcon.root.Visible = not full
 			buy.label.Text = if full then "MAX" else "BUY 1"

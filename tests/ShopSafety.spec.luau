@@ -2,18 +2,23 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local Modules = require("./SharedModules")
+local LeaderboardRules = require("../src/shared/GlobalLeaderboard")
 local Types = require("../src/shared/Types")
 
 local B, Schema, Shop = Modules.BigNum, Modules.ProfileSchema, Modules.Shop
 local History = Modules.ReceiptHistory
 
-local function loadSystem(name: string, environment: { [string]: unknown })
+local function loadModule(path: string, environment: { [string]: unknown })
 	environment.require = function(value: unknown)
 		return value
 	end
-	return luau.load(fs.readFile("src/server/Systems/" .. name .. ".luau"), {
+	return luau.load(fs.readFile("src/server/" .. path .. ".luau"), {
 		environment = environment,
 	})()
+end
+
+local function loadSystem(name: string, environment: { [string]: unknown })
+	return loadModule("Systems/" .. name, environment)
 end
 
 local function immediate(callback, ...)
@@ -86,6 +91,7 @@ local stateShared = {
 		end,
 	},
 	Formulas = Modules.Formulas,
+	GlobalLeaderboard = LeaderboardRules,
 	Stats = Modules.Stats,
 	ProfileSchema = Schema,
 	Types = Types,
@@ -240,10 +246,15 @@ advance(85)
 assert(rejoined.counters[paidCounter] == 0)
 assert(Modules.Stats.surgeExpiry(rejoined, Shop.LuckSurge, wallTime) <= wallTime)
 
-type Stored =
-	{ data: Types.ProfileData, lock: { jobId: string, token: string, timestamp: number }? }
+type Stored = {
+	data: Types.ProfileData,
+	lock: { jobId: string, token: string, timestamp: number }?,
+	leaderboardResetPending: boolean?,
+	freshReset: boolean?,
+}
 local function dataHarness(studio: boolean)
 	local db: { [string]: Stored } = {}
+	local scores: { [string]: { [string]: number } } = {}
 	local loadedProfiles: { [number]: Types.ProfileData } = {}
 	local players = {
 		PlayerAdded = signal(),
@@ -254,6 +265,7 @@ local function dataHarness(studio: boolean)
 	}
 	local time = 1000
 	local writesFail = false
+	local clearFails = false
 	local loop: thread? = nil
 	local store = {
 		UpdateAsync = function(_, key: string, transform): Stored?
@@ -265,6 +277,8 @@ local function dataHarness(studio: boolean)
 				db[key] = {
 					data = Schema.snapshot(updated.data, updated.data.lastOnline),
 					lock = updated.lock,
+					leaderboardResetPending = updated.leaderboardResetPending,
+					freshReset = updated.freshReset,
 				}
 			end
 			return updated
@@ -275,6 +289,7 @@ local function dataHarness(studio: boolean)
 		ReplicatedStorage = {
 			Shared = {
 				Config = Modules.Config,
+				GlobalLeaderboard = LeaderboardRules,
 				ProfileSchema = Schema,
 				ReceiptHistory = History,
 				Types = Types,
@@ -294,9 +309,27 @@ local function dataHarness(studio: boolean)
 			GetDataStore = function()
 				return store
 			end,
+			GetRequestBudgetForRequestType = function()
+				return 100
+			end,
+			GetOrderedDataStore = function(_, name: string)
+				local values = scores[name] or {}
+				scores[name] = values
+				return {
+					SetAsync = function(_, key: string, score: number)
+						values[key] = score
+					end,
+					RemoveAsync = function(_, key: string)
+						if clearFails and name == "EssenceGlobal_Overall_v1" then
+							error("Ordered store unavailable")
+						end
+						values[key] = nil
+					end,
+				}
+			end,
 		},
 	}
-	local api = loadSystem("DataService", {
+	local baseEnvironment = {
 		game = {
 			JobId = "current-server",
 			GameId = if studio then 0 else 123,
@@ -323,7 +356,17 @@ local function dataHarness(studio: boolean)
 			end,
 		},
 		warn = function() end,
-	})
+		Enum = { DataStoreRequestType = { OrderedWrite = "OrderedWrite" } },
+	}
+	local persistence: { [string]: unknown } = {}
+	for _, module in { "LeaderboardStore", "ProfileStore", "ProfileReset" } do
+		local env: { [string]: unknown } = table.clone(baseEnvironment)
+		env.script = { Parent = persistence }
+		persistence[module] = loadModule("Persistence/" .. module, env)
+	end
+	local env: { [string]: unknown } = table.clone(baseEnvironment)
+	env.script = { Parent = { Parent = { Persistence = persistence } } }
+	local api = loadSystem("DataService", env)
 	api.bindLifecycle(function(subject, profile)
 		loadedProfiles[subject.UserId] = profile
 	end, function(subject)
@@ -335,10 +378,14 @@ local function dataHarness(studio: boolean)
 	return {
 		api = api,
 		db = db,
+		scores = scores,
 		players = players,
 		loaded = loadedProfiles,
 		failWrites = function(value: boolean)
 			writesFail = value
+		end,
+		failClear = function(value: boolean)
+			clearFails = value
 		end,
 		tick = function(value: number)
 			time = value
@@ -377,6 +424,62 @@ assert(
 )
 live.tick(1060)
 assert(live.db.player_2.lock.timestamp == 1060, "Autosave renews the five-minute lease")
+
+-- The reset commits the fresh profile before removing scores. Its durable marker
+-- makes a partial OrderedDataStore failure recoverable without reviving old scores.
+liveData.playTime = 250
+liveData.robuxSpent = 300
+liveData.ascensions = 2
+liveData.rebirthsLifetime = 4
+liveData.currencies.essence = B.new(1000000)
+LeaderboardRules.accrue(liveData.counters, 80, 1120)
+live.tick(1120)
+assert(live.scores.EssenceGlobal_Daily_v1["2"] == 80)
+assert(live.scores.EssenceGlobal_Overall_v1["2"] == 250)
+assert(live.scores.EssenceGlobal_Ascensions_v1["2"] == 2)
+assert(live.scores.EssenceGlobal_Rebirths_v1["2"] == 4)
+assert(live.scores.EssenceGlobal_Robux_v1["2"] == 300)
+live.db.player_1.lock.timestamp = 1119
+local resetLocked, lockedReason = live.api.resetProfile(1)
+assert(not resetLocked and lockedReason == "active elsewhere")
+
+live.failClear(true)
+local reset, resetProblem = live.api.resetProfile(2)
+assert(reset and resetProblem == "leaderboard cleanup pending")
+local wiped = live.db.player_2
+assert(wiped.leaderboardResetPending and wiped.freshReset and wiped.lock == nil)
+assert(livePlayer.kickText ~= "" and live.loaded[2] == nil)
+assert(wiped.data.playTime == 0 and wiped.data.robuxSpent == 0 and wiped.data.rebirthsLifetime == 0)
+assert(B.isZero(wiped.data.currencies.essence) and wiped.data.purchases.latest == 1000)
+assert(live.scores.EssenceGlobal_Overall_v1["2"] == 250)
+assert(live.scores.EssenceGlobal_Robux_v1["2"] == nil)
+live.players.PlayerRemoving:Fire(livePlayer)
+
+local retryPlayer = testPlayer(live.players, 2)
+live.players.PlayerAdded:Fire(retryPlayer)
+assert(retryPlayer.kickText ~= "" and live.loaded[2] == nil, "Pending cleanup blocks play")
+assert(live.db.player_2.leaderboardResetPending == true and live.db.player_2.lock == nil)
+live.failClear(false)
+live.tick(1200)
+local freshPlayer = testPlayer(live.players, 2)
+live.players.PlayerAdded:Fire(freshPlayer)
+local freshData = assert(live.loaded[2])
+assert(freshData.lastOnline == 1200, "A reset cannot accumulate offline income before first load")
+assert(
+	live.api.saveReceipt(freshPlayer, "latest"),
+	"A confirmed pre-reset receipt is not granted twice"
+)
+for _, board in live.scores do
+	assert(board["2"] == nil)
+end
+assert(live.db.player_2.leaderboardResetPending == nil and live.db.player_2.freshReset == nil)
+
+local offline = Schema.new(900)
+offline.playTime = 10
+live.db.player_3 = { data = offline }
+local resetOffline, offlineFailure = live.api.resetProfile(3)
+assert(resetOffline and offlineFailure == nil and live.db.player_3.data.playTime == 0)
+assert(live.db.player_3.lock == nil and not live.db.player_3.leaderboardResetPending)
 
 local studio = dataHarness(true)
 local dev = testPlayer(studio.players, 1)

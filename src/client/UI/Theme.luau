@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Types = require(Shared.Types)
 local BigNum = require(Shared.Util.BigNum)
+local ProgressFraction = require(Shared.Util.ProgressFraction)
 local StateController = require(script.Parent.Parent.Controllers.StateController)
 
 local Theme = {
@@ -43,6 +44,7 @@ local Theme = {
 	currencies = {} :: { [string]: Types.CurrencyDef },
 	zones = {} :: { [string]: Types.ZoneDef },
 	titles = {} :: { [string]: Types.TitleDef },
+	fraction = ProgressFraction.read,
 }
 
 for _, def in Config.Currencies do
@@ -113,13 +115,6 @@ end
 function Theme.reduced(): boolean
 	local state = StateController.get()
 	return state ~= nil and state.data.settings.reducedEffects
-end
-
-function Theme.fraction(value: Types.BigNum, goal: Types.BigNum): number
-	if BigNum.lte(goal, BigNum.zero()) or BigNum.gte(value, goal) then
-		return 1
-	end
-	return math.max(0, BigNum.toNumber(BigNum.div(value, goal)))
 end
 
 function Theme.tween(object: Instance, info: TweenInfo, properties: { [string]: unknown }): Tween

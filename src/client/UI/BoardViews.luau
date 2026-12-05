@@ -1,5 +1,6 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
 local Types = require(Shared.Types)
 local UI = script.Parent
 local Theme = require(UI.Theme)
@@ -8,6 +9,7 @@ local UpgradeBoards = require(UI.UpgradeBoards)
 local UpgradeView = require(UI.UpgradeView)
 local TitlesView = require(UI.TitlesView)
 local PrestigeView = require(UI.PrestigeView)
+local RebirthView = require(UI.RebirthView)
 local Gui = require(UI.Components.Gui)
 local Button = require(UI.Components.Button)
 local GalaxyView = require(UI.GalaxyView)
@@ -91,6 +93,13 @@ local specs: { [string]: BoardSpec } = {
 			return PrestigeView.new(body, false)
 		end,
 	},
+	Rebirth = {
+		name = "REBIRTH",
+		accent = Config.Rebirth.accent,
+		build = function(body)
+			return RebirthView.new(body, true)
+		end,
+	},
 	Transcend = {
 		name = "TRANSCENDENCE",
 		accent = Theme.currencies.aether.color,
@@ -157,5 +166,7 @@ for _, board in UpgradeBoards.list do
 		end,
 	}
 end
+
+specs.TwilightEssenceUpgrades = specs.EssenceUpgrades
 
 return specs

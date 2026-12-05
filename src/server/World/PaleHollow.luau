@@ -1,5 +1,7 @@
 --!strict
 
+local Rebirth = require(game:GetService("ReplicatedStorage").Shared.Config.Rebirth)
+
 local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local Layout = require(script.Parent.Layout)
@@ -17,6 +19,7 @@ local WARM = Color3.fromRGB(255, 204, 157)
 PaleHollow.arrival = Vector3.new(PALE.spawn.X, 0.41, PALE.spawn.Y)
 
 local function civicBoards(ctx: Build.Context, parent: Instance)
+	Build.placeBoard(ctx.boards, "Rebirth", Rebirth.accent)
 	for _, name in { "EssenceUpgrades", "Ascend", "AscensionUpgrades", "Classes", "Achievements" } do
 		Build.placeBoard(
 			ctx.boards,

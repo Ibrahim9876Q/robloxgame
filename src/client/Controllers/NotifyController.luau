@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
+local Config = require(Shared.Config)
 local BigNum = require(Shared.Util.BigNum)
 local Types = require(Shared.Types)
 local Screen = require(Shared.Effects.Screen)
@@ -167,6 +168,14 @@ function Notify.start()
 			"ASCENDED",
 			tier.name .. " Essence   •   +" .. BigNum.format(payload.shards) .. " Shards",
 			tier.color,
+			isReduced()
+		)
+	end))
+	scope.add(Net.event("Rebirthed").OnClientEvent:Connect(function(payload: Types.RebirthResult)
+		announce(
+			"REBORN",
+			`x{BigNum.format(payload.multiplier)} Essence until Ascension`,
+			Config.Rebirth.accent,
 			isReduced()
 		)
 	end))

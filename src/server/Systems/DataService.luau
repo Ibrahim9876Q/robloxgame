@@ -1,5 +1,4 @@
 --!strict
-local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,13 +6,15 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local LeaderboardRules = require(Shared.GlobalLeaderboard)
 local ProfileSchema = require(Shared.ProfileSchema)
 local ReceiptHistory = require(Shared.ReceiptHistory)
 local Types = require(Shared.Types)
+local Persistence = script.Parent.Parent.Persistence
+local LeaderboardStore = require(Persistence.LeaderboardStore)
+local ProfileReset = require(Persistence.ProfileReset)
+local ProfileStore = require(Persistence.ProfileStore)
 
-type Record = { [string]: unknown }
-type Lock = { jobId: string, token: string, timestamp: number }
-type Stored = { data: Types.ProfileData, lock: Lock? }
 type Session = {
 	player: Player,
 	token: string,
@@ -27,101 +28,23 @@ type Session = {
 	saveAt: number,
 	savedPurchases: ReceiptHistory.History,
 	awaitingReceipts: { [string]: number },
+	published: LeaderboardStore.Scores,
 }
 type Lifecycle = { loaded: (Player, Types.ProfileData) -> (), removing: (Player) -> () }
-type Transform = (unknown) -> (Stored?, string?)
 
-local STORE_NAME = "EssenceIncremental_v1"
-local LOCK_TIMEOUT = 5 * 60
+local LOCK_TIMEOUT = ProfileStore.LOCK_TIMEOUT
 local SHUTDOWN_TIMEOUT = 25
-local ATTEMPTS = 5
-local JOB_ID = game.JobId
 local STUDIO = RunService:IsStudio()
 
 local DataService = {}
 local sessions: { [number]: Session } = {}
 local memoryProfiles: { [number]: Types.ProfileData } = {}
+local memoryFreshReset: { [number]: boolean } = {}
 local connections: { RBXScriptConnection } = {}
 local lifecycle: Lifecycle? = nil
-local store: GlobalDataStore? = nil
+local resetting: { [number]: boolean } = {}
 local studioMemoryOnly = false
 local shuttingDown = false
-
-local function readLock(raw: unknown): Lock?
-	if type(raw) ~= "table" then
-		return nil
-	end
-	local lock = raw :: Record
-	local jobId, token, timestamp = lock.jobId, lock.token, lock.timestamp
-	if
-		type(jobId) == "string"
-		and type(token) == "string"
-		and type(timestamp) == "number"
-		and ProfileSchema.isWhole(timestamp)
-	then
-		return { jobId = jobId, token = token, timestamp = timestamp }
-	end
-	return nil
-end
-
-local function update(
-	session: Session,
-	transform: Transform,
-	interruptible: boolean?
-): (Stored?, string?)
-	local userId = session.player.UserId
-	local key = `player_{userId}`
-	local reason: string? = nil
-	for attempt = 1, ATTEMPTS do
-		if interruptible and session.closing then
-			return nil, "closing"
-		end
-		reason = nil
-		local ok, result = pcall(function(): unknown
-			local handle: GlobalDataStore = store or DataStoreService:GetDataStore(STORE_NAME)
-			store = handle
-			return (
-				handle:UpdateAsync(key, function(raw: unknown, info: DataStoreKeyInfo?)
-					local value, abort = transform(raw)
-					reason = abort
-					if not value then
-						return nil
-					end
-					return value,
-						if info then info:GetUserIds() else { userId },
-						if info then info:GetMetadata() else nil
-				end)
-			)
-		end)
-		if ok then
-			if result ~= nil then
-				return result :: Stored, nil
-			elseif reason ~= "locked" then
-				return nil, reason
-			end
-		else
-			local message = string.lower(tostring(result))
-			if
-				STUDIO
-				and (
-					string.find(message, "studioaccesstoapisnotallowed", 1, true)
-					or string.find(message, "studio access to apis is not allowed", 1, true)
-					or string.find(message, "access to api services is not enabled", 1, true)
-					-- wording in a published place opened in Studio with API access off
-					or string.find(message, "api access is not enabled", 1, true)
-				)
-			then
-				return nil, "studio access"
-			end
-			reason = "request failed"
-			warn(`[DataService] {key} attempt {attempt}: {tostring(result)}`)
-		end
-		if attempt < ATTEMPTS then
-			task.wait(2 ^ (attempt - 1) + math.random() * 0.25)
-		end
-	end
-	return nil, reason
-end
 
 local function receiptSnapshot(session: Session, timestamp: number): Types.ProfileData
 	local data = session.data
@@ -141,36 +64,75 @@ local function confirmSavedReceipts(session: Session, saved: Types.ProfileData)
 	session.savedPurchases = saved.purchases
 end
 
-local function save(session: Session, release: boolean): (Stored?, string?)
-	local finishedAt = session.endedAt
-	local copy = if finishedAt or not release
-		then receiptSnapshot(session, finishedAt or os.time())
-		else nil
-	return update(session, function(raw: unknown): (Stored?, string?)
-		local current = if type(raw) == "table" then raw :: Record else nil
-		local lock = if current then readLock(current.lock) else nil
-		if not current or not lock or lock.jobId ~= JOB_ID or lock.token ~= session.token then
-			return nil, "ownership lost"
-		end
-		local nextLock = if release
+local function save(session: Session, release: boolean): (ProfileStore.Stored?, string?)
+	local copy = if release then nil else receiptSnapshot(session, session.endedAt or os.time())
+	return ProfileStore.update(
+		session.player.UserId,
+		function(raw)
+			local current = if type(raw) == "table" then raw :: ProfileStore.Record else nil
+			if
+				not current
+				or not ProfileStore.owns(ProfileStore.readLock(current.lock), session.token)
+			then
+				return nil, "ownership lost"
+			end
+			return {
+				data = copy or (current.data :: Types.ProfileData),
+				lock = if release then nil else ProfileStore.lock(session.token),
+				leaderboardResetPending = if current.leaderboardResetPending == true
+					then true
+					else nil,
+				freshReset = if current.freshReset == true then true else nil,
+			},
+				nil
+		end,
+		if release or session.endedAt
 			then nil
-			else { jobId = JOB_ID, token = session.token, timestamp = os.time() }
-		return { data = copy or (current.data :: Types.ProfileData), lock = nextLock }, nil
-	end, not release)
+			else function()
+				return session.closing
+			end
+	)
+end
+
+local function publish(session: Session, data: Types.ProfileData, duringClose: boolean)
+	LeaderboardStore.publish(session.player.UserId, data, session.published, function()
+		local leaseAt = session.leaseAt
+		return (duringClose or not session.closing)
+			and (session.memoryOnly or (leaseAt ~= nil and os.time() - leaseAt < LOCK_TIMEOUT - 30))
+	end)
 end
 
 local function finish(session: Session)
 	local userId = session.player.UserId
+	if resetting[userId] then
+		return
+	end
+	session.busy = true
 	local data = session.data
 	if data then
 		if session.memoryOnly then
 			if session.endedAt then
-				memoryProfiles[userId] = receiptSnapshot(session, session.endedAt)
+				local saved = receiptSnapshot(session, session.endedAt)
+				memoryProfiles[userId] = saved
+				publish(session, saved, true)
 			end
 		else
-			local saved, reason = save(session, true)
-			if not saved and reason ~= "ownership lost" then
-				warn(`[DataService] Final save failed for player_{userId}: {tostring(reason)}`)
+			if session.endedAt then
+				local saved, reason = save(session, false)
+				if saved and saved.lock then
+					session.leaseAt = saved.lock.timestamp
+					publish(session, saved.data, true)
+				elseif reason ~= "ownership lost" then
+					-- Keep the lease when the final save fails so a rejoin cannot
+					-- immediately overwrite the last confirmed snapshot.
+					warn(`[DataService] Final save failed for player_{userId}: {tostring(reason)}`)
+					sessions[userId] = nil
+					return
+				end
+			end
+			local released, reason = save(session, true)
+			if not released and reason ~= "ownership lost" then
+				warn(`[DataService] Final release failed for player_{userId}: {tostring(reason)}`)
 			end
 		end
 	end
@@ -186,7 +148,7 @@ local function close(session: Session, callbacks: Lifecycle)
 		callbacks.removing(session.player)
 		session.endedAt = os.time()
 	end
-	if not session.busy then
+	if not session.busy and not resetting[session.player.UserId] then
 		task.defer(finish, session)
 	end
 end
@@ -202,8 +164,13 @@ end
 
 local function join(player: Player, callbacks: Lifecycle)
 	local userId = player.UserId
-	while sessions[userId] and not shuttingDown and player.Parent == Players do
-		if sessions[userId].player == player then
+	while
+		(sessions[userId] or resetting[userId])
+		and not shuttingDown
+		and player.Parent == Players
+	do
+		local current = sessions[userId]
+		if current and current.player == player then
 			return
 		end
 		task.wait(0.25)
@@ -221,39 +188,24 @@ local function join(player: Player, callbacks: Lifecycle)
 		saveAt = os.clock() + 1 + math.abs(userId) % Config.AUTOSAVE_INTERVAL,
 		savedPurchases = {},
 		awaitingReceipts = {},
+		published = {},
 	}
 	sessions[userId] = session
 	local failure: string? = nil
+	local freshReset = false
 	if not session.memoryOnly then
-		local loaded: Stored?
-		loaded, failure = update(session, function(raw: unknown): (Stored?, string?)
-			local now = os.time()
-			local lock: Lock? = nil
-			local data: Types.ProfileData?
-			if raw == nil then
-				data = ProfileSchema.new(now)
-			elseif type(raw) == "table" then
-				local current = raw :: Record
-				lock = readLock(current.lock)
-				if current.lock ~= nil and not lock then
-					return nil, "invalid profile lock"
-				end
-				if
-					lock
-					and (lock.jobId ~= JOB_ID or lock.token ~= session.token)
-					and now - lock.timestamp < LOCK_TIMEOUT
-				then
-					return nil, "locked"
-				end
-				data = ProfileSchema.migrate(current.data)
+		local loaded: ProfileStore.Stored?
+		loaded, failure, freshReset = ProfileStore.claim(userId, session.token)
+		if loaded and loaded.leaderboardResetPending then
+			if STUDIO then
+				failure = "leaderboard cleanup pending"
+				save(session, true)
+				loaded = nil
+			else
+				loaded, failure = ProfileReset.complete(userId, session.token, false)
 			end
-			if not data then
-				return nil, "invalid profile"
-			end
-			return { data = data, lock = { jobId = JOB_ID, token = session.token, timestamp = now } },
-				nil
-		end)
-		if loaded then
+		end
+		if loaded and not failure then
 			session.data = loaded.data
 			session.savedPurchases = table.clone(loaded.data.purchases)
 			session.leaseAt = if loaded.lock then loaded.lock.timestamp else nil
@@ -265,12 +217,17 @@ local function join(player: Player, callbacks: Lifecycle)
 	if session.memoryOnly then
 		local saved = memoryProfiles[userId]
 		session.data = if saved then ProfileSchema.migrate(saved) else ProfileSchema.new(os.time())
+		freshReset = memoryFreshReset[userId] == true
+		memoryFreshReset[userId] = nil
 		if session.data then
 			session.savedPurchases = table.clone(session.data.purchases)
 		end
 	end
 	local data = session.data
 	if data and not session.closing and not shuttingDown and player.Parent == Players then
+		if freshReset then
+			data.lastOnline = os.time()
+		end
 		session.attached = true
 		callbacks.loaded(player, data)
 		session.busy = false
@@ -290,11 +247,14 @@ local function join(player: Player, callbacks: Lifecycle)
 	end
 end
 
-local function autosave(session: Session, callbacks: Lifecycle)
+local function autosave(session: Session, callbacks: Lifecycle, updateBoards: boolean?)
 	local saved, reason = save(session, false)
 	if saved and saved.lock then
 		session.leaseAt = saved.lock.timestamp
 		confirmSavedReceipts(session, saved.data)
+		if updateBoards then
+			publish(session, saved.data, false)
+		end
 	elseif reason == "ownership lost" and not session.closing then
 		close(session, callbacks)
 		session.player:Kick("Your profile was opened by another server. Please rejoin.")
@@ -355,6 +315,97 @@ function DataService.saveReceipt(player: Player, purchaseId: string): boolean
 	return confirmed
 end
 
+function DataService.leaderboardPages(
+	mode: LeaderboardRules.Mode,
+	day: number
+): LeaderboardStore.Pages?
+	return LeaderboardStore.pages(mode, day)
+end
+
+function DataService.canAdvanceLeaderboard(): boolean
+	return LeaderboardStore.canAdvance()
+end
+
+function DataService.hasLeaderboardScore(
+	player: Player,
+	mode: LeaderboardRules.Mode,
+	day: number
+): boolean
+	local session = sessions[player.UserId]
+	local score = if session
+			and session.player == player
+			and not session.closing
+		then session.published[mode]
+		else nil
+	return score ~= nil and (mode ~= "Daily" or score >= LeaderboardRules.dailyBounds(day))
+end
+
+function DataService.resetProfile(userId: number): (boolean, string?)
+	local callbacks = lifecycle
+	if not callbacks or shuttingDown or resetting[userId] then
+		return false, "busy"
+	end
+	local session = sessions[userId]
+	if session and (not session.attached or session.closing) then
+		return false, "busy"
+	end
+	if STUDIO and (not session or not session.memoryOnly) then
+		return false, "Studio resets require a local memory profile"
+	end
+
+	resetting[userId] = true
+	if session then
+		close(session, callbacks)
+		local deadline = os.clock() + SHUTDOWN_TIMEOUT
+		while session.busy and os.clock() < deadline do
+			task.wait(0.1)
+		end
+		if session.busy then
+			resetting[userId] = nil
+			session.player:Kick("Your profile is still saving. Please rejoin.")
+			return false, "busy"
+		end
+	end
+
+	local committed = false
+	local failure: string? = nil
+	if session and session.memoryOnly then
+		local previous = assert(session.data, "Cannot reset an unclaimed Studio profile")
+		local fresh = ProfileReset.fresh(previous, os.time())
+		fresh.purchases = table.clone(session.savedPurchases)
+		memoryProfiles[userId] = fresh
+		memoryFreshReset[userId] = true
+		LeaderboardStore.clear(userId)
+		committed = true
+	else
+		local token = if session then session.token else HttpService:GenerateGUID(false)
+		local claimed: ProfileStore.Stored?
+		claimed, failure = ProfileReset.claim(userId, token, session ~= nil)
+		if claimed then
+			committed = true
+			local _, cleanupFailure = ProfileReset.complete(userId, token, true)
+			failure = cleanupFailure
+		end
+	end
+	resetting[userId] = nil
+	if session then
+		if committed then
+			sessions[userId] = nil
+		else
+			finish(session)
+		end
+		session.player:Kick(
+			if not committed
+				then "Your reset could not be confirmed. Please rejoin."
+				elseif
+					failure
+				then "Your progress was reset. Leaderboard cleanup is pending. Please rejoin."
+				else "Your progress was reset. Rejoin to start fresh."
+		)
+	end
+	return committed, failure
+end
+
 function DataService.bindLifecycle(
 	loaded: (Player, Types.ProfileData) -> (),
 	removing: (Player) -> ()
@@ -394,7 +445,7 @@ function DataService.start()
 			close(session, callbacks)
 		end
 		local deadline = os.clock() + SHUTDOWN_TIMEOUT
-		while next(sessions) and os.clock() < deadline do
+		while (next(sessions) or next(resetting)) and os.clock() < deadline do
 			task.wait(0.1)
 		end
 	end)
@@ -405,7 +456,7 @@ function DataService.start()
 		task.wait(1)
 		local now = os.clock()
 		for _, session in sessions do
-			if not session.closing and session.attached and not session.memoryOnly then
+			if not session.closing and session.attached then
 				local leaseAt = session.leaseAt
 				if leaseAt and os.time() - leaseAt >= LOCK_TIMEOUT - Config.AUTOSAVE_INTERVAL then
 					close(session, callbacks)
@@ -413,7 +464,13 @@ function DataService.start()
 				elseif not session.busy and now >= session.saveAt then
 					session.busy = true
 					session.saveAt = now + Config.AUTOSAVE_INTERVAL
-					task.spawn(autosave, session, callbacks)
+					if session.memoryOnly then
+						local saved = receiptSnapshot(session, os.time())
+						publish(session, saved, false)
+						session.busy = false
+					else
+						task.spawn(autosave, session, callbacks, true)
+					end
 				end
 			end
 		end

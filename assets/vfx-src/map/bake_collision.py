@@ -1,5 +1,6 @@
 """Bake server-only, invisible Part colliders from the padded Blender map."""
 
+import argparse
 import json
 import math
 import re
@@ -31,8 +32,11 @@ def numbers(lua, field):
     return [float(value) for value in re.findall(r"-?\d+(?:\.\d+)?", body)]
 
 
-def source_faces(floor):
-    for path in sorted(ART.glob(f"floor{floor}_surface*.luau")):
+def source_faces(floor, art):
+    paths = sorted(art.glob(f"floor{floor}_surface*.luau"))
+    if not paths:
+        raise FileNotFoundError(f"No Floor {floor} surface chunks in {art}")
+    for path in paths:
         lua = path.read_text(encoding="utf-8")
         origin = numbers(lua, "origin")
         quantum = float(re.search(r"\bquantum\s*=\s*([\d.]+)", lua).group(1))
@@ -45,9 +49,9 @@ def source_faces(floor):
 
 
 class Surface:
-    def __init__(self, floor):
+    def __init__(self, floor, art):
         self.index = defaultdict(list)
-        for a, b, c in source_faces(floor):
+        for a, b, c in source_faces(floor, art):
             u = tuple(bi - ai for ai, bi in zip(a, b))
             v = tuple(ci - ai for ai, ci in zip(a, c))
             det = u[0] * v[2] - u[2] * v[0]
@@ -175,13 +179,19 @@ def write_tile(path, floor, records):
 
 
 def main():
-    OUTPUT.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--floor", type=int, choices=(1, 2, 3))
+    parser.add_argument("--art", type=Path, default=ART)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    floors = (args.floor,) if args.floor else (1, 2, 3)
     emitted = set()
-    for floor in (1, 2, 3):
+    for floor in floors:
         source = EXPORT / f"floor{floor}.json"
         layout = json.loads(source.read_text(encoding="utf-8"))
         grid = FloorGrid.load(source)
-        surface = Surface(floor)
+        surface = Surface(floor, args.art)
         # Reserve 0.12 studs inside each wall for the short tilted box's bottom edge.
         holes = [(item["min"][0] - .12, item["min"][1] - .12, item["max"][0] + .12, item["max"][1] + .12)
                  for item in layout["holes"]]
@@ -200,13 +210,14 @@ def main():
                     if records:
                         count += 1
                         boxes += len(records)
-                        path = OUTPUT / f"floor{floor}_collision{count:03}.luau"
+                        path = args.output / f"floor{floor}_collision{count:03}.luau"
                         write_tile(path, floor, records)
                         emitted.add(path)
         print(f"floor {floor} {count} collision tiles, {boxes} primitive boxes")
-    for path in OUTPUT.glob("floor[123]_collision*.luau"):
-        if path not in emitted:
-            path.unlink()
+    for floor in floors:
+        for path in args.output.glob(f"floor{floor}_collision*.luau"):
+            if path not in emitted:
+                path.unlink()
 
 
 if __name__ == "__main__":

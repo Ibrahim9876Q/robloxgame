@@ -6,6 +6,7 @@ local Formulas = require(Shared.Formulas)
 local Types = require(Shared.Types)
 
 local Theme = require(script.Parent.Theme)
+local effectText = require(script.Parent.UpgradeEffectText)
 local Icons = require(script.Parent.Icons)
 local Milestone = require(script.Parent.Milestone)
 local Scope = require(script.Parent.Scope)
@@ -289,7 +290,9 @@ function TreeTile.mount(
 			end
 			level.Visible = not state.locked and not state.maxed
 			level.Text = string.format("%d / %d", state.level, def.maxLevel)
-			effect.Text = if state.hidden then "Own a linked node" else def.description
+			effect.Text = if state.hidden
+				then "Own a linked node"
+				else effectText(def.effect, state.level, def.maxLevel)
 			lock.root.Visible = state.locked
 			footer.Visible = state.locked or state.maxed
 			footer.Text = if state.zoneLocked

@@ -9,6 +9,7 @@
 -- track, stops (223,255,131)/(148,242,49)/(72,162,25). Reward-to-bar gap ~4 px.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Achievements = require(Shared.Config.Achievements)
+local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Types = require(Shared.Types)
 local BigNum = require(Shared.Util.BigNum)
@@ -31,6 +32,7 @@ local tints: { [Achievements.AchievementId]: Color3 } = {
 	essenceCollected = rgb(115, 216, 255),
 	runesOpened = rgb(174, 62, 255),
 	ascensions = rgb(126, 238, 86),
+	rebirths = Config.Rebirth.accent,
 	titlesRolled = rgb(243, 118, 171),
 	starsCollected = rgb(255, 189, 58),
 	firstUltraRareTitle = rgb(150, 163, 255),

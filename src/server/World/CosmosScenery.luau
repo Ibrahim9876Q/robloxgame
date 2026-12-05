@@ -3,6 +3,7 @@
 local Bounds = require(script.Parent.MapBounds)
 local Layout = require(script.Parent.Layout)
 local Coverage = require(script.Parent.LayoutCoverage)
+local MonumentClearance = require(script.Parent.MonumentClearance)
 
 local Scenery = {}
 type Box = Bounds.Box
@@ -67,7 +68,7 @@ function Scenery.reservations(world: Instance): { Grid }
 			not part:IsA("BasePart")
 			or (part.Transparency >= 1 and part:GetAttribute("MapSurfaceCollider") ~= true and part:GetAttribute(
 				"MapWater"
-			) ~= true)
+			) ~= true and part:GetAttribute("MapTrailSign") ~= true)
 			or part:GetAttribute("MapMeshChunk") == true
 		then
 			continue
@@ -78,7 +79,10 @@ function Scenery.reservations(world: Instance): { Grid }
 			reserve(floor, Bounds.part(part), if part:GetAttribute("MapWalkway") then GAP else 2.1)
 		end
 	end
-	reserve(1, { frame = CFrame.new(Layout.monument), size = Vector3.new(20, 12, 20) }, GAP)
+	local monument = MonumentClearance.reservation(world)
+	if monument then
+		reserve(1, monument, 0)
+	end
 	return grids
 end
 
@@ -192,7 +196,20 @@ function Scenery.slots(world: Instance)
 					offer(x + z % 8, z + i % 4 * 3, kind)
 				end
 			end
-		elseif island.id == "hub_2" or island.id == "hub_3" then
+		elseif island.id == "twilight_field" or island.id == "hub_3" then
+			if island.id == "twilight_field" then
+				for _, point in
+					{
+						Vector2.new(-102, 19),
+						Vector2.new(102, 28),
+						Vector2.new(-103, -14),
+						Vector2.new(95, 66),
+						Vector2.new(102, -26),
+					}
+				do
+					offer(point.X, point.Y, "tree")
+				end
+			end
 			for _, grove in
 				{
 					Vector2.new(21, 66),

@@ -9,6 +9,8 @@ local Constellation = require(script.Parent.ConstellationPeak)
 local Courts = require(script.Parent.CosmosCourts)
 local Ground = require(script.Parent.CosmosGround)
 local Layout = require(script.Parent.Layout)
+local Mountain = require(script.Parent.FloorTwoLayout)
+local MountainRoutes = require(script.Parent.MountainRoutes)
 local Lunar = require(script.Parent.LunarCrater)
 local Nebula = require(script.Parent.NebulaDrift)
 local Paths = require(script.Parent.MapPaths)
@@ -55,8 +57,6 @@ local function interior(island: Ground.Island, id: Build.ZoneId)
 	local to: Vector2
 	if id == "rune_sanctum" or id == "aura_shrine" then
 		from, to = Vector2.new(0, 40), Vector2.new(0, 13)
-	elseif id == "twilight_field" then
-		to = Vector2.new(0, 52)
 	elseif id == "astral_field" then
 		to = Vector2.new(0, 20)
 	elseif id == "storm_spire" then
@@ -69,6 +69,7 @@ end
 
 function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 	Build.publishIslands(world)
+	MountainRoutes.build(floors[Mountain.floor])
 	local trees = Build.model(world, "Trees", Enum.ModelStreamingMode.Persistent)
 	for _, site in sites do
 		local district = Layout.district(site.id)
@@ -94,16 +95,20 @@ function Cosmos.build(ctx: Build.Context, world: Folder, floors: { Folder })
 			Ground.at(island, district.spawn.X, 0, district.spawn.Y),
 			Ground.at(island, district.target.X, 0, district.target.Y)
 		)
-		Routes.connect(ctx, parent, district, site.id)
+		if district.floor == Mountain.floor then
+			if site.id ~= "twilight_field" then
+				Routes.sign(ctx, site.id)
+			end
+		else
+			Routes.connect(ctx, parent, district, site.id)
+		end
 		if site.tree then
 			Courts.build(island, trees, site.tree, district.floor)
-		else
+		elseif site.id ~= "twilight_field" then
 			interior(island, site.id)
 		end
 		site.build(ctx, world, island)
-		if site.id == "starfall_isle" then
-			RuneSanctum.altar(ctx, island, "prime", Vector2.new(-59, 73), Vector2.new(-28, 73))
-		elseif site.id == "constellation_peak" then
+		if site.id == "constellation_peak" then
 			RuneSanctum.altar(ctx, island, "celestial", Vector2.new(-58, 68), Vector2.new(-28, 68))
 		end
 		if site.info then

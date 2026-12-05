@@ -6,7 +6,7 @@
 local Types = require(script.Parent.Types)
 
 local Config = {
-	SCHEMA_VERSION = 6, -- saved screen shake preferences
+	SCHEMA_VERSION = 7, -- active and lifetime Rebirths
 	AUTOSAVE_INTERVAL = 60,
 
 	-- Studio-only chat cheats (Systems/DevChat) work for these user ids. Never active live.
@@ -92,6 +92,7 @@ local Config = {
 	Space = require(script.Space),
 	-- phase 9
 	RuneAltars = require(script.RuneAltars),
+	Rebirth = require(script.Rebirth),
 }
 
 export type Config = typeof(Config)

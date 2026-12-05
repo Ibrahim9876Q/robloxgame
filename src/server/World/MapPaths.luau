@@ -6,6 +6,7 @@ local Build = require(script.Parent.Build)
 local Ground = require(script.Parent.CosmosGround)
 local Layout = require(script.Parent.Layout)
 local SurfaceArt = require(script.Parent.SurfaceArt)
+local Mountain = require(script.Parent.FloorTwoLayout)
 
 local Paths = {}
 local AXIS = Vector3.yAxis
@@ -18,18 +19,19 @@ local function deck(
 	to: Vector3,
 	width: number,
 	stone: Color3,
-	name: string
-)
+	name: string,
+	overlap: number?
+): Part?
 	local delta = to - from
 	local length = delta.Magnitude
 	if length < 0.05 then
-		return
+		return nil
 	end
 	local pose = CFrame.lookAt(from:Lerp(to, 0.5), to)
 	local part = Build.part(
 		parent,
 		name,
-		Vector3.new(width, 1.7, length),
+		Vector3.new(width, 1.7, length + (overlap or 0)),
 		pose * CFrame.new(0, -0.85, 0),
 		Enum.Material.Slate,
 		stone,
@@ -38,6 +40,7 @@ local function deck(
 	SurfaceArt.hide(part)
 	part:SetAttribute("MapWalkway", true)
 	part:SetAttribute("MapPathCollider", true)
+	return part
 end
 
 function Paths.point(from: Vector3, to: Vector3, bend: number, progress: number): Vector3
@@ -160,6 +163,28 @@ function Paths.curved(
 		SLATE:Lerp(district.stone, 0.12),
 		"Curved Causeway"
 	)
+end
+
+function Paths.mountain(parent: Instance, index: number, color: Color3)
+	local previous = Mountain.point(index, 0)
+	local last = Mountain.point(index, 1)
+	local count = math.ceil((last - previous).Magnitude / 8)
+	for i = 1, count do
+		local point = Mountain.point(index, i / count)
+		local collider =
+			deck(parent, previous, point, Mountain.width, color, "Mountain Incline", 2.8)
+		if collider then
+			collider:SetAttribute("MountainSegment", index)
+		end
+		previous = point
+	end
+	-- Meet the entrance paving that starts 57 studs inside each district.
+	local outward = (last * Vector3.new(1, 0, 1)).Unit
+	local approach = last + outward * 26 + AXIS * 0.25
+	local spur = deck(parent, last, approach, 10, color, "Terrace Spur", 5)
+	if spur then
+		spur:SetAttribute("MountainSegment", index)
+	end
 end
 
 function Paths.mount(floor: Instance, index: number)

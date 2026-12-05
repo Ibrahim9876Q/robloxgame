@@ -120,7 +120,10 @@ local function stop(
 	trigger:SetAttribute("FromCFrame", CFrame.lookAt(base + height, base + height - sourceInward))
 	-- Clear the paired trigger on arrival so a held movement input cannot loop between floors.
 	local landing = destination + destinationInward * 14 + height
-	trigger:SetAttribute("ToCFrame", CFrame.lookAt(landing, landing + destinationInward))
+	local facing = if from == 1 and to == 2
+		then Vector3.new(0, landing.Y, -8)
+		else landing + destinationInward
+	trigger:SetAttribute("ToCFrame", CFrame.lookAt(landing, facing))
 end
 
 function FloorPlazas.lift(

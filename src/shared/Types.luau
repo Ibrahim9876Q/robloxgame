@@ -300,7 +300,11 @@ export type PlayerData = {
 	tokenTick: number, -- os.time() of the last free token grant
 	achievements: { [string]: number }, -- achievement id -> level reached
 	pinnedCurrencies: { [string]: boolean }, -- CurrencyId -> pinned on the HUD stack (Stats menu)
+	rebirths: number, -- active Essence multiplier until the next Ascension
+	rebirthsLifetime: number, -- achievements and leaderboard total
 }
+
+export type RebirthResult = { rebirths: number, multiplier: number }
 
 -- Private persistence fields. The state snapshot sends PlayerData only.
 export type ProfileData = PlayerData & {

@@ -1,6 +1,7 @@
 --!strict
 
 local Landforms = {}
+local Mountain = require(script.Parent.FloorTwoLayout)
 local UP = Vector3.yAxis
 local FULL = math.pi * 2
 local MAX_GRADE = math.tan(math.rad(33))
@@ -15,8 +16,8 @@ local basins: { Basin } = {
 		depth = 18,
 	},
 	{
-		center = Vector3.new(233 / math.sqrt(2), 220, -233 / math.sqrt(2)),
-		radius = 30,
+		center = Mountain.basin,
+		radius = 28,
 		color = Color3.fromRGB(76, 165, 219),
 		depth = 22,
 	},

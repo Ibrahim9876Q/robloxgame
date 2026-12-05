@@ -5,6 +5,7 @@
 local Gui = require(script.Parent.Parent.Components.Gui)
 local IconArt = require(script.Parent.IconArt)
 local Style = require(script.Parent.Style)
+local Scope = require(script.Parent.Parent.Scope)
 
 type Piece = IconArt.Piece
 -- center x/y, width/height, clockwise angle, corner radius relative to the piece.
@@ -128,6 +129,7 @@ local aliases: { [string]: string } = {
 	cometFrequency = "timePlayed",
 	tickSpeed = "timePlayed",
 	ascensions = "upgrades",
+	rebirths = "upgrades",
 	transcendences = "upgrades",
 	autoAscend = "upgrades",
 	spawnAmount = "runeBulk",
@@ -171,7 +173,8 @@ function Glyphs.draw(
 	name: string,
 	size: UDim2,
 	position: UDim2,
-	tint: Color3?
+	tint: Color3?,
+	pixelAligned: boolean?
 ): Frame
 	local key = iconKey(name)
 	local root = Gui.frame(parent, "Icon_" .. key, size, position)
@@ -189,25 +192,54 @@ function Glyphs.draw(
 		image.Parent = root
 	else
 		local shapes = drawings[key] or IconArt.shapes[key] or IconArt.shapes.essence
-		for _, shape in shapes do
-			piece(root, shape, Style.black, -0.05)
+		local aligned: { { frame: Frame, shape: Piece, outline: boolean } } = {}
+		local function draw(shape: Piece, fill: Color3, outline: boolean?)
+			local frame = piece(root, shape, fill, if outline then -0.05 else 0)
+			if pixelAligned then
+				table.insert(aligned, { frame = frame, shape = shape, outline = outline == true })
+			end
 		end
 		for _, shape in shapes do
-			piece(root, shape, color, 0)
+			draw(shape, Style.black, true)
+		end
+		for _, shape in shapes do
+			draw(shape, color)
 		end
 		local interior = details[key] or IconArt.details[key]
 		if interior then
 			for _, shape in interior do
-				piece(root, shape, Style.black, 0)
+				draw(shape, Style.black)
 			end
 		end
 		if key == "stats" then
-			piece(root, shapes[2], Style.black, -0.05)
-			piece(root, shapes[2], color, 0)
+			draw(shapes[2], Style.black, true)
+			draw(shapes[2], color)
 		elseif key == "teleport" then
-			piece(root, { 0.52, 0.51, 0.29, 0.12, 0, 0.17 }, color, 0)
-			piece(root, { 0.62, 0.45, 0.11, 0.23, -45, 0.17 }, color, 0)
-			piece(root, { 0.62, 0.57, 0.11, 0.23, 45, 0.17 }, color, 0)
+			draw({ 0.52, 0.51, 0.29, 0.12, 0, 0.17 }, color)
+			draw({ 0.62, 0.45, 0.11, 0.23, -45, 0.17 }, color)
+			draw({ 0.62, 0.57, 0.11, 0.23, 45, 0.17 }, color)
+		end
+		if pixelAligned then
+			local function align()
+				local dimension = root.Size.X.Offset
+				if dimension <= 0 then
+					return
+				end
+				local stroke = math.clamp(math.round(dimension / 29), 1, 3)
+				for _, entry in aligned do
+					local shape, frame = entry.shape, entry.frame
+					local width = math.max(1, math.round(shape[3] * dimension))
+					local height = math.max(1, math.round(shape[4] * dimension))
+					local x = math.round(shape[1] * dimension - width / 2)
+					local y = math.round(shape[2] * dimension - height / 2)
+					local edge = if entry.outline then stroke else 0
+					frame.AnchorPoint = Vector2.zero
+					frame.Position = UDim2.fromOffset(x - edge, y - edge)
+					frame.Size = UDim2.fromOffset(width + edge * 2, height + edge * 2)
+				end
+			end
+			Scope.new(root).add(root:GetPropertyChangedSignal("Size"):Connect(align))
+			align()
 		end
 	end
 	return root
@@ -238,8 +270,8 @@ function Glyphs.hasVisiblePieces(parent: Instance, name: string): boolean
 			and child.Visible
 			and child.BackgroundTransparency < 1
 			and child.BackgroundColor3 ~= Style.black
-			and child.Size.X.Scale > 0
-			and child.Size.Y.Scale > 0
+			and (child.Size.X.Scale > 0 or child.Size.X.Offset > 0)
+			and (child.Size.Y.Scale > 0 or child.Size.Y.Offset > 0)
 		then
 			return true
 		end

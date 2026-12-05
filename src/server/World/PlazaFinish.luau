@@ -18,7 +18,10 @@ function PlazaFinish.deck(
 	local deck =
 		Build.part(parent, name, size, frame, Enum.Material.Slate, SLATE:Lerp(accent, 0.08), true)
 	local key = asset or (if name == "Lift Approach" then "lift_approach" else "court")
-	local scale = if key == "court" then size / Vector3.new(48, 1.1, 22) else nil
+	local scale = if key == "court"
+		then size / Vector3.new(48, 1.1, 22)
+		elseif key == "arrival_plaza_2" then Vector3.new(size.X / 74.4, 1, 1)
+		else nil
 	SurfaceArt.mount(
 		parent,
 		key,
@@ -69,12 +72,13 @@ function PlazaFinish.boardCourt(
 end
 
 function PlazaFinish.promenade(parent: Instance, origin: Vector3, accent: Color3, floor: number)
-	local center = CFrame.new(origin + Vector3.new(2, 0, 6))
+	local center =
+		CFrame.new(origin + (if floor == 2 then Vector3.new(0, 0, 65) else Vector3.new(2, 0, 6)))
 	local base = PlazaFinish.deck(
 		parent,
 		"Arrival Plaza Foundation",
 		center * CFrame.new(0, -0.48, 0),
-		Vector3.new(74.4, 1.3, 56.4),
+		Vector3.new(if floor == 2 then 128 else 74.4, 1.3, 56.4),
 		accent,
 		"arrival_plaza_" .. floor
 	)

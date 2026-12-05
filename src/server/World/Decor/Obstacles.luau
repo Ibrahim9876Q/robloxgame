@@ -1,6 +1,7 @@
 --!strict
 
 local Bounds = require(script.Parent.Parent.MapBounds)
+local MonumentClearance = require(script.Parent.Parent.MonumentClearance)
 local Surfaces = require(script.Parent.Parent.Surfaces)
 local Placement = require(script.Parent.Placement)
 
@@ -105,6 +106,10 @@ function Obstacles.collect(world: Instance): (Placement.Index, number)
 	end
 	for _, part in Surfaces.decorReservations(world) do
 		Placement.insert(index, Placement.volume(Bounds.part(part), 6, 0.6, 7.5))
+	end
+	local monument = MonumentClearance.reservation(world)
+	if monument then
+		Placement.insert(index, monument)
 	end
 	return index, parts
 end

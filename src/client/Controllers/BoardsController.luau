@@ -74,7 +74,6 @@ local function buildEntries(): { Entry }
 			return {
 				gui = surface,
 				draw = WayfindingBoard.directory(surface, floor),
-				interactive = true,
 			}
 		end)
 	end

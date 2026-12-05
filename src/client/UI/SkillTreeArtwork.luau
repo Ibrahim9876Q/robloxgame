@@ -105,8 +105,8 @@ function Artwork.node(
 	button.Text = ""
 	button.Parent = parent
 	Gui.aspect(button, 2 / math.sqrt(3))
-	hexLayer(button, tint:Lerp(ink, 0.53), 1, 1)
-	hexLayer(button, tint:Lerp(ink, 0.73), 0.85, 2)
+	hexLayer(button, tint:Lerp(ink, 0.28), 1, 1)
+	hexLayer(button, tint:Lerp(ink, 0.77), 0.88, 2)
 	local effect = Glyphs.draw(
 		button,
 		icon,
@@ -119,7 +119,7 @@ function Artwork.node(
 		size = scale(0.78, 0.20),
 		position = scale(0.11, 0.727),
 		stroke = 1.2,
-		textSize = 13,
+		textSize = 18,
 		colors = if maxed then { rgb(159, 151, 168) } else nil,
 	})
 	rank.ZIndex = 4
@@ -153,7 +153,8 @@ function Artwork.exit(parent: Frame, close: () -> ())
 	local function resize()
 		local size = parent.AbsoluteSize
 		hit.Size = if size.Y < 600 and size.X > size.Y
-			then scale(0.22, 0.126)
+			then scale(0.22, 0.12)
+			elseif size.X < size.Y then scale(0.28, 0.064)
 			else scale(226 / 1920, 60 / 1080)
 	end
 	scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))

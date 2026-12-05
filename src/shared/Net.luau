@@ -17,6 +17,7 @@ export type EventName =
 	| "RunesOpened"
 	| "Ascended"
 	| "Transcended"
+	| "Rebirthed" -- (Types.RebirthResult) after a successful reset
 	| "ZoneUnlocked"
 	| "UpgradeBought"
 	-- phase 8 server -> client
@@ -35,6 +36,7 @@ export type EventName =
 	| "BuyUpgrade"
 	| "Ascend"
 	| "Transcend"
+	| "Rebirth" -- () request a Rebirth
 	| "UnlockZone"
 	| "RollTitle"
 	| "EquipTitle"
@@ -68,6 +70,7 @@ local NAMES: { EventName } = {
 	"RunesOpened",
 	"Ascended",
 	"Transcended",
+	"Rebirthed",
 	"ZoneUnlocked",
 	"UpgradeBought",
 	"ResourceSpawned",
@@ -84,6 +87,7 @@ local NAMES: { EventName } = {
 	"BuyUpgrade",
 	"Ascend",
 	"Transcend",
+	"Rebirth",
 	"UnlockZone",
 	"RollTitle",
 	"EquipTitle",

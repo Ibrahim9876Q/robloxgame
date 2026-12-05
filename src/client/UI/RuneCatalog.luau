@@ -49,6 +49,10 @@ function RuneCatalog.tier(def: Types.RuneDef): number
 	return math.clamp(def.order, 1, #tiers)
 end
 
+function RuneCatalog.displayName(def: Types.RuneDef, owned: number): string
+	return if owned > 0 then string.upper(def.name) else "???"
+end
+
 function RuneCatalog.odds(denominator: number): string
 	return "1/"
 		.. (

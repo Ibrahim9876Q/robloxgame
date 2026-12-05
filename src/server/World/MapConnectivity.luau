@@ -2,6 +2,7 @@
 
 local Bounds = require(script.Parent.MapBounds)
 local Layout = require(script.Parent.Layout)
+local Mountain = require(script.Parent.FloorTwoLayout)
 local Paths = require(script.Parent.MapPaths)
 local Paving = require(script.Parent.TerrainPaving)
 
@@ -212,7 +213,42 @@ local function checkRoutes(world: Instance, indices: { Index }, failures: { stri
 		end
 		routes += 1
 	end
-	assert(routes == #Layout.islands() - 3, "Missing district approaches")
+	assert(routes == #Layout.islands() - 3 - #Mountain.terraces, "Missing district approaches")
+end
+
+local function checkMountain(index: Index, failures: { string })
+	for segment, terrace in Mountain.terraces do
+		local previous = Mountain.point(segment, 0)
+		local start = previous
+		local count = math.ceil((Mountain.point(segment, 1) - start).Magnitude / 1.5)
+		for step = 0, count do
+			local point = Mountain.point(segment, step / count)
+			local ahead = Mountain.point(segment, math.min(1, (step + 1) / count))
+			local tangent = if step == count then point - previous else ahead - point
+			local side = tangent.Unit:Cross(Vector3.yAxis) * Mountain.width * 0.35
+			local valid = true
+			for _, position in { point, point - side, point + side } do
+				local height = heightAt(index, Mountain.floor, position, true)
+				local ground = Layout.heightOnFloor(Mountain.floor, position)
+				if
+					not height
+					or math.abs(height - position.Y) > 0.55
+					or (ground and height < ground - 0.07)
+				then
+					valid = false
+					break
+				end
+			end
+			if not valid then
+				table.insert(
+					failures,
+					`{terrace.title} incline is buried or discontinuous at {point}`
+				)
+				break
+			end
+			previous = point
+		end
+	end
 end
 
 local function checkLandforms(
@@ -241,7 +277,7 @@ local function checkLandforms(
 			break
 		end
 	end
-	if floor > 1 then
+	if floor == 3 then
 		local mound = Layout.floors[floor].center + Vector3.new(-48, 0, -45)
 		local y = -math.huge
 		for _, dx in { -6, 0, 6 } do
@@ -270,7 +306,7 @@ function Connectivity.check(world: Instance, parts: { BasePart }, failures: { st
 	local spawns = assert(world:FindFirstChild("Spawns"), "Missing spawn anchors")
 	local surfaces = Paving.collect(world)
 	for _, island in Layout.islands() do
-		if island.id == "hub_2" or island.id == "hub_3" then
+		if island.id == "hub_3" then
 			continue
 		end
 		local marker = spawns:FindFirstChild(island.id)
@@ -346,6 +382,7 @@ function Connectivity.check(world: Instance, parts: { BasePart }, failures: { st
 		"Lifts must connect all floors in both directions"
 	)
 	checkRoutes(world, indices, failures)
+	checkMountain(indices[Mountain.floor], failures)
 	return totalSamples
 end
 

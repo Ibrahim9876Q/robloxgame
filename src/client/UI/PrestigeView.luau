@@ -98,7 +98,7 @@ function PrestigeView.new(parent: Frame, transcend: boolean): (Types.ClientState
 		gain.Text = "+" .. BigNum.format(if transcend then stats.aetherGain else stats.shardGain)
 		progress.label.Text = BigNum.format(amount) .. " / " .. BigNum.format(goal) .. " ESSENCE"
 		progress.set(
-			Theme.fraction(amount, goal),
+			Theme.fraction(amount, goal, true),
 			tier.color,
 			tier.accent,
 			data.settings.reducedEffects

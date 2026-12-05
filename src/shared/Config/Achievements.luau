@@ -5,6 +5,7 @@ export type AchievementId =
 	"essenceCollected"
 	| "runesOpened"
 	| "ascensions"
+	| "rebirths"
 	| "titlesRolled"
 	| "starsCollected"
 	| "firstUltraRareTitle"
@@ -52,6 +53,16 @@ local definitions: { Definition } = {
 		growth = 1.029,
 		stat = "shardMult",
 		bonusPerLevel = 0.035,
+	},
+	{
+		id = "rebirths",
+		name = "Rebirths",
+		goal = "Complete %s Rebirths",
+		icon = "essence",
+		base = 1,
+		growth = 1.15,
+		stat = "essenceMult",
+		bonusPerLevel = 0.025,
 	},
 	{
 		id = "titlesRolled",

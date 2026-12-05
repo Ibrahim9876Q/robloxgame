@@ -9,6 +9,7 @@ local Gui = require(script.Parent.Components.Gui)
 local Icons = require(script.Parent.Icons)
 local Scope = require(script.Parent.Scope)
 local TreeTile = require(script.Parent.TreeTile)
+local effectText = require(script.Parent.UpgradeEffectText)
 
 local TreeTooltip = {}
 export type View = {
@@ -91,7 +92,7 @@ function TreeTooltip.mount(root: Frame): (View?, number, boolean, string?) -> ()
 		heading.TextColor3 = Theme.readable(tint)
 		description.Text = if state.hidden
 			then "Unlock a linked upgrade to reveal this node."
-			else def.description
+			else effectText(def.effect, state.level, def.maxLevel)
 		status.Text = confirmation or state.status
 		status.TextColor3 = if confirmation then Theme.success else Theme.readable(tint)
 		for index, row in rows do

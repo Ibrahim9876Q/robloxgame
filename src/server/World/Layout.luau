@@ -1,6 +1,7 @@
 --!strict
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Mountain = require(script.Parent.FloorTwoLayout)
 local sites = require(script.Parent.LayoutSites)
 local Landforms = require(script.Parent.LayoutLandforms)
 local TerrainHeights = require(script.Parent.TerrainHeights)
@@ -71,12 +72,12 @@ Layout.floors = {
 		name = "Pale Hollow",
 	},
 	{
-		center = v3(0, 220, 0),
-		radius = 374,
+		center = v3(0, Mountain.base, 0),
+		radius = 406,
 		color = rgb(255, 192, 97),
 		stone = rgb(159, 151, 115),
 		material = Enum.Material.Limestone,
-		name = "Ascension Terrace",
+		name = "Ascension Mountain",
 	},
 	{
 		center = v3(0, 440, 0),
@@ -91,10 +92,18 @@ Layout.floors = {
 local islands: { Island } = {}
 local districts: { [string]: District } = {}
 local byFloor: { { District } } = { {}, {}, {} }
+local mountainSites: { [string]: Mountain.Terrace } = {}
+for _, terrace in Mountain.terraces do
+	mountainSites[terrace.id] = terrace
+end
 for _, zone in Config.Zones do
 	local site = sites[zone.id]
-	local direction = v3(math.cos(math.rad(site.angle)), 0, math.sin(math.rad(site.angle)))
-	local center = Layout.floors[zone.floor].center + direction * site.distance + AXIS * site.rise
+	local terrace = mountainSites[zone.id]
+	local angle = math.rad(if terrace then terrace.angle else assert(site.angle, zone.id))
+	local distance = if terrace then terrace.distance else assert(site.distance, zone.id)
+	local rise = if terrace then terrace.rise else assert(site.rise, zone.id)
+	local direction = v3(math.cos(angle), 0, math.sin(angle))
+	local center = Layout.floors[zone.floor].center + direction * distance + AXIS * rise
 	local island: Island = {
 		id = zone.id,
 		floor = zone.floor,
@@ -113,7 +122,7 @@ for _, zone in Config.Zones do
 		theme = island.theme,
 		accent = island.accent,
 		accent2 = island.accent2,
-		frame = if site.distance == 0
+		frame = if distance == 0
 			then CFrame.new(center)
 			else CFrame.lookAt(center, center + direction),
 		stone = site.stone,
@@ -122,14 +131,15 @@ for _, zone in Config.Zones do
 		target = site.target,
 	}
 	districts[zone.id] = table.freeze(district)
-	if site.distance > 0 then
+	if distance > 0 then
 		table.insert(byFloor[zone.floor], district)
 	end
 end
 
-for floor = 2, 3 do
+do
+	local floor = 3
 	local level = Layout.floors[floor]
-	local id, theme = "hub_" .. floor, "hub" .. floor
+	local id, theme = "hub_3", "hub3"
 	local hub: Island = {
 		id = id,
 		floor = floor,
@@ -321,6 +331,7 @@ local function fieldBoard(name: string, x: number, z: number, width: number?, he
 end
 
 fieldBoard("EssenceUpgrades", -72, 15, 24, 13)
+fieldBoard("Rebirth", -72, -24, 24, 13)
 fieldBoard("upgrades", -72, 44)
 fieldBoard("Ascend", 72, 15, 24, 13)
 fieldBoard("ascension", 72, 44)
@@ -334,7 +345,13 @@ for floor, level in Layout.floors do
 	slot(
 		"floor" .. floor,
 		floor,
-		level.center + (if floor == 1 then v3(21, 0, -72) else v3(21, 0, 29)),
+		level.center
+			+ (
+				if floor == 1
+					then v3(21, 0, -72)
+					elseif floor == 2 then v3(39, 0, 56)
+					else v3(21, 0, 29)
+			),
 		if floor == 1 then Vector3.zAxis else -Vector3.zAxis,
 		23,
 		14
@@ -351,13 +368,14 @@ districtBoard("titles", "aura_shrine", v2(-65, 18), nil)
 districtBoard("Rarities", "aura_shrine", v2(37, -34), nil, 33, 15)
 districtBoard("EnergyUpgrades", "storm_spire", v2(-30, 2), nil, 24, 13)
 districtBoard("storm_spire", "storm_spire", v2(-30, 31))
-districtBoard("twilight_field", "twilight_field", v2(-30, 48))
+districtBoard("twilight_field", "twilight_field", v2(63, -28))
+districtBoard("TwilightEssenceUpgrades", "twilight_field", v2(65, 15), nil, 24, 13)
 districtBoard("astral_field", "astral_field", v2(-40, 33), v2(0, -21))
 districtBoard("runes_ancient", "astral_field", v2(55, 47), v2(26, 39))
 districtBoard("Galaxy", "starfall_isle", v2(-72, 4), nil, 24, 13)
 districtBoard("galaxy", "starfall_isle", v2(-72, 33))
 districtBoard("stars", "starfall_isle", v2(-73, -29), v2(-46, -42))
-districtBoard("runes_prime", "starfall_isle", v2(-84, 67), v2(-59, 73))
+districtBoard("runes_prime", "twilight_field", v2(-63, -72), Mountain.prime)
 districtBoard("moon", "lunar_crater", v2(-56, 45), v2(-43, 22))
 districtBoard("comets", "comet_reach", v2(-49, 51), v2(-39, 31))
 districtBoard("Transcend", "rift", v2(-30, -7), nil, 24, 13)
@@ -372,11 +390,15 @@ districtBoard("runes_celestial", "constellation_peak", v2(-83, 67), v2(-58, 68))
 slot("Gate/pale_hollow", 1, v3(-66, 0, -61), Vector3.zAxis, 24, 10)
 for _, row in byFloor do
 	for _, district in row do
-		local z = if district.id == "rune_sanctum" then 64 elseif district.floor == 1 then 55 else 84
+		local z = if district.id == "rune_sanctum"
+			then 64
+			elseif district.floor == 1 then 55
+			elseif district.floor == Mountain.floor then 65
+			else 84
 		slot(
 			"Gate/" .. district.id,
 			district.floor,
-			district.frame * v3(24, 0, z),
+			district.frame * v3(if district.floor == Mountain.floor then -26 else 24, 0, z),
 			district.frame.ZVector,
 			24,
 			10

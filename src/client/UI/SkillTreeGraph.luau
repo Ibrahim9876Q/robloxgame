@@ -1,11 +1,4 @@
 --!strict
--- Refs 12–13 and capture-08, measured at 1920×1080:
--- Flat-topped hexagons ~70×61 px, with ~55 px between columns and ~62 px
--- between same-column centers. Icon ~36×36, counts 9–11 px, MAX ~14 px.
--- 1.5–2 px effect-color rim, 0 px corner radius. Fill runs from nearly
--- black RGB(8,4,12) to a 16% tint of the node's accent; maxed icons are dark.
--- Tooltip adopts the matching 1.5 px rim, 3 px corners and 12 px inset.
-
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local UserInputService = game:GetService("UserInputService")
@@ -21,12 +14,15 @@ local Gui = require(script.Parent.Components.Gui)
 local Button = require(script.Parent.Components.Button)
 local Kit = require(script.Parent.Kit)
 local Artwork = require(script.Parent.SkillTreeArtwork)
+local Camera = require(script.Parent.SkillTreeCamera)
 local Milestone = require(script.Parent.Milestone)
 local Scope = require(script.Parent.Scope)
 local Theme = require(script.Parent.Theme)
 local WorldContext = require(script.Parent.WorldContext)
+local effectText = require(script.Parent.UpgradeEffectText)
 
 local Graph = {}
+export type Controls = Camera.Controls
 type Snapshot = Types.ClientState
 type NodeDef = Types.TreeNodeDef
 type Node = {
@@ -38,9 +34,7 @@ type Node = {
 	locked: boolean?,
 }
 type Branch = { line: Frame, parent: string }
--- Sized to the honeycomb itself so phones zoom the nodes as large as the field allows.
-local CANVAS = Vector2.new(760, 500)
-local HEX = 70
+local HEX = 80
 local HOLD = 0.46
 local INK = Color3.fromRGB(13, 9, 18)
 local WHITE = Color3.fromRGB(255, 255, 255)
@@ -76,7 +70,7 @@ local function center(def: NodeDef): Vector2
 	-- Flat-top axial coordinates give odd columns a half-row stagger.
 	local q = def.grid.X
 	local r = def.grid.Y - math.ceil(q / 2)
-	return Vector2.new(CANVAS.X / 2 + q * 76, 38 + (r + q / 2) * 70)
+	return Vector2.new(q * 81, (r + q / 2) * 74)
 end
 
 local function inRange(tree: Types.TreeId, lastRow: number): boolean
@@ -128,34 +122,32 @@ local function tooltip(
 	lastRow: number,
 	nodes: { [string]: Node }
 ): (Snapshot, Node?) -> ()
-	local width = 300
 	local card = Kit.panel(parent, {
-		size = OFFSET(width, 174),
-		position = OFFSET(0, 0),
+		size = SCALE(1, 1),
+		position = SCALE(0, 0),
 		border = Kit.colors.tree,
 		fill = INK,
 	})
-	card.Name = "NodeTooltip"
-	card.Visible = false
+	card.Name = "NodeDetails"
 	card.ZIndex = 3
 	card.Active = false
 	local rim = card:FindFirstChildOfClass("UIStroke")
 	local name = Kit.text(card, "", {
-		size = OFFSET(276, 27),
-		position = OFFSET(12, 7),
-		textSize = 22,
+		size = SCALE(0.90, 0.19),
+		position = SCALE(0.05, 0.045),
+		textSize = 30,
 		align = Enum.TextXAlignment.Left,
 	})
 	local description = Kit.text(card, "", {
-		size = OFFSET(276, 21),
-		position = OFFSET(12, 36),
-		textSize = 16,
+		size = SCALE(0.90, 0.14),
+		position = SCALE(0.05, 0.245),
+		textSize = 22,
 		align = Enum.TextXAlignment.Left,
 	})
 	description.FontFace = Kit.font("Bold")
 	Kit.divider(
 		card,
-		{ width = UDim.new(0.92, 0), position = OFFSET(150, 63), color = Kit.colors.tree }
+		{ width = UDim.new(0.90, 0), position = SCALE(0.5, 0.41), color = Kit.colors.tree }
 	)
 	local costLabels: { TextLabel } = {}
 	local maxCosts = 0
@@ -164,22 +156,31 @@ local function tooltip(
 	end
 	for index = 1, maxCosts do
 		costLabels[index] = Kit.text(card, "", {
-			size = OFFSET(276, 19),
-			position = OFFSET(12, 68 + (index - 1) * 20),
-			textSize = 15,
+			size = SCALE(0.90, 0.125),
+			position = SCALE(0.05, 0.438 + (index - 1) * 0.124),
+			textSize = 18,
 			align = Enum.TextXAlignment.Left,
 		})
 	end
 	local message = Kit.text(card, "", {
-		size = OFFSET(276, 23),
-		position = OFFSET(12, 68),
-		textSize = 15,
+		size = SCALE(0.90, 0.15),
+		position = SCALE(0.05, 0.83),
+		textSize = 18,
 		align = Enum.TextXAlignment.Left,
 	})
 	message.FontFace = Kit.font("Bold")
 	return function(state, node)
-		card.Visible = node ~= nil
+		description.Visible = node ~= nil
 		if not node then
+			name.Text = "Select a node"
+			name.TextColor3 = WHITE
+			message.Text = ""
+			if rim then
+				rim.Color = Kit.colors.tree
+			end
+			for _, label in costLabels do
+				label.Visible = false
+			end
 			return
 		end
 		local def = node.def
@@ -198,7 +199,7 @@ local function tooltip(
 		end
 		name.Text = def.name
 		name.TextColor3 = node.color:Lerp(WHITE, 0.3)
-		description.Text = def.description
+		description.Text = effectText(def.effect, level, def.maxLevel)
 		for index, label in costLabels do
 			local price = prices[index]
 			label.Visible = price ~= nil
@@ -209,37 +210,38 @@ local function tooltip(
 		end
 		message.Text = text or ""
 		message.TextColor3 = if locked then Color3.fromRGB(245, 150, 163) else WHITE
-		local height = 99 + #prices * 20
-		message.Position = OFFSET(12, height - 30)
-		card.Size = OFFSET(width, height)
-		local nearX = node.position.X + 43
-		local x = if nearX + width < CANVAS.X then nearX else node.position.X - width - 43
-		card.Position = OFFSET(x, math.clamp(node.position.Y - 36, 0, CANVAS.Y - height))
 	end
 end
 
-function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Snapshot) -> ()
-	local canvas = Gui.frame(field, "Honeycomb", OFFSET(CANVAS.X, CANVAS.Y), SCALE(0.5, 0))
-	canvas.AnchorPoint = Vector2.new(0.5, 0)
-	local zoom = Gui.scale(canvas)
-	local scope = Scope.new(canvas)
-	local function resize()
-		local size = field.AbsoluteSize
-		zoom.Scale = math.min(1, math.max(0.01, math.min(size.X / CANVAS.X, size.Y / CANVAS.Y)))
-	end
-	scope.add(field:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
-	resize()
-
+function Graph.mount(
+	field: Frame,
+	inspector: Frame,
+	defs: { NodeDef },
+	zone: Types.ZoneDef
+): ((Snapshot) -> (), Camera.Controls)
 	local nodes: { [string]: Node } = {}
 	local branches: { Branch } = {}
 	local lastRow = 0
+	local minX, minY = math.huge, math.huge
+	local maxX, maxY = -math.huge, -math.huge
 	for _, def in defs do
+		local position = center(def)
 		nodes[def.id] = {
 			def = def,
-			position = center(def),
+			position = position,
 			color = effectColors[def.effect.stat] or zone.accent,
 		}
+		minX, minY = math.min(minX, position.X), math.min(minY, position.Y)
+		maxX, maxY = math.max(maxX, position.X), math.max(maxY, position.Y)
 		lastRow = math.max(lastRow, def.grid.Y)
+	end
+	local margin = HEX * 0.65
+	local origin = Vector2.new(minX - margin, minY - margin)
+	local bounds = Vector2.new(maxX + margin, maxY + margin) - origin
+	local canvas = Gui.frame(field, "Honeycomb", OFFSET(bounds.X, bounds.Y))
+	local camera = Camera.mount(field, canvas, bounds)
+	for _, node in nodes do
+		node.position -= origin
 	end
 	for _, def in defs do
 		local node = nodes[def.id]
@@ -251,7 +253,7 @@ function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Sna
 				local line = Gui.frame(
 					canvas,
 					"Branch",
-					OFFSET(math.round(offset.Magnitude), 4),
+					OFFSET(math.round(offset.Magnitude), 5),
 					OFFSET(math.round(mid.X), math.round(mid.Y))
 				)
 				line.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -261,9 +263,10 @@ function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Sna
 			end
 		end
 	end
-	local setTooltip = tooltip(canvas, zone, lastRow, nodes)
+	local setTooltip = tooltip(inspector, zone, lastRow, nodes)
 	local latest: Snapshot? = nil
 	local focused: Node? = nil
+	local selected: Node? = nil
 	local requestAt = 0
 	local remote = Net.event("BuyTreeNode")
 
@@ -271,13 +274,13 @@ function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Sna
 		focused = node
 		local state = latest
 		if state then
-			setTooltip(state, node)
+			setTooltip(state, node or selected)
 		end
 	end
 
 	local function paint(node: Node, level: number, locked: boolean)
 		local previous = node.button
-		local selected = previous ~= nil and GuiService.SelectedObject == previous
+		local wasGuiSelected = previous ~= nil and GuiService.SelectedObject == previous
 		if previous then
 			previous:Destroy()
 		end
@@ -294,7 +297,7 @@ function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Sna
 		nodeButton.AnchorPoint = Vector2.new(0.5, 0.5)
 		nodeButton.Position = OFFSET(node.position.X, node.position.Y)
 		nodeButton.ZIndex = 2
-		if selected then
+		if wasGuiSelected then
 			GuiService.SelectedObject = nodeButton
 		end
 		node.button, node.level, node.locked = nodeButton, level, locked
@@ -362,6 +365,12 @@ function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Sna
 			local held = pressedInput == input and startedAt ~= nil and now - startedAt >= HOLD
 			startedAt, pressedInput = nil, nil
 			move(if hovering then 1.05 else 1)
+			if not camera.isTap(input) then
+				return
+			end
+			selected = node
+			show(node)
+			camera.focus(node.position)
 			local state = latest
 			if not state or now < requestAt or not inRange(def.tree, lastRow) then
 				return
@@ -383,8 +392,8 @@ function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Sna
 		latest = state
 		for _, branch in branches do
 			branch.line.BackgroundTransparency = if (state.data.trees[branch.parent] or 0) > 0
-				then 0.53
-				else 0.87
+				then 0.28
+				else 0.70
 		end
 		for _, node in nodes do
 			local level = state.data.trees[node.def.id] or 0
@@ -393,8 +402,9 @@ function Graph.mount(field: Frame, defs: { NodeDef }, zone: Types.ZoneDef): (Sna
 				paint(node, level, locked)
 			end
 		end
-		setTooltip(state, focused)
-	end
+		setTooltip(state, focused or selected)
+	end,
+		camera
 end
 
 return Graph

@@ -36,9 +36,17 @@ local function mountDock(root: Frame, scope: Scope.Scope, screen: ScreenGui)
 		UDim2.fromScale(dockWidth / 1920, buttonSize / 1080),
 		UDim2.fromScale(0.5, 0.98)
 	)
-	dock.AnchorPoint = Vector2.new(0.5, 1)
-	Gui.aspect(dock, dockWidth / buttonSize)
+	dock.AnchorPoint = Vector2.new(0, 1)
 	-- Keep controls near 44 px on landscape phones and above the touch controls on portrait.
+	local dockButtons: { GuiButton } = {}
+	local selected: Navigation.PageId? = nil
+	local tileSize = 0
+	local function tilePosition(index: number, on: boolean): UDim2
+		return UDim2.fromOffset(
+			math.round((index - 1) * (buttonSize + gap) / buttonSize * tileSize),
+			if on then -math.round(tileSize * 0.06) else 0
+		)
+	end
 	local function layout()
 		local size = root.AbsoluteSize
 		if size.Y <= 0 then
@@ -47,29 +55,38 @@ local function mountDock(root: Frame, scope: Scope.Scope, screen: ScreenGui)
 		local touch = UserInputService.TouchEnabled
 		local portrait = size.X < size.Y
 		local compact = size.Y < 600
-		dock.Size = if portrait
-			then UDim2.fromScale(0.96, 0.14)
-			elseif compact then UDim2.fromScale(0.68, 0.13)
-			else UDim2.fromScale(dockWidth / 1920, buttonSize / 1080)
-		dock.Position = UDim2.fromScale(0.5, if touch and portrait then 0.86 else 0.98)
+		local widthLimit = if portrait then 0.96 elseif compact then 0.90 else dockWidth / 1920
+		local heightLimit = if portrait then 0.14 elseif compact then 0.13 else buttonSize / 1080
+		local height =
+			math.floor(math.min(size.X * widthLimit / dockWidth * buttonSize, size.Y * heightLimit))
+		tileSize = height
+		local width = math.round(height * dockWidth / buttonSize)
+		dock.Size = UDim2.fromOffset(width, height)
+		dock.Position = UDim2.fromOffset(
+			math.round((size.X - width) / 2),
+			math.round(size.Y * (if touch and portrait then 0.86 else 0.98))
+		)
+		for index, button in dockButtons do
+			button.Size = UDim2.fromOffset(height, height)
+			button.Position = tilePosition(index, selected == Navigation.pages[index].id)
+		end
 	end
-	layout()
 	scope.add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
 
 	local selection: { [Navigation.PageId]: (boolean) -> () } = {}
 	for index, page in Navigation.pages do
-		local x = (index - 1) * (buttonSize + gap) / dockWidth
 		local button = Kit.bigButton(dock, {
 			label = page.caption or string.upper(page.title),
 			icon = page.id,
 			color = page.accent,
 			size = UDim2.fromScale(buttonSize / dockWidth, 1),
-			position = UDim2.fromScale(x, 0),
+			position = UDim2.fromScale(0, 0),
 			onClick = function()
 				Navigation.open:Fire(page.id)
 			end,
 		})
-		local ring = Gui.stroke(button, Color3.fromRGB(255, 255, 255), 1.5, 0.14)
+		dockButtons[index] = button
+		local ring = Gui.stroke(button, Color3.fromRGB(255, 255, 255), 1, 0.14)
 		ring.Enabled = false
 		local motion: Tween? = nil
 		selection[page.id] = function(on)
@@ -77,7 +94,7 @@ local function mountDock(root: Frame, scope: Scope.Scope, screen: ScreenGui)
 				motion:Cancel()
 			end
 			ring.Enabled = on
-			local position = UDim2.fromScale(x, if on then -0.06 else 0)
+			local position = tilePosition(index, on)
 			if Theme.reduced() then
 				button.Position = position
 			else
@@ -90,18 +107,24 @@ local function mountDock(root: Frame, scope: Scope.Scope, screen: ScreenGui)
 			end
 		end)
 	end
-	local selected: Navigation.PageId? = nil
+	layout()
 	scope.add(Navigation.changed:Connect(function(page)
+		local dockPage: Navigation.PageId? = if page == "rebirth" or page == "upgrades"
+			then "stats"
+			else page
+		screen.DisplayOrder = if page then 22 else 10
+		if selected == dockPage then
+			return
+		end
 		local previous = if selected then selection[selected] else nil
 		if previous then
 			previous(false)
 		end
-		selected = page
-		local apply = if page then selection[page] else nil
+		selected = dockPage
+		local apply = if dockPage then selection[dockPage] else nil
 		if apply then
 			apply(true)
 		end
-		screen.DisplayOrder = if page then 22 else 10
 	end))
 end
 

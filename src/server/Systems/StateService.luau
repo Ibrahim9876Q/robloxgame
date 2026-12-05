@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BigNum = require(Shared.Util.BigNum)
 local Formulas = require(Shared.Formulas)
+local Leaderboards = require(Shared.GlobalLeaderboard)
 local Net = require(Shared.Net)
 local ProfileSchema = require(Shared.ProfileSchema)
 local Shop = require(Shared.Config.Shop)
@@ -12,7 +13,7 @@ local Signal = require(Shared.Util.Signal)
 local Stats = require(Shared.Stats)
 local Types = require(Shared.Types)
 
-type ResetKind = "ascend" | "transcend"
+type ResetKind = "rebirth" | "ascend" | "transcend"
 type Profile = {
 	data: Types.ProfileData,
 	stats: Types.DerivedStats,
@@ -23,6 +24,7 @@ type Profile = {
 	auraSentAt: number,
 	essenceDisplay: StringValue,
 	ascensionsDisplay: IntValue,
+	rebirthsDisplay: IntValue,
 	leaderstats: Folder,
 	offlineAward: Types.BigNum?,
 }
@@ -69,6 +71,7 @@ local function mirror(player: Player, profile: Profile)
 	end
 	profile.essenceDisplay.Value = BigNum.format(profile.data.currencies[ESSENCE])
 	profile.ascensionsDisplay.Value = profile.data.ascensions
+	profile.rebirthsDisplay.Value = profile.data.rebirthsLifetime
 end
 
 local function mirrorAuraPower(player: Player, profile: Profile, now: number)
@@ -103,13 +106,15 @@ local function accruePlayTime(profile: Profile, now: number)
 	if elapsed > 0 then
 		profile.playTimeAt += elapsed
 		profile.data.playTime += elapsed
+		local timestamp = os.time()
 		local counters = profile.data.counters
+		Leaderboards.accrue(counters, elapsed, timestamp)
 		local paidCounter = Shop.LuckSurge.paidSecondsCounter
 		local remaining = if paidCounter then counters[paidCounter] else nil
 		if paidCounter and remaining then
 			local tokenExpiry = counters[Shop.LuckSurge.counter] or 0
 			-- Active token Luck Surge time plays first, so it cannot consume paid time.
-			local consumed = math.clamp(os.time() - tokenExpiry, 0, elapsed)
+			local consumed = math.clamp(timestamp - tokenExpiry, 0, elapsed)
 			counters[paidCounter] = math.max(0, remaining - consumed)
 		end
 		profile.dirty = true
@@ -138,6 +143,9 @@ local function attach(player: Player, data: Types.ProfileData)
 	local ascensions = Instance.new("IntValue")
 	ascensions.Name = "Ascensions"
 	ascensions.Parent = folder
+	local rebirths = Instance.new("IntValue")
+	rebirths.Name = "Rebirths"
+	rebirths.Parent = folder
 	local profile: Profile = {
 		data = data,
 		stats = stats,
@@ -148,6 +156,7 @@ local function attach(player: Player, data: Types.ProfileData)
 		auraSentAt = -math.huge,
 		essenceDisplay = essence,
 		ascensionsDisplay = ascensions,
+		rebirthsDisplay = rebirths,
 		leaderstats = folder,
 		offlineAward = award,
 	}

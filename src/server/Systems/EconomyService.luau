@@ -149,6 +149,7 @@ local function bind()
 			profile.currencies[SHARDS] = BigNum.add(profile.currencies[SHARDS], stats.shardGain)
 			profile.currencies[ESSENCE] = BigNum.zero()
 			profile.essenceThisAscension = BigNum.zero()
+			profile.rebirths = 0
 			profile.ascensions = ascensions
 			if not stats.keepEssenceUpgrades then
 				for _, def in Config.Upgrades do
@@ -204,6 +205,7 @@ local function bind()
 			profile.currencies[SHARDS] = BigNum.zero()
 			profile.currencies[ENERGY] = BigNum.zero()
 			profile.essenceThisAscension = BigNum.zero()
+			profile.rebirths = 0
 			profile.ascensions = 0
 			profile.transcendences = transcendences
 			for _, def in Config.Upgrades do

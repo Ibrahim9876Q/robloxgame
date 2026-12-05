@@ -2,6 +2,7 @@
 -- Run from the repository root with lune run tests/tools/export-map.luau.
 
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local fixture = require("./WorldFixture")
@@ -10,6 +11,7 @@ fixture.useAuthoredHeights()
 local world = fixture.load(fixture.systems.WorldBuilder).buildGeometry()
 local modules = fixture.worldModules
 local layout = fixture.load(modules.Layout)
+local mountain = fixture.load(modules.FloorTwoLayout)
 local paving = fixture.load(modules.TerrainPaving)
 local bounds = fixture.load(modules.MapBounds)
 fixture.load(modules.CosmosScenery).slots(world)
@@ -53,6 +55,7 @@ local function footprint(floor: number, part, box, kind: string)
 		topY = plane.Y,
 		topPlane = { slopeX, slopeZ, plane.Y - slopeX * plane.X - slopeZ * plane.Z },
 		floor = floor,
+		mountainSegment = part:GetAttribute("MountainSegment"),
 	}
 end
 
@@ -102,6 +105,23 @@ local function writeFloor(floor: number, level)
 			)
 		end
 	end
+	local routeSegments = nil
+	if floor == mountain.floor then
+		routeSegments = {}
+		for index, terrace in mountain.terraces do
+			local points = {}
+			for sample = 0, 48 do
+				table.insert(points, vector(mountain.point(index, sample / 48)))
+			end
+			table.insert(routeSegments, {
+				index = index,
+				destination = terrace.id,
+				title = terrace.title,
+				width = mountain.width,
+				points = points,
+			})
+		end
+	end
 	local header = encode({
 		schemaVersion = 1,
 		floor = floor,
@@ -111,6 +131,7 @@ local function writeFloor(floor: number, level)
 		districts = districts,
 		footprints = footprints[floor],
 		holes = holes,
+		routeSegments = routeSegments,
 	})
 	local limit = math.ceil((level.radius + 42) / STEP) * STEP
 	local size = 2 * limit / STEP + 1
@@ -163,5 +184,7 @@ if not fs.isDir(TARGET) then
 	fs.writeDir(TARGET)
 end
 for floor, level in layout.floors do
-	writeFloor(floor, level)
+	if not process.args[1] or tonumber(process.args[1]) == floor then
+		writeFloor(floor, level)
+	end
 end

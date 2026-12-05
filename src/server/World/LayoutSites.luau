@@ -4,9 +4,9 @@ local rgb = Color3.fromRGB
 local v2 = Vector2.new
 
 export type Site = {
-	angle: number,
-	distance: number,
-	rise: number,
+	angle: number?,
+	distance: number?,
+	rise: number?,
 	radius: number,
 	stone: Color3,
 	second: Color3,
@@ -49,9 +49,6 @@ local sites: { [string]: Site } = {
 		target = Vector2.zero,
 	},
 	storm_spire = {
-		angle = -15,
-		distance = 234,
-		rise = 11,
 		radius = 72,
 		stone = rgb(116, 123, 83),
 		second = rgb(109, 216, 255),
@@ -60,9 +57,6 @@ local sites: { [string]: Site } = {
 		target = v2(0, 5),
 	},
 	starfall_isle = {
-		angle = -75,
-		distance = 242,
-		rise = 5,
 		radius = 111,
 		stone = rgb(153, 119, 87),
 		second = rgb(195, 146, 255),
@@ -71,20 +65,17 @@ local sites: { [string]: Site } = {
 		target = v2(-43, 8),
 	},
 	twilight_field = {
-		angle = -135,
-		distance = 237,
-		rise = -7,
-		radius = 78,
+		angle = 0,
+		distance = 0,
+		rise = 0,
+		radius = 104,
 		stone = rgb(70, 120, 130),
 		second = rgb(107, 237, 255),
 		material = Enum.Material.Slate,
-		spawn = v2(0, 49),
+		spawn = v2(62, -46),
 		target = v2(0, -8),
 	},
 	lunar_crater = {
-		angle = 165,
-		distance = 242,
-		rise = -3,
 		radius = 108,
 		stone = rgb(123, 133, 155),
 		second = rgb(143, 172, 248),
@@ -93,9 +84,6 @@ local sites: { [string]: Site } = {
 		target = v2(-49, 18),
 	},
 	comet_reach = {
-		angle = 105,
-		distance = 242,
-		rise = 9,
 		radius = 111,
 		stone = rgb(82, 141, 166),
 		second = rgb(159, 188, 255),
@@ -104,9 +92,6 @@ local sites: { [string]: Site } = {
 		target = v2(-52, 18),
 	},
 	rift = {
-		angle = 45,
-		distance = 233,
-		rise = 17,
 		radius = 69,
 		stone = rgb(115, 70, 138),
 		second = rgb(255, 112, 157),

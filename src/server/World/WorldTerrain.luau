@@ -1,6 +1,7 @@
 --!strict
 
 local Layout = require(script.Parent.Layout)
+local Mountain = require(script.Parent.FloorTwoLayout)
 local Heights = require(script.Parent.TerrainHeights)
 local Palette = require(script.Parent.TerrainPalette)
 local Paving = require(script.Parent.TerrainPaving)
@@ -78,7 +79,8 @@ local function chunk(
 	nz: number
 )
 	local altitude = Layout.floors[floor].center.Y
-	local minimumY, maximumY = altitude - BELOW, altitude + ABOVE
+	local above = if floor == Mountain.floor then Mountain.headroom else ABOVE
+	local minimumY, maximumY = altitude - BELOW, altitude + above
 	local ny = (maximumY - minimumY) / CELL
 	local material = table.create(nx)
 	local occupancy = table.create(nx)

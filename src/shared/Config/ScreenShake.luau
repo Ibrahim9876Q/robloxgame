@@ -63,6 +63,7 @@ local actions: { [string]: Preset } = {
 	upgrade = { trauma = 0.24, duration = 0.21 },
 	upgradeMax = { trauma = 0.42, duration = 0.31 },
 	shop = { trauma = 0.45, duration = 0.39 },
+	rebirth = { trauma = 0.58, duration = 0.49, fov = 3 },
 	ascend = { trauma = 0.76, duration = 0.59, fov = 4.5, flash = rgb(185, 208, 255) },
 	transcend = { trauma = 0.98, duration = 0.92, fov = -7.5, flash = rgb(234, 102, 255) },
 	unlock = { trauma = 0.43, duration = 0.36 },
