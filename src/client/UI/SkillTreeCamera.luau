@@ -15,17 +15,23 @@ export type Controls = {
 	reset: () -> (),
 }
 
+type Options = {
+	initialFocus: Vector2,
+	readableScale: number,
+}
+
 local function point(input: InputObject): Vector2
 	return Vector2.new(input.Position.X, input.Position.Y)
 end
 
-function Camera.mount(field: Frame, canvas: Frame, bounds: Vector2): Controls
+function Camera.mount(field: Frame, canvas: Frame, bounds: Vector2, options: Options?): Controls
 	field.Active = true
 	field.ClipsDescendants = true
 	local scope = Scope.new(canvas)
 	local scale = Gui.scale(canvas)
 	local fit, magnification = 1, 1
 	local center = bounds / 2
+	local hasSize = false
 	local motion: Tween? = nil
 
 	local function cancel()
@@ -57,6 +63,11 @@ function Camera.mount(field: Frame, canvas: Frame, bounds: Vector2): Controls
 				motion = nil
 			end
 			fit = math.min(size.X / bounds.X, size.Y / bounds.Y) * 0.94
+			if not hasSize and options and fit < options.readableScale then
+				magnification = options.readableScale / fit
+				center = options.initialFocus
+			end
+			hasSize = true
 			scale.Scale = fit * magnification
 			place(center)
 		end
@@ -66,7 +77,8 @@ function Camera.mount(field: Frame, canvas: Frame, bounds: Vector2): Controls
 		cancel()
 		local middle = field.AbsoluteSize / 2
 		local pivot = center + (before - middle) / scale.Scale
-		magnification = math.clamp(magnification * factor, 0.72, 2.8)
+		local maxZoom = if options then math.max(2.8, 2 * options.readableScale / fit) else 2.8
+		magnification = math.clamp(magnification * factor, 0.72, maxZoom)
 		scale.Scale = fit * magnification
 		place(pivot - (after - middle) / scale.Scale)
 	end

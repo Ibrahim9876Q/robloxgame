@@ -1,8 +1,10 @@
 --!strict
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
+local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
+local ShakeAudio = require(Shared.Config.Assets).Audio.Shake
 local Presets = require(Shared.Config.ScreenShake)
 local Net = require(Shared.Net)
 local Signal = require(Shared.Util.Signal)
@@ -37,6 +39,12 @@ local lastFlash = -math.huge
 local impulseReadyAt = 0
 local previousImpulse = 0
 local runeCardReadyAt = 0
+local audioReadyAt = 0
+local shakeSound = Instance.new("Sound")
+shakeSound.Name = "EssenceScreenShake"
+shakeSound.SoundId = ShakeAudio.SoundId
+shakeSound.Volume = 0
+shakeSound.Parent = SoundService
 local bound = false
 local writtenCamera: Camera? = nil
 local beforeCFrame = CFrame.identity
@@ -154,6 +162,12 @@ local function addImpulse(impulse: number, opts: Options?, runeCard: boolean)
 			decayPerSecond = math.max(decayPerSecond, rate)
 		end
 	end
+	if not reduced and now >= audioReadyAt and not shakeSound.IsPlaying then
+		audioReadyAt = now + ShakeAudio.Cooldown
+		shakeSound.Volume = ShakeAudio.MaxVolume
+			* math.clamp(amount * intensity * cameraScale, 0, 1)
+		shakeSound:Play()
+	end
 	if opts then
 		local punch = opts.fov
 		if punch and punch == punch and math.abs(punch) >= math.abs(fov) then
@@ -233,6 +247,7 @@ end
 local function publish()
 	if not enabled or intensity == 0 then
 		stop()
+		shakeSound:Stop()
 	end
 	ScreenShake.changed:Fire(ScreenShake.preferences())
 end
@@ -267,6 +282,9 @@ end
 local scope = Scope.new(script)
 scope.state(function(state)
 	local settings = state.data.settings
+	if settings.reducedEffects and not reduced then
+		shakeSound:Stop()
+	end
 	reduced = settings.reducedEffects
 	local replicatedEnabled = settings.screenShake
 	local replicatedIntensity = settings.screenShakeIntensity
@@ -294,6 +312,7 @@ scope.state(function(state)
 end)
 scope.onDestroy(function()
 	stop()
+	shakeSound:Destroy()
 	ScreenShake.changed:DisconnectAll()
 end)
 

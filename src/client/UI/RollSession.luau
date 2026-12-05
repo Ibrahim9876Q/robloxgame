@@ -21,7 +21,6 @@ local Session = {
 	changed = Signal.new() :: Signal.Signal<Roll>,
 	ticked = Signal.new() :: Signal.Signal<boolean, Types.TitleDef?>,
 	cinematic = Signal.new() :: Signal.Signal<Result, number>,
-	coalesced = Signal.new() :: Signal.Signal<Result>,
 	revealed = Signal.new() :: Signal.Signal<Result>,
 	finished = Signal.new() :: Signal.Signal<Result>,
 }
@@ -147,36 +146,8 @@ local function holdCinematic(result: Result, duration: number)
 	settled:Destroy()
 end
 
-local function keepPresentation(result: Result): boolean
-	return not result.auto
-		or result.isNew
-		or Theme.titles[result.titleId].chance >= Config.ULTRA_RARE_TITLE_ODDS
-end
-
-local function enqueue(result: Result, odds: number)
-	local last = queue[#queue]
-	if not last or keepPresentation(last) then
-		table.insert(queue, result)
-		return
-	end
-
-	-- Keep one trailing repeat auto-roll. A first discovery, manual roll or new
-	-- rarity band preempts it. Saturated legacy luck can award Primordial on every roll.
-	local lastOdds = Theme.titles[last.titleId].chance
-	local dropped = result
-	local droppedOdds = odds
-	if keepPresentation(result) or odds >= lastOdds then
-		queue[#queue] = result
-		dropped, droppedOdds = last, lastOdds
-	end
-	if droppedOdds >= Theme.titleAnnouncementOdds then
-		Session.coalesced:Fire(dropped)
-	end
-end
-
 local function onRoll(result: Result)
-	local definition = Theme.titles[result.titleId]
-	if not running or not definition then
+	if not running or not Theme.titles[result.titleId] then
 		return
 	end
 	local state = StateController.get()
@@ -185,7 +156,15 @@ local function onRoll(result: Result)
 	awaiting = false
 	current.startedAt = os.clock()
 	current.endsAt = current.startedAt + cooldown
-	enqueue(result, definition.chance)
+	if not result.isNew then
+		if not playing then
+			current.result = result
+		end
+		publish()
+		return
+	end
+
+	table.insert(queue, result)
 	if playing then
 		publish()
 		return

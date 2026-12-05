@@ -186,7 +186,7 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 		end
 	end))
 	scope.add(Session.revealed:Connect(function(result)
-		if not root.Parent then
+		if not result.isNew or not root.Parent then
 			return
 		end
 		local def = Theme.titles[result.titleId]
@@ -215,7 +215,7 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 		end
 	end))
 	scope.add(Session.finished:Connect(function(result)
-		if not root.Parent then
+		if not result.isNew or not root.Parent then
 			return
 		end
 		local def = Theme.titles[result.titleId]
@@ -228,9 +228,11 @@ function RollOverlay.mount(root: Frame, scope: Scope.Scope)
 			Screen.rareRoll(result.titleId)
 		end
 	end))
-	scope.add(Session.cinematic:Connect(function()
-		close(true)
-		Screen.clearRareRoll()
+	scope.add(Session.cinematic:Connect(function(result)
+		if result.isNew then
+			close(true)
+			Screen.clearRareRoll()
+		end
 	end))
 	scope.onDestroy(function()
 		cancelFade()

@@ -150,7 +150,7 @@ function ScreenShakeController.start()
 	end))
 	scope.add(RollSession.revealed:Connect(function(result)
 		local title = Theme.titles[result.titleId]
-		if title then
+		if result.isNew and title then
 			ScreenShake.titleOdds(title.chance, title.primary)
 		end
 	end))
@@ -183,7 +183,9 @@ function ScreenShakeController.start()
 		ScreenShake.action("unlock")
 	end))
 	scope.add(Net.event("ClassChanged").OnClientEvent:Connect(function(_, unlockedNew: boolean)
-		ScreenShake.action(if unlockedNew then "unlock" else "classEquip")
+		if unlockedNew then
+			ScreenShake.action("unlock")
+		end
 	end))
 	scope.add(Net.event("GalaxyChanged").OnClientEvent:Connect(function(result: Galaxy)
 		if result.evolved then

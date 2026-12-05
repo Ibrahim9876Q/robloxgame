@@ -154,6 +154,7 @@ local function awardRoll(
 					titleId = titleId,
 					titleName = definition.name,
 					odds = definition.chance,
+					isNew = owned == 0,
 				}
 				else nil,
 		})

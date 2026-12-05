@@ -53,9 +53,16 @@ local state = {
 		end,
 	},
 }
+local config = table.clone(C)
+config.AscensionTree = {
+	byId = {
+		keep_rebirth = { effect = { kind = "keepBoard", board = "ascension" } },
+		keep_essence = { effect = { kind = "keepBoard", board = "essence" } },
+	},
+}
 local shared = {
 	Util = { BigNum = B, Signal = {} },
-	Config = C,
+	Config = config,
 	Formulas = F,
 	ProfileSchema = Modules.ProfileSchema,
 	Types = Types,
@@ -153,17 +160,24 @@ assert(
 buy("asc_magnet", "max")
 assert((profile.upgrades.asc_magnet or 0) > 1)
 local pointsAfterPurchase = profile.currencies.shards
-local upgradeLevel = profile.upgrades.asc_magnet
 
 handlers.Ascend(player)
 assert(profile.rebirths == 0 and profile.rebirthsLifetime == 100 and resets[2] == "ascend")
 assert(ascensions[1].ascensions == 1 and ascensions[1].multiplier == F.ascensionMultiplier(1))
-assert(
-	profile.upgrades.asc_magnet == upgradeLevel
-		and B.eq(profile.currencies.shards, pointsAfterPurchase)
-)
+assert(profile.upgrades.asc_magnet == nil and B.eq(profile.currencies.shards, pointsAfterPurchase))
 handlers.Ascend(player)
 assert(#ascensions == 1, "One request advances one step and clears the earned requirement")
+
+clock += 1
+profile.ascensionTree.keep_rebirth = true
+profile.ascensionTree.keep_essence = true
+profile.upgrades.asc_magnet = 2
+profile.upgrades.ess_value = 3
+profile.essenceThisAscension = F.ascendRequirement(1)
+handlers.Ascend(player)
+assert(ascensions[2].ascensions == 2)
+assert(profile.upgrades.asc_magnet == 2 and profile.upgrades.ess_value == 3)
+assert(profile.ascensionTree.keep_rebirth and profile.ascensionTree.keep_essence)
 
 profile.currencies.essence = F.rebirthRequirement(0)
 rebirth()
@@ -171,10 +185,7 @@ profile.ascensions = C.TRANSCEND_MIN_ASCENSIONS
 profile.essenceThisAscension = F.transcendRequirement(profile.transcendences)
 profile.zones.rift = true
 handlers.Transcend(player)
-assert(profile.rebirths == 0 and profile.rebirthsLifetime == 101 and resets[4] == "transcend")
-assert(
-	profile.upgrades.asc_magnet == upgradeLevel
-		and B.gt(profile.currencies.shards, pointsAfterPurchase)
-)
+assert(profile.rebirths == 0 and profile.rebirthsLifetime == 101 and resets[5] == "transcend")
+assert(profile.upgrades.asc_magnet == 2 and B.gt(profile.currencies.shards, pointsAfterPurchase))
 
 print("RebirthService: wallet gate, request shape, rate limit, reveal, and prestige resets passed")

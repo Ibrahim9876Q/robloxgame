@@ -22,6 +22,8 @@ local keepCurrencies = table.freeze({
 } :: { Types.CurrencyId })
 local keepUpgradeBoards =
 	table.freeze({ "ascension", "energy", "rune", "transcend" } :: { Types.UpgradeBoardId })
+local ascensionKeepBoards =
+	table.freeze({ "energy", "rune", "transcend" } :: { Types.UpgradeBoardId })
 local keepProfileFields = table.freeze({
 	"schemaVersion",
 	"essenceLifetime",
@@ -38,6 +40,7 @@ local keepProfileFields = table.freeze({
 	"lastOnline",
 	"playTime",
 	"trees",
+	"ascensionTree",
 	"galaxy",
 	"classId",
 	"classes",
@@ -89,14 +92,16 @@ return table.freeze({
 		keepSpawnUpgrades = keptSpawnUpgrades,
 		reset = table.freeze({
 			currencies = resetCurrencies,
-			upgradeBoards = resetUpgradeBoards,
+			upgradeBoards = table.freeze(
+				{ essence = true, ascension = true } :: { [Types.UpgradeBoardId]: boolean }
+			),
 			profileFields = table.freeze(
 				{ essenceThisAscension = true, rebirths = true } :: ResetFields
 			),
 		}),
 		keep = table.freeze({
 			currencies = keepCurrencies,
-			upgradeBoards = keepUpgradeBoards,
+			upgradeBoards = ascensionKeepBoards,
 			profileFields = keepProfileFields,
 		}),
 	}),

@@ -3,6 +3,7 @@
 local BigNum = require(script.Parent.Util.BigNum)
 local Config = require(script.Parent.Config)
 local Achievements = require(script.Parent.Config.Achievements)
+local Formulas = require(script.Parent.Formulas)
 local ScreenShake = require(script.Parent.Config.ScreenShake)
 local Shop = require(script.Parent.Config.Shop)
 local ReceiptHistory = require(script.Parent.ReceiptHistory)
@@ -12,11 +13,11 @@ local Types = require(script.Parent.Types)
 type Record = { [string]: unknown }
 
 local MAX_SAFE_INTEGER = 2 ^ 53 - 1
-local ProfileSchema = {}
+local ProfileSchema = { VERSION = 9 }
 
 function ProfileSchema.new(timestamp: number): Types.ProfileData
 	local data: Types.PlayerData = {
-		schemaVersion = Config.SCHEMA_VERSION,
+		schemaVersion = ProfileSchema.VERSION,
 		currencies = {
 			essence = BigNum.zero(),
 			shards = BigNum.zero(),
@@ -55,6 +56,7 @@ function ProfileSchema.new(timestamp: number): Types.ProfileData
 		lastOnline = timestamp,
 		playTime = 0,
 		trees = {},
+		ascensionTree = {},
 		galaxy = { stage = 1, level = 0, xp = BigNum.zero() },
 		classId = "wanderer",
 		classes = { wanderer = true },
@@ -112,6 +114,30 @@ end
 
 local function isBoolean(value: unknown): boolean
 	return type(value) == "boolean"
+end
+
+local function isPurchased(value: unknown): boolean
+	return value == true
+end
+
+local function refundLegacyTrees(
+	trees: { [string]: number },
+	currencies: Record
+): { [string]: number }
+	local remaining = table.clone(trees)
+	for _, node in Config.Trees do
+		local level = trees[node.id]
+		if level then
+			for priorLevel = 0, math.min(level, node.maxLevel) - 1 do
+				for _, price in Formulas.treeNodeCost(node, priorLevel) do
+					currencies[price.currency] =
+						BigNum.add(currencies[price.currency] :: Types.BigNum, price.amount)
+				end
+			end
+			remaining[node.id] = nil
+		end
+	end
+	return remaining
 end
 
 local function repairCurrencies(value: unknown): Record?
@@ -270,23 +296,16 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 	local version = source.schemaVersion
 	if
 		type(version) ~= "number"
-		or (
-			version ~= 1
-			and version ~= 2
-			and version ~= 3
-			and version ~= 4
-			and version ~= 5
-			and version ~= 6
-			and version ~= 7
-			and version ~= Config.SCHEMA_VERSION
-		)
+		or not ProfileSchema.isWhole(version)
+		or version < 1
+		or version > ProfileSchema.VERSION
 	then
 		return nil
 	end
 
 	-- V1 needs the Phase 8 defaults. V1 and V2 have no history of openings by altar.
 	local data = table.clone(source)
-	data.schemaVersion = Config.SCHEMA_VERSION
+	data.schemaVersion = ProfileSchema.VERSION
 	if version < 7 then
 		data.rebirths = 0
 		data.rebirthsLifetime = 0
@@ -322,6 +341,7 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 		)
 	end
 	local trees = if data.trees == nil then {} else data.trees
+	local ascensionTree = if data.ascensionTree == nil then {} else data.ascensionTree
 	local counters = if data.counters == nil then {} else data.counters
 	local unlocked: Record = if rawClasses == nil then {} else table.clone(rawClasses :: Record)
 	unlocked.wanderer = true
@@ -346,6 +366,7 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 		or not isMap(data.titles, ProfileSchema.isWhole)
 		or not isMap(data.zones, isBoolean)
 		or not isMap(trees, ProfileSchema.isWhole)
+		or not isMap(ascensionTree, isPurchased)
 		or not isMap(unlocked, isBoolean)
 		or not validCounters(counters)
 	then
@@ -360,7 +381,10 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 	data.classes = unlocked
 	data.currencies = currencies
 	data.galaxy = galaxy
-	data.trees = trees
+	data.trees = if version < 9
+		then refundLegacyTrees(trees :: { [string]: number }, currencies)
+		else trees
+	data.ascensionTree = table.clone(ascensionTree :: { [string]: true })
 	local repairedSettings = table.clone(options)
 	local shakeEnabled = options.screenShake
 	repairedSettings.screenShake = if type(shakeEnabled) == "boolean"
@@ -413,6 +437,7 @@ function ProfileSchema.snapshot(data: Types.ProfileData, timestamp: number): Typ
 	copy.titles = table.clone(data.titles)
 	copy.settings = table.clone(data.settings)
 	copy.trees = table.clone(data.trees)
+	copy.ascensionTree = table.clone(data.ascensionTree)
 	copy.galaxy = table.clone(data.galaxy)
 	copy.galaxy.xp = table.clone(data.galaxy.xp)
 	copy.classes = table.clone(data.classes)

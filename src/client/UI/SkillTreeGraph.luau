@@ -1,408 +1,271 @@
 --!strict
-local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
-local UserInputService = game:GetService("UserInputService")
-local GuiService = game:GetService("GuiService")
+local AscensionTree = require(Shared.Config.AscensionTree)
 local BigNum = require(Shared.Util.BigNum)
-local Config = require(Shared.Config)
-local Formulas = require(Shared.Formulas)
+local FloorAccess = require(Shared.FloorAccess)
 local Net = require(Shared.Net)
 local TreePurchase = require(Shared.TreePurchase)
 local Types = require(Shared.Types)
 
-local Gui = require(script.Parent.Components.Gui)
-local Button = require(script.Parent.Components.Button)
-local Kit = require(script.Parent.Kit)
 local Artwork = require(script.Parent.SkillTreeArtwork)
 local Camera = require(script.Parent.SkillTreeCamera)
-local Milestone = require(script.Parent.Milestone)
+local Details = require(script.Parent.SkillTreeDetails)
+local Gui = require(script.Parent.Components.Gui)
+local Kit = require(script.Parent.Kit)
 local Scope = require(script.Parent.Scope)
-local Theme = require(script.Parent.Theme)
-local WorldContext = require(script.Parent.WorldContext)
-local effectText = require(script.Parent.UpgradeEffectText)
 
 local Graph = {}
-export type Controls = Camera.Controls
 type Snapshot = Types.ClientState
-type NodeDef = Types.TreeNodeDef
+type Amount = number | Types.BigNum
+type NodeDef = AscensionTree.Node
+type Owned = { [string]: true }
 type Node = {
 	def: NodeDef,
 	position: Vector2,
 	color: Color3,
-	button: GuiButton?,
-	level: number?,
-	locked: boolean?,
+	price: Types.BigNum,
+	costText: string,
+	effectText: string,
 }
 type Branch = { line: Frame, parent: string }
-local HEX = 80
-local HOLD = 0.46
-local INK = Color3.fromRGB(13, 9, 18)
-local WHITE = Color3.fromRGB(255, 255, 255)
+
+local NODE_SIZE = Vector2.new(170, 112)
+local GRID_STEP = Vector2.new(208, 152)
+local MARGIN = NODE_SIZE / 2 + Vector2.new(20, 20)
+local INK = Color3.fromRGB(16, 10, 24)
+local LOCKED = Color3.fromRGB(174, 155, 192)
+local OWNED = Color3.fromRGB(250, 214, 131)
 local SCALE = UDim2.fromScale
 local OFFSET = UDim2.fromOffset
+local riftAscensions = assert(FloorAccess.zone("rift")).requirement.amount
+local thirdFloor = FloorAccess.entry(3)
 
-local currencies: { [Types.CurrencyId]: Types.CurrencyDef } = {}
-for _, currency in Config.Currencies do
-	currencies[currency.id] = currency
+local function amount(value: Amount): Types.BigNum
+	return if typeof(value) == "number" then BigNum.new(value) else value
 end
 
-local effectColors: { [Types.StatId]: Color3 } = {
-	essenceMult = Kit.colors.essence,
-	stardustMult = Kit.colors.stardust,
-	moonstoneMult = Kit.colors.moonstone,
-	nebulaMult = Kit.colors.nebulaGas,
-	cometMult = Kit.colors.cometShards,
-	solarMult = Kit.colors.solarFlux,
-	voidMult = Kit.colors.voidMatter,
-	starlightMult = Kit.colors.starlight,
-	quasarMult = Kit.colors.quasarCores,
-	starSpawnSpeed = Color3.fromRGB(175, 245, 58),
-	starCapacity = Color3.fromRGB(125, 215, 255),
-	galaxyFeedMult = Color3.fromRGB(194, 100, 255),
-	mineSpeed = Color3.fromRGB(255, 183, 58),
-	siphonRange = Color3.fromRGB(97, 240, 190),
-	cometFrequency = Color3.fromRGB(131, 155, 255),
-	collectRange = Color3.fromRGB(255, 85, 109),
-	auraPower = Color3.fromRGB(246, 115, 211),
-}
-
-local function center(def: NodeDef): Vector2
-	-- Flat-top axial coordinates give odd columns a half-row stagger.
-	local q = def.grid.X
-	local r = def.grid.Y - math.ceil(q / 2)
-	return Vector2.new(q * 81, (r + q / 2) * 74)
+local function effectText(effect: typeof(AscensionTree.nodes[1].effect)): string
+	if effect.kind == "autoFarm" then
+		local rate = effect.perSecond
+		local display = if rate < 1 then tostring(rate) else BigNum.format(BigNum.new(rate))
+		return "+" .. display .. " " .. Details.currencyName(effect.currency) .. "/s"
+	end
+	local name = string.gsub(effect.board, "(%l)(%u)", "%1 %2")
+	name = string.gsub(name, "[_%-]", " ")
+	name = string.gsub(name, "%f[%a]%l", string.upper)
+	return "Keep " .. name .. (if string.match(name, " Upgrades$") then "" else " Upgrades")
 end
 
-local function inRange(tree: Types.TreeId, lastRow: number): boolean
-	local anchor = WorldContext.part("Trees", tree)
-	local position = WorldContext.position(Players.LocalPlayer)
-	if not anchor or not position then
-		return false
-	end
-	local depth = lastRow * Config.Space.TREE_TILE_SPACING.Y
-	local purchaseCenter = anchor.Position + anchor.CFrame.LookVector * (depth / 2)
-	return (position - purchaseCenter).Magnitude <= Config.Space.TREE_BUY_RANGE
-end
-
-local function status(
-	state: Snapshot,
-	def: NodeDef,
-	zone: Types.ZoneDef,
-	nodes: { [string]: Node }
-): (string?, boolean)
-	if not state.data.zones[zone.id] then
-		return Milestone.label(zone.requirement), true
-	end
-	local stage = def.galaxyStage or 1
-	if state.data.galaxy.stage < stage then
-		return "Requires " .. Config.Space.GALAXY_STAGES[stage].name, true
-	end
-	if (state.data.trees[def.id] or 0) >= def.maxLevel then
-		return "MAXED", false
-	end
-	if #def.requires == 0 then
-		return nil, false
-	end
-	local names: { string } = {}
-	for _, id in def.requires do
-		if (state.data.trees[id] or 0) >= 1 then
-			return nil, false
-		end
-		local parent = nodes[id]
-		if parent then
-			table.insert(names, parent.def.name)
-		end
-	end
-	return "Requires " .. table.concat(names, " or "), true
-end
-
-local function tooltip(
-	parent: Frame,
-	zone: Types.ZoneDef,
-	lastRow: number,
-	nodes: { [string]: Node }
-): (Snapshot, Node?) -> ()
-	local card = Kit.panel(parent, {
-		size = SCALE(1, 1),
-		position = SCALE(0, 0),
-		border = Kit.colors.tree,
-		fill = INK,
-	})
-	card.Name = "NodeDetails"
-	card.ZIndex = 3
-	card.Active = false
-	local rim = card:FindFirstChildOfClass("UIStroke")
-	local name = Kit.text(card, "", {
-		size = SCALE(0.90, 0.19),
-		position = SCALE(0.05, 0.045),
-		textSize = 30,
-		align = Enum.TextXAlignment.Left,
-	})
-	local description = Kit.text(card, "", {
-		size = SCALE(0.90, 0.14),
-		position = SCALE(0.05, 0.245),
-		textSize = 22,
-		align = Enum.TextXAlignment.Left,
-	})
-	description.FontFace = Kit.font("Bold")
-	Kit.divider(
-		card,
-		{ width = UDim.new(0.90, 0), position = SCALE(0.5, 0.41), color = Kit.colors.tree }
+function Graph.ascensions(data: Types.PlayerData): number
+	local counters = data.counters
+	local lifetime = (counters.ascensionsLifetime or 0)
+		+ math.max(0, data.ascensions - (counters.ascensionsTracked or 0))
+	return math.max(
+		data.ascensions,
+		lifetime,
+		if data.transcendences > 0 then riftAscensions else 0
 	)
-	local costLabels: { TextLabel } = {}
-	local maxCosts = 0
-	for _, node in nodes do
-		maxCosts = math.max(maxCosts, #node.def.costs)
-	end
-	for index = 1, maxCosts do
-		costLabels[index] = Kit.text(card, "", {
-			size = SCALE(0.90, 0.125),
-			position = SCALE(0.05, 0.438 + (index - 1) * 0.124),
-			textSize = 18,
-			align = Enum.TextXAlignment.Left,
-		})
-	end
-	local message = Kit.text(card, "", {
-		size = SCALE(0.90, 0.15),
-		position = SCALE(0.05, 0.83),
-		textSize = 18,
-		align = Enum.TextXAlignment.Left,
-	})
-	message.FontFace = Kit.font("Bold")
-	return function(state, node)
-		description.Visible = node ~= nil
-		if not node then
-			name.Text = "Select a node"
-			name.TextColor3 = WHITE
-			message.Text = ""
-			if rim then
-				rim.Color = Kit.colors.tree
-			end
-			for _, label in costLabels do
-				label.Visible = false
-			end
-			return
-		end
-		local def = node.def
-		local level = state.data.trees[def.id] or 0
-		local prices = if level >= def.maxLevel then {} else Formulas.treeNodeCost(def, level)
-		local text, locked = status(state, def, zone, nodes)
-		if not text then
-			local affordable = TreePurchase.plan(state.data, def, "one") > 0
-			text = if not inRange(def.tree, lastRow)
-				then "Visit " .. zone.name .. " to buy"
-				elseif not affordable then "Need more currency"
-				else "Click to buy · Hold or Shift for Max"
-		end
-		if rim then
-			rim.Color = node.color
-		end
-		name.Text = def.name
-		name.TextColor3 = node.color:Lerp(WHITE, 0.3)
-		description.Text = effectText(def.effect, level, def.maxLevel)
-		for index, label in costLabels do
-			local price = prices[index]
-			label.Visible = price ~= nil
-			if price then
-				label.Text = BigNum.format(price.amount) .. " " .. currencies[price.currency].name
-				label.TextColor3 = Kit.colors[price.currency] or currencies[price.currency].color
-			end
-		end
-		message.Text = text or ""
-		message.TextColor3 = if locked then Color3.fromRGB(245, 150, 163) else WHITE
-	end
 end
 
-function Graph.mount(
-	field: Frame,
-	inspector: Frame,
-	defs: { NodeDef },
-	zone: Types.ZoneDef
-): ((Snapshot) -> (), Camera.Controls)
+local function requirement(def: NodeDef, ascensions: number, data: Types.PlayerData): string?
+	if TreePurchase.ascensionNodeUnlocked(data, def) then
+		return nil
+	end
+	if ascensions < def.requiresAscensions then
+		return string.format("Requires %d Ascensions", def.requiresAscensions)
+	end
+	local floorGate = if thirdFloor then thirdFloor.requirement else nil
+	if
+		floorGate
+		and floorGate.kind == "transcendences"
+		and def.requiresAscensions >= riftAscensions
+		and data.transcendences < floorGate.amount
+	then
+		return string.format(
+			"Requires %d %s",
+			floorGate.amount,
+			if floorGate.amount == 1 then "Transcendence" else "Transcendences"
+		)
+	end
+	local missing: { string } = {}
+	for _, id in def.parents do
+		if not data.ascensionTree[id] then
+			local parent = AscensionTree.byId[id]
+			table.insert(missing, if parent then parent.name else id)
+		end
+	end
+	return if #missing > 0 then "Requires " .. table.concat(missing, ", ") else "Locked"
+end
+
+function Graph.mount(field: Frame, inspector: Frame): ((Snapshot) -> (), Camera.Controls?)
+	local first = AscensionTree.nodes[1]
+	if not first then
+		Kit.text(field, "Ascension Tree unavailable", {
+			size = SCALE(0.84, 0.12),
+			position = SCALE(0.08, 0.44),
+			textSize = 23,
+		})
+		return function() end, nil
+	end
+
+	local low = Vector2.new(first.column, first.row)
+	local high = low
+	local initial = first
+	for _, def in AscensionTree.nodes do
+		low = Vector2.new(math.min(low.X, def.column), math.min(low.Y, def.row))
+		high = Vector2.new(math.max(high.X, def.column), math.max(high.Y, def.row))
+		if def.row < initial.row or (def.row == initial.row and def.column < initial.column) then
+			initial = def
+		end
+	end
+	local bounds = (high - low) * GRID_STEP + MARGIN * 2
+	local canvas = Gui.frame(field, "AscensionNodes", OFFSET(bounds.X, bounds.Y))
 	local nodes: { [string]: Node } = {}
 	local branches: { Branch } = {}
-	local lastRow = 0
-	local minX, minY = math.huge, math.huge
-	local maxX, maxY = -math.huge, -math.huge
-	for _, def in defs do
-		local position = center(def)
+	for _, def in AscensionTree.nodes do
+		local price = amount(def.cost.amount)
+		local currency: Types.CurrencyId = def.cost.currency
 		nodes[def.id] = {
 			def = def,
-			position = position,
-			color = effectColors[def.effect.stat] or zone.accent,
+			position = (Vector2.new(def.column, def.row) - low) * GRID_STEP + MARGIN,
+			color = Details.currencyColor(currency),
+			price = price,
+			costText = BigNum.format(price) .. " " .. Details.currencyName(currency),
+			effectText = effectText(def.effect),
 		}
-		minX, minY = math.min(minX, position.X), math.min(minY, position.Y)
-		maxX, maxY = math.max(maxX, position.X), math.max(maxY, position.Y)
-		lastRow = math.max(lastRow, def.grid.Y)
 	end
-	local margin = HEX * 0.65
-	local origin = Vector2.new(minX - margin, minY - margin)
-	local bounds = Vector2.new(maxX + margin, maxY + margin) - origin
-	local canvas = Gui.frame(field, "Honeycomb", OFFSET(bounds.X, bounds.Y))
-	local camera = Camera.mount(field, canvas, bounds)
-	for _, node in nodes do
-		node.position -= origin
-	end
-	for _, def in defs do
+
+	local selected = nodes[initial.id]
+	local camera = Camera.mount(field, canvas, bounds, {
+		initialFocus = selected.position,
+		readableScale = 0.68,
+	})
+	for _, def in AscensionTree.nodes do
 		local node = nodes[def.id]
-		for _, id in def.requires do
+		for _, id in def.parents do
 			local parent = nodes[id]
 			if parent then
-				local offset = node.position - parent.position
+				local delta = node.position - parent.position
 				local mid = parent.position:Lerp(node.position, 0.5)
-				local line = Gui.frame(
-					canvas,
-					"Branch",
-					OFFSET(math.round(offset.Magnitude), 5),
-					OFFSET(math.round(mid.X), math.round(mid.Y))
-				)
+				local line =
+					Gui.frame(canvas, "Branch", OFFSET(delta.Magnitude, 3), OFFSET(mid.X, mid.Y))
 				line.AnchorPoint = Vector2.new(0.5, 0.5)
-				line.Rotation = math.deg(math.atan2(offset.Y, offset.X))
+				line.Rotation = math.deg(math.atan2(delta.Y, delta.X))
 				line.BackgroundColor3 = node.color
 				table.insert(branches, { line = line, parent = id })
 			end
 		end
 	end
-	local setTooltip = tooltip(inspector, zone, lastRow, nodes)
-	local latest: Snapshot? = nil
-	local focused: Node? = nil
-	local selected: Node? = nil
-	local requestAt = 0
-	local remote = Net.event("BuyTreeNode")
 
-	local function show(node: Node?)
-		focused = node
+	local latest: Snapshot? = nil
+	local owned: Owned = {}
+	local ascensions = 0
+	local nextRequest = 0
+	local remote = Net.event("BuyTreeNode")
+	local renderDetails = Details.mount(inspector, function()
 		local state = latest
-		if state then
-			setTooltip(state, node or selected)
+		local node = selected
+		local now = os.clock()
+		if
+			not state
+			or now < nextRequest
+			or owned[node.def.id]
+			or not TreePurchase.ascensionNodeUnlocked(state.data, node.def)
+			or not BigNum.gte(state.data.currencies[node.def.cost.currency], node.price)
+		then
+			return false
 		end
+		nextRequest = now + 0.28
+		remote:FireServer(node.def.id)
+		return true
+	end)
+	local visuals: { [string]: Artwork.NodeView } = {}
+	local function paint(node: Node, data: Types.PlayerData)
+		local hasNode = owned[node.def.id] == true
+		local gate = if hasNode then nil else requirement(node.def, ascensions, data)
+		local status = if hasNode
+			then "Owned"
+			elseif ascensions < node.def.requiresAscensions then gate or ""
+			elseif gate then "Locked"
+			else ""
+		visuals[node.def.id].render(
+			if hasNode then OWNED elseif gate then LOCKED else node.color,
+			status,
+			hasNode,
+			node == selected
+		)
 	end
 
-	local function paint(node: Node, level: number, locked: boolean)
-		local previous = node.button
-		local wasGuiSelected = previous ~= nil and GuiService.SelectedObject == previous
-		if previous then
-			previous:Destroy()
+	local function inspect()
+		local state = latest
+		if not state then
+			return
 		end
-		local def = node.def
-		local nodeButton = Artwork.node(
-			canvas,
-			HEX,
-			def.effect.stat,
-			if locked then node.color:Lerp(INK, 0.36) else node.color,
-			string.format("%d/%d", level, def.maxLevel),
-			level >= def.maxLevel
-		)
-		nodeButton.Name = def.id
-		nodeButton.AnchorPoint = Vector2.new(0.5, 0.5)
-		nodeButton.Position = OFFSET(node.position.X, node.position.Y)
-		nodeButton.ZIndex = 2
-		if wasGuiSelected then
-			GuiService.SelectedObject = nodeButton
-		end
-		node.button, node.level, node.locked = nodeButton, level, locked
+		local node = selected
+		local balance = state.data.currencies[node.def.cost.currency]
+		local hasNode = owned[node.def.id] == true
+		local gate = if hasNode then nil else requirement(node.def, ascensions, state.data)
+		local affordable = BigNum.gte(balance, node.price)
+		renderDetails({
+			id = node.def.id,
+			name = node.def.name,
+			description = node.def.description,
+			effect = node.effectText,
+			cost = node.costText,
+			balance = balance,
+			color = if hasNode then OWNED else node.color,
+			status = if hasNode
+				then ""
+				elseif gate then gate
+				elseif not affordable then "Need more currency"
+				else "",
+			canBuy = not hasNode and gate == nil and affordable,
+			owned = hasNode,
+			reduced = state.data.settings.reducedEffects,
+		})
+	end
 
-		local nodeScope = Scope.new(nodeButton)
-		local pop = Gui.scale(nodeButton)
-		local spring: Tween? = nil
-		local hovering = false
-		local startedAt: number? = nil
-		local pressedInput: InputObject? = nil
-		local function move(size: number)
-			if spring then
-				spring:Cancel()
-			end
-			if Theme.reduced() then
-				pop.Scale = 1
-			else
-				spring =
-					Theme.tween(pop, TweenInfo.new(0.13, Enum.EasingStyle.Back), { Scale = size })
-			end
+	local function selectNode(node: Node)
+		local state = latest
+		if not state or selected == node then
+			return
 		end
-		nodeScope.onDestroy(function()
-			if spring then
-				spring:Cancel()
-			end
-		end)
-		nodeScope.add(nodeButton.MouseEnter:Connect(function()
-			hovering = true
-			show(node)
-			move(1.05)
-		end))
-		nodeScope.add(nodeButton.MouseLeave:Connect(function()
-			hovering = false
-			if focused == node then
-				show(nil)
-			end
-			move(1)
-		end))
-		nodeScope.add(nodeButton.SelectionGained:Connect(function()
-			show(node)
-		end))
-		nodeScope.add(nodeButton.SelectionLost:Connect(function()
-			if focused == node then
-				show(nil)
+		local previous = selected
+		selected = node
+		paint(previous, state.data)
+		paint(node, state.data)
+		inspect()
+	end
+
+	for _, def in AscensionTree.nodes do
+		local node = nodes[def.id]
+		local view = Artwork.node(canvas, OFFSET(NODE_SIZE.X, NODE_SIZE.Y), def.id, def.name, INK)
+		view.button.Position = OFFSET(node.position.X, node.position.Y)
+		visuals[def.id] = view
+		local scope = Scope.new(view.button)
+		scope.add(view.button.Activated:Connect(function(input)
+			if camera.isTap(input) then
+				selectNode(node)
+				camera.focus(node.position)
 			end
 		end))
-		nodeScope.add(nodeButton.InputBegan:Connect(function(input)
-			if
-				input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch
-				or input.KeyCode == Enum.KeyCode.ButtonA
-			then
-				startedAt, pressedInput = os.clock(), input
-				show(node)
-				move(0.92)
-			end
-		end))
-		nodeScope.add(nodeButton.InputEnded:Connect(function(input)
-			if pressedInput == input then
-				move(if hovering then 1.05 else 1)
-			end
-		end))
-		nodeScope.add(nodeButton.Activated:Connect(function(input)
-			local now = os.clock()
-			local held = pressedInput == input and startedAt ~= nil and now - startedAt >= HOLD
-			startedAt, pressedInput = nil, nil
-			move(if hovering then 1.05 else 1)
-			if not camera.isTap(input) then
-				return
-			end
-			selected = node
-			show(node)
+		scope.add(view.button.SelectionGained:Connect(function()
+			selectNode(node)
 			camera.focus(node.position)
-			local state = latest
-			if not state or now < requestAt or not inRange(def.tree, lastRow) then
-				return
-			end
-			local max = held
-				or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
-				or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
-			local amount: Types.UpgradeBuyAmount = if max then "max" else "one"
-			if TreePurchase.plan(state.data, def, amount) == 0 then
-				return
-			end
-			requestAt = now + 0.18
-			Button.playClick()
-			remote:FireServer(def.id, amount)
 		end))
 	end
 
 	return function(state)
 		latest = state
+		owned = state.data.ascensionTree
+		ascensions = Graph.ascensions(state.data)
 		for _, branch in branches do
-			branch.line.BackgroundTransparency = if (state.data.trees[branch.parent] or 0) > 0
-				then 0.28
-				else 0.70
+			branch.line.BackgroundTransparency = if owned[branch.parent] then 0.22 else 0.72
 		end
 		for _, node in nodes do
-			local level = state.data.trees[node.def.id] or 0
-			local locked = select(2, status(state, node.def, zone, nodes))
-			if level ~= node.level or locked ~= node.locked then
-				paint(node, level, locked)
-			end
+			paint(node, state.data)
 		end
-		setTooltip(state, focused or selected)
+		inspect()
 	end,
 		camera
 end

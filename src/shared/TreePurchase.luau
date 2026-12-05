@@ -1,9 +1,48 @@
 --!strict
 local BigNum = require(script.Parent.Util.BigNum)
+local AscensionTree = require(script.Parent.Config.AscensionTree)
+local FloorAccess = require(script.Parent.FloorAccess)
 local Formulas = require(script.Parent.Formulas)
 local Types = require(script.Parent.Types)
 
 local TreePurchase = {}
+
+function TreePurchase.ascensionNodeUnlocked(
+	data: Types.PlayerData,
+	def: AscensionTree.Node
+): boolean
+	local thirdFloor = FloorAccess.entry(3)
+	local transcendenceGate = if thirdFloor
+			and thirdFloor.requirement.kind == "transcendences"
+		then thirdFloor.requirement.amount
+		else nil
+	local riftAscensions = if transcendenceGate
+		then assert(FloorAccess.zone("rift")).requirement.amount
+		else 0
+	local tracked = data.counters.ascensionsTracked or 0
+	local lifetime = (data.counters.ascensionsLifetime or 0)
+		+ math.max(0, data.ascensions - tracked)
+	local reached =
+		math.max(data.ascensions, lifetime, if data.transcendences > 0 then riftAscensions else 0)
+	if
+		reached < def.requiresAscensions
+		or (
+			transcendenceGate
+			and def.requiresAscensions >= riftAscensions
+			and data.transcendences < transcendenceGate
+		)
+	then
+		return false
+	end
+	for _, parent in def.parents do
+		if not data.ascensionTree[parent] then
+			return false
+		end
+	end
+	return true
+end
+
+-- The legacy calculator remains available to the old tree displays.
 local zoneByTree: { [Types.TreeId]: Types.ZoneId } = {
 	galaxy = "starfall_isle",
 	lunar = "lunar_crater",

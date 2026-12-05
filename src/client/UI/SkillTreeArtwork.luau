@@ -1,12 +1,6 @@
 --!strict
--- Refs 12-13 at 1920×1080: flat-top hexes 64–72 px wide, 1.5–2 px rims,
--- ~38 px effect icon, 10 px rank and 14 px MAX over the icon. Bottom-left
--- EXIT is ~226×60 px with a 2 px wine border and 3 px corners.
--- The opaque background grades from RGB(16,16,16) to RGB(23,0,28).
-
 local Gui = require(script.Parent.Components.Gui)
 local Button = require(script.Parent.Components.Button)
-local Glyphs = require(script.Parent.Kit.Glyphs)
 local Kit = require(script.Parent.Kit)
 local Scope = require(script.Parent.Scope)
 
@@ -16,6 +10,11 @@ local scale = UDim2.fromScale
 local offset = UDim2.fromOffset
 local ink = rgb(8, 5, 12)
 local white = rgb(255, 255, 255)
+
+export type NodeView = {
+	button: TextButton,
+	render: (Color3, string, boolean, boolean) -> (),
+}
 
 function Artwork.backdrop(parent: PlayerGui, order: number): ScreenGui
 	local screen = Instance.new("ScreenGui")
@@ -91,48 +90,80 @@ end
 
 function Artwork.node(
 	parent: Instance,
-	width: number,
-	icon: string,
-	tint: Color3,
-	label: string,
-	maxed: boolean
-): GuiButton
+	size: UDim2,
+	id: string,
+	name: string,
+	fill: Color3
+): NodeView
 	local button = Instance.new("TextButton")
-	button.Size = offset(math.round(width), math.round(width * math.sqrt(3) / 2))
-	button.BackgroundTransparency = 1
+	button.Name = id
+	button.Size = size
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.BackgroundColor3 = fill
 	button.BorderSizePixel = 0
-	button.AutoButtonColor = false
+	button.AutoButtonColor = true
 	button.Text = ""
+	button.ZIndex = 2
 	button.Parent = parent
-	Gui.aspect(button, 2 / math.sqrt(3))
-	hexLayer(button, tint:Lerp(ink, 0.28), 1, 1)
-	hexLayer(button, tint:Lerp(ink, 0.77), 0.88, 2)
-	local effect = Glyphs.draw(
-		button,
-		icon,
-		scale(0.63, 0.71),
-		scale(0.185, 0.075),
-		if maxed then tint:Lerp(ink, 0.61) else tint:Lerp(white, 0.14)
-	)
-	effect.ZIndex = 3
-	local rank = Kit.text(button, label, {
-		size = scale(0.78, 0.20),
-		position = scale(0.11, 0.727),
-		stroke = 1.2,
-		textSize = 18,
-		colors = if maxed then { rgb(159, 151, 168) } else nil,
+	Gui.corner(button, 9)
+	Gui.aspect(button, size.X.Offset / size.Y.Offset)
+	local rim = Gui.stroke(button, white, 2)
+	local halo = Gui.frame(button, "OwnedGlow", scale(1.04, 1.06), scale(0.5, 0.5))
+	halo.AnchorPoint = Vector2.new(0.5, 0.5)
+	Gui.corner(halo, 11)
+	local glow = Gui.stroke(halo, white, 6, 0.7)
+	local sigil = Gui.frame(button, "Sigil", scale(0.20, 0.33), scale(0.50, 0.235))
+	sigil.AnchorPoint = Vector2.new(0.5, 0.5)
+	Gui.aspect(sigil, 2 / math.sqrt(3))
+	hexLayer(sigil, white, 1, 2)
+	hexLayer(sigil, ink, 0.70, 3)
+	hexLayer(sigil, white, 0.35, 4)
+	local title = Kit.text(button, name, {
+		size = scale(0.88, 0.31),
+		position = scale(0.06, 0.40),
+		textSize = 20,
 	})
-	rank.ZIndex = 4
-	if maxed then
-		local max = Kit.text(button, "MAX", {
-			size = scale(0.83, 0.31),
-			position = scale(0.085, 0.326),
-			stroke = 1.65,
-			textSize = 15,
-		})
-		max.ZIndex = 4
+	title.TextWrapped = true
+	title.TextScaled = true
+	local status = Kit.text(button, "", {
+		size = scale(0.92, 0.22),
+		position = scale(0.04, 0.73),
+		textSize = 15,
+	})
+	status.FontFace = Kit.font("Bold")
+	local facets: { Frame } = {}
+	for _, facet in sigil:GetChildren() do
+		if facet:IsA("Frame") and facet.ZIndex ~= 3 then
+			table.insert(facets, facet)
+		end
 	end
-	return button
+	local lastColor: Color3? = nil
+	local lastStatus: string? = nil
+	local lastOwned, lastSelected = false, false
+	return {
+		button = button,
+		render = function(color, message, owned, selected)
+			if
+				color == lastColor
+				and message == lastStatus
+				and owned == lastOwned
+				and selected == lastSelected
+			then
+				return
+			end
+			lastColor, lastStatus, lastOwned, lastSelected = color, message, owned, selected
+			button.BackgroundColor3 = fill:Lerp(color, if selected or owned then 0.24 else 0.10)
+			rim.Color = if selected then color:Lerp(white, 0.54) else color
+			rim.Transparency = if selected or owned then 0.04 else 0.44
+			halo.Visible = owned
+			glow.Color = color
+			for _, facet in facets do
+				facet.BackgroundColor3 = color
+			end
+			status.Text = message
+			status.TextColor3 = color:Lerp(white, 0.27)
+		end,
+	}
 end
 
 function Artwork.exit(parent: Frame, close: () -> ())

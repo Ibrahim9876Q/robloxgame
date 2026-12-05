@@ -15,6 +15,8 @@ local Scope = require(script.Parent.Scope)
 local WorldContext = require(script.Parent.WorldContext)
 
 local Portal = {}
+local portalIds =
+	{ "galaxy", "lunar", "comet", "solar", "nebula", "void", "constellation", "LobbyPortal" }
 type Effect = {
 	pivot: BasePart,
 	gui: SurfaceGui,
@@ -96,11 +98,9 @@ local function contains(volume: BasePart, position: Vector3): boolean
 		and math.abs(offset.Z) <= half.Z
 end
 
-function Portal.start(owner: Instance, treeIds: { string }, open: (string?) -> boolean)
+function Portal.start(owner: Instance, open: () -> boolean)
 	local player = Players.LocalPlayer
 	local scope = Scope.new(owner)
-	local portalIds = table.clone(treeIds)
-	table.insert(portalIds, "LobbyPortal")
 	local effect: Effect? = nil
 	local inside: BasePart? = nil
 
@@ -120,7 +120,6 @@ function Portal.start(owner: Instance, treeIds: { string }, open: (string?) -> b
 		local cameraPosition = if camera then camera.CFrame.Position else nil
 		local floor = if position then Motion.floor(position.Y) else nil
 		local entry: BasePart? = nil
-		local entryTree: string? = nil
 		local closest: BasePart? = nil
 		local best = math.huge
 
@@ -136,7 +135,7 @@ function Portal.start(owner: Instance, treeIds: { string }, open: (string?) -> b
 					continue
 				end
 				if position and contains(volume, position) then
-					entry, entryTree = volume, id
+					entry = volume
 				end
 				local pivot = volume:FindFirstChild("PortalVortex")
 				if not (pivot and pivot:IsA("BasePart") and cameraPosition) then
@@ -161,12 +160,7 @@ function Portal.start(owner: Instance, treeIds: { string }, open: (string?) -> b
 		end
 		if entry == nil then
 			inside = nil
-		elseif
-			entry ~= inside
-			and entryTree
-			and state
-			and open(if entryTree == "LobbyPortal" then nil else entryTree)
-		then
+		elseif entry ~= inside and state and open() then
 			inside = entry
 		end
 	end)

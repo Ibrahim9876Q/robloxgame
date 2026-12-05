@@ -1,8 +1,8 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
-local Formulas = require(Shared.Formulas)
 local BigNum = require(Shared.Util.BigNum)
+local RuneFormulas = require(Shared.RuneFormulas)
 local Types = require(Shared.Types)
 
 local RuneCatalog = {}
@@ -75,20 +75,13 @@ function RuneCatalog.probabilities(
 	opened: number
 ): { number }
 	local pool = pools[altar]
+	local byRuneId: { [string]: number } = {}
+	for _, outcome in RuneFormulas.rollProbabilities(altar, luck, opened) do
+		byRuneId[outcome.id] = outcome.probability
+	end
 	local chances: { number } = table.create(#pool)
-	local remaining = 1
-	for index = #pool, 1, -1 do
-		local def = pool[index]
-		if index == 1 then
-			chances[index] = remaining
-		elseif Formulas.runeUnlocked(altar, def.id, opened) then
-			local roll = math.min(1, luck / def.chance)
-			chances[index] = remaining * roll
-			remaining *= 1 - roll
-		else
-			-- Keep the base rate visible for milestone runes.
-			chances[index] = 1 / def.chance
-		end
+	for index, def in pool do
+		chances[index] = byRuneId[def.id] or 0
 	end
 	return chances
 end

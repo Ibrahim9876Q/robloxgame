@@ -277,4 +277,8 @@ rune("celestial", 8, "eventide", "Eventide", 1000000000, {
 	mult("titleLuck", 1.4, 15.58),
 })
 
-return table.freeze(list)
+-- Store the reserved baseline share alongside the rune array.
+local settings = table.freeze({ BaseProbabilityShare = 0.05 })
+local runes = table.freeze(setmetatable(list, settings))
+export type RuneList = typeof(runes)
+return (runes :: unknown) :: { Types.RuneDef }

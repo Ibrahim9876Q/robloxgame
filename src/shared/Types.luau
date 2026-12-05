@@ -288,6 +288,7 @@ export type PlayerData = {
 	playTime: number, -- seconds
 	-- schema 2 (phase 8)
 	trees: { [string]: number }, -- tree node id -> level
+	ascensionTree: { [string]: true }, -- permanent Ascension Tree purchases
 	galaxy: GalaxyState,
 	classId: ClassId,
 	classes: { [string]: boolean }, -- ClassId -> unlocked

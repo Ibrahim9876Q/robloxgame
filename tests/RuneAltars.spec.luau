@@ -1,7 +1,9 @@
 --!strict
 local Modules = require("./SharedModules")
+local RuneSampling = require("../src/server/Systems/RuneSampling")
 local Types = require("../src/shared/Types")
 local C, F = Modules.Config, Modules.Formulas
+local baseShare: number = getmetatable(C.Runes).BaseProbabilityShare
 
 local data = Modules.ProfileSchema.new(0)
 local runes: { [string]: Types.RuneDef } = {}
@@ -41,13 +43,10 @@ assert(F.runeBoost(runes.dusk, runes.dusk.boosts[2], 35) == 1)
 
 type Rng = { NextNumber: (Rng) -> number }
 local roll = (F.rollRune :: unknown) :: (Types.RuneAltarId, number, Rng, number?) -> string
-local function rng(...: number): Rng
-	local values = { ... }
-	local index = 0
+local function rng(sample: number?): Rng
 	return {
 		NextNumber = function()
-			index += 1
-			return values[index] or 1
+			return sample or 1
 		end,
 	}
 end
@@ -83,10 +82,52 @@ for _, altar in C.RuneAltars do
 	assert(F.runeUnlocked(altar.id, rarest.id, revealAt))
 	assert(roll(altar.id, 1, rng(0)) == nextRare.id)
 	assert(roll(altar.id, 1, rng(0), revealAt) == rarest.id)
-	assert(roll(altar.id, 1, rng(1 / rarest.chance, 0), revealAt) == nextRare.id)
+	assert(roll(altar.id, 1, rng(1 / rarest.chance), revealAt) == nextRare.id)
 	assert(roll(altar.id, 2, rng(1.5 / rarest.chance), revealAt) == rarest.id)
-	assert(roll(altar.id, rarest.chance, rng(), revealAt) == rarest.id)
 	assert(roll(altar.id, 1, rng(), revealAt) == pool[1].id)
+
+	for _, opened in { revealAt - 1, revealAt } do
+		local highest = if opened == revealAt then #pool else #pool - 1
+		local odds: { { id: string, probability: number } } = {}
+		local baselineRemaining = 1
+		for index = highest, 1, -1 do
+			local rune = pool[index]
+			local baseline = if index == 1
+				then baselineRemaining
+				else baselineRemaining / rune.chance
+			local luckBonus = if index == highest then 1 - baseShare else 0
+			table.insert(odds, { id = rune.id, probability = baseline * baseShare + luckBonus })
+			baselineRemaining -= baseline
+		end
+		assert(odds[1].probability > 0.9)
+		for _, luck in { 1e300, math.huge } do
+			local total = 0
+			for _, outcome in odds do
+				assert(outcome.probability > 0)
+				for _, fraction in { 0.01, 0.99 } do
+					assert(
+						roll(altar.id, luck, rng(total + outcome.probability * fraction), opened)
+							== outcome.id
+					)
+				end
+				total += outcome.probability
+			end
+			assert(math.abs(total - 1) < 1e-12)
+		end
+
+		local trials = 1e12
+		local counts: { [string]: number } = {}
+		RuneSampling.rollCounts(odds, counts, trials, function()
+			return 0.5
+		end)
+		local countTotal = 0
+		for _, outcome in odds do
+			local amount = counts[outcome.id]
+			assert(amount and amount > 0)
+			countTotal += amount
+		end
+		assert(countTotal == trials)
+	end
 end
 
 assert(F.altarUnlocked(data, "starter") and not F.altarUnlocked(data, "invalid"))
@@ -130,4 +171,4 @@ data.bestTitleRank = #C.Titles
 local final = F.rarityBoard(data)
 assert(final.current and final.next == nil and final.nextRank == nil)
 assert(F.titleRank("missing") == 0)
-print("RuneAltars: five pools, 40 runes, 30 milestones, altar stats and title ranks passed")
+print("RuneAltars: pools, extreme-luck odds, milestones, altar stats and title ranks passed")

@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local AscensionTree = require(Shared.Config.AscensionTree)
 local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
@@ -143,7 +144,27 @@ local function bind()
 
 		local result: Types.AscensionResult? = nil
 		StateService.mutate(player, function(profile)
+			local keptBoards: { [Types.UpgradeBoardId]: boolean } = {}
+			for id in profile.ascensionTree do
+				local node = AscensionTree.byId[id]
+				local effect = node and node.effect
+				if effect and effect.kind == "keepBoard" then
+					keptBoards[effect.board] = true
+				end
+			end
+			local keptLevels: { [string]: number } = {}
+			for _, upgrade in Config.Upgrades do
+				if
+					keptBoards[upgrade.board]
+					and Config.Rebirth.ascension.reset.upgradeBoards[upgrade.board]
+				then
+					keptLevels[upgrade.id] = profile.upgrades[upgrade.id]
+				end
+			end
 			result = Formulas.applyAscension(profile, stats)
+			for id, level in keptLevels do
+				profile.upgrades[id] = level
+			end
 		end)
 		if result then
 			StateService.progressReset:Fire(player, "ascend")

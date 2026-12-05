@@ -17,7 +17,7 @@ local Budget = require(script.Parent.WorldGuiBudget)
 local SkillTreeView = { onClosed = Signal.new() :: Signal.Signal<> }
 type Snapshot = Types.ClientState
 type Host = {
-	open: (string?, Instance?) -> boolean,
+	open: (Instance?) -> boolean,
 	close: () -> (),
 	isOpen: () -> boolean,
 }
@@ -45,7 +45,7 @@ function SkillTreeView.start(playerGui: PlayerGui, beforeOpen: (() -> ())?)
 	local overlay: Frame? = nil
 	local backdrop: ScreenGui? = nil
 	local marker: Frame? = nil
-	local render: ((Snapshot, string?) -> ())? = nil
+	local render: ((Snapshot) -> ())? = nil
 
 	local function close()
 		local content = overlay
@@ -68,9 +68,9 @@ function SkillTreeView.start(playerGui: PlayerGui, beforeOpen: (() -> ())?)
 		end
 	end
 
-	local function open(treeId: string?, container: Instance?): boolean
+	local function open(container: Instance?): boolean
 		local state = StateController.get()
-		if not state or (treeId and not table.find(Overlay.treeIds, treeId)) then
+		if not state then
 			return false
 		end
 		if container and (not marker or marker.Parent ~= container) then
@@ -88,13 +88,12 @@ function SkillTreeView.start(playerGui: PlayerGui, beforeOpen: (() -> ())?)
 			end)
 		end
 		if render then
-			render(state, treeId)
 			return true
 		end
 		if beforeOpen and not container then
 			beforeOpen()
 		end
-		overlay, render = Overlay.build(screen, state, treeId or "galaxy", close)
+		overlay, render = Overlay.build(screen, state, close)
 		backdrop = Artwork.backdrop(playerGui, screen.DisplayOrder - 1)
 		screen.Enabled = true
 		playerGui:SetAttribute("SkillTreeOpen", true)
@@ -127,7 +126,14 @@ function SkillTreeView.start(playerGui: PlayerGui, beforeOpen: (() -> ())?)
 		end
 	end))
 	scope.add(GuiService.MenuOpened:Connect(close))
-	Portals.start(screen, Overlay.treeIds, open)
+	Portals.start(screen, function()
+		return open(nil)
+	end)
+end
+
+function SkillTreeView.openWorld(): boolean
+	local active = host
+	return active ~= nil and active.open(nil)
 end
 
 function SkillTreeView.open(parent: Instance)
@@ -142,7 +148,7 @@ function SkillTreeView.open(parent: Instance)
 		if active.isOpen() then
 			active.close()
 		else
-			active.open(nil, parent)
+			active.open(parent)
 		end
 	end
 end

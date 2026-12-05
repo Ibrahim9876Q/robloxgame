@@ -49,31 +49,14 @@ local function randomUnit(): number
 end
 
 local function rollCounts(altar: Altar, counts: Counts, total: number, luck: number, opened: number)
+	local odds = RuneFormulas.rollProbabilities(altar.def.id, luck, opened)
 	if total <= EXACT_ROLL_LIMIT then
 		for _ = 1, total do
-			local id = Formulas.rollRune(altar.def.id, luck, rng, opened)
+			local id = RuneFormulas.pickRune(odds, randomUnit())
 			counts[id] = (counts[id] or 0) + 1
 		end
-		return
-	end
-
-	-- Each rarity sees the trials that missed every rarer entry. The common
-	-- fallback gets every remaining trial, preserving the total exactly.
-	local remaining = total
-	for index, rune in altar.runes do
-		local amount = 0
-		if index == #altar.runes then
-			amount = remaining
-		elseif Formulas.runeUnlocked(altar.def.id, rune.id, opened) then
-			amount = RuneSampling.binomial(remaining, luck / rune.chance, randomUnit)
-		end
-		if amount > 0 then
-			counts[rune.id] = (counts[rune.id] or 0) + amount
-			remaining -= amount
-			if remaining == 0 then
-				break
-			end
-		end
+	else
+		RuneSampling.rollCounts(odds, counts, total, randomUnit)
 	end
 end
 

@@ -25,7 +25,13 @@ local Gui = require(UI.Components.Gui)
 local Toast = require(UI.Components.Toast)
 local Navigation = require(UI.Navigation)
 
-type TitleAnnouncement = { userId: number, playerName: string, titleId: string, odds: number }
+type TitleAnnouncement = {
+	userId: number,
+	playerName: string,
+	titleId: string,
+	odds: number,
+	isNew: boolean,
+}
 type Notification = {
 	text: string,
 	kind: Toast.Kind,
@@ -124,19 +130,9 @@ function Notify.start()
 		postTitleChat(("%s rolled %s (%s)!"):format(playerName, title.name, odds))
 	end
 
-	local coalesced: { Session.Result } = {}
-	announcementScope.add(Session.coalesced:Connect(function(result)
-		table.insert(coalesced, result)
-	end))
 	announcementScope.add(Session.revealed:Connect(function(result)
-		for _, missed in coalesced do
-			local def = Theme.titles[missed.titleId]
-			local odds = Theme.titleOdds(def.chance)
-			postTitleChat(("%s rolled %s (%s)!"):format(player.DisplayName, def.name, odds))
-		end
-		table.clear(coalesced)
 		local def = Theme.titles[result.titleId]
-		if def and def.chance >= Theme.titleAnnouncementOdds then
+		if result.isNew and def and def.chance >= Theme.titleAnnouncementOdds then
 			-- The personal server result is presented at the reel's reveal.
 			showTitle(player.DisplayName, def)
 		end
@@ -145,7 +141,12 @@ function Notify.start()
 		local title = payload.titleAnnouncement
 		if title then
 			local def = Theme.titles[title.titleId]
-			if def and title.odds == def.chance and title.userId ~= player.UserId then
+			if
+				title.isNew
+				and def
+				and title.odds == def.chance
+				and title.userId ~= player.UserId
+			then
 				showTitle(title.playerName, def)
 			end
 			return

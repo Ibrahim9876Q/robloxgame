@@ -33,7 +33,7 @@ local ascensionMilestones = table.freeze({
 })
 
 local Config = {
-	SCHEMA_VERSION = 8, -- bulk Rebirths and Rebirth Points
+	SCHEMA_VERSION = 9, -- single Ascension Tree, old tree refunds
 	AUTOSAVE_INTERVAL = 60,
 
 	-- Studio-only chat cheats (Systems/DevChat) work for these user ids. Never active live.

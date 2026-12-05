@@ -61,7 +61,8 @@ assert(migrated.settings.screenShake and migrated.settings.screenShakeIntensity 
 assert(next(migrated.runeAltars) == nil)
 assert(migrated.bestTitleRank == Modules.Formulas.titleRank("starforged"))
 for key, value in legacy :: { [string]: unknown } do
-	if key ~= "schemaVersion" then
+	-- v9 refunds and clears the old per-zone trees, so trees and currencies may differ.
+	if key ~= "schemaVersion" and key ~= "trees" and key ~= "currencies" then
 		same(value, ((migrated :: unknown) :: { [string]: unknown })[key])
 	end
 end
@@ -106,7 +107,8 @@ local upgraded = assert(Schema.migrate(version2), "A Phase 8 profile should load
 assert(upgraded.schemaVersion == C.SCHEMA_VERSION and next(upgraded.runeAltars) == nil)
 assert(upgraded.bestTitleRank == migrated.bestTitleRank)
 for key, value in version2 do
-	if key ~= "schemaVersion" then
+	-- v9 refunds and clears the old per-zone trees, so trees and currencies may differ.
+	if key ~= "schemaVersion" and key ~= "trees" and key ~= "currencies" then
 		same(value, ((upgraded :: unknown) :: { [string]: unknown })[key])
 	end
 end

@@ -125,7 +125,7 @@ legacy.schemaVersion = 6
 legacy.rebirths = nil
 legacy.rebirthsLifetime = nil
 local migrated = assert(Schema.migrate(legacy))
-assert(migrated.schemaVersion == C.SCHEMA_VERSION)
+assert(migrated.schemaVersion == Schema.VERSION)
 assert(migrated.rebirths == 0 and migrated.rebirthsLifetime == 0)
 assert(B.eq(migrated.essenceThisAscension, profile.essenceThisAscension))
 assert(migrated.purchases.receipt == profile.purchases.receipt)
@@ -153,7 +153,8 @@ local converted = assert(Schema.migrate(version7))
 assert(B.eq(version7.currencies.shards, B.new(23.5)))
 assert(math.abs(B.toNumber(converted.currencies.shards) - 26.5) < 1e-10)
 assert(
-	converted.schemaVersion == 8 and converted.upgrades.asc_essence == profile.upgrades.asc_essence
+	converted.schemaVersion == Schema.VERSION
+		and converted.upgrades.asc_essence == profile.upgrades.asc_essence
 )
 assert(converted.rebirths == 3 and converted.rebirthsLifetime == 8)
 assert(converted.ascensions == 2 and converted.zones.twilight_field)
@@ -167,7 +168,7 @@ assert(result.ascensions == 1 and result.multiplier == F.ascensionMultiplier(1))
 assert(profile.rebirths == 0 and profile.rebirthsLifetime == 1)
 assert(B.eq(F.achievementProgress(profile, "rebirths"), B.one()))
 assert(B.eq(profile.currencies.shards, rebirthBalance))
-assert(profile.upgrades.asc_essence == 1 and B.isZero(profile.essenceThisAscension))
+assert(profile.upgrades.asc_essence == nil and B.isZero(profile.essenceThisAscension))
 local lingering = Schema.new(0)
 lingering.upgrades.asc_keepspawn = 1
 lingering.upgrades.ess_spawn = 2
@@ -182,6 +183,7 @@ F.applyAscension(lingering, Stats.compute(lingering, 100))
 assert(lingering.upgrades.ess_value == 4)
 
 profile.ascensions = 2 -- Exercise a pending legacy counter delta before the Transcendence reset.
+profile.upgrades.asc_essence = 1
 profile.upgrades.ess_spawn = 3
 profile.upgrades.en_gain = 2
 F.applyTranscendence(profile, B.one())
@@ -190,4 +192,4 @@ assert(Stats.compute(profile, 100).ascensionMultiplier == F.ascensionMultiplier(
 assert(B.eq(profile.currencies.shards, rebirthBalance) and profile.upgrades.asc_essence == 1)
 assert(profile.upgrades.ess_spawn == nil and profile.upgrades.en_gain == nil)
 
-print("Rebirth costs, bulk limits and rewards, lifetime Ascension boosts, and v8 migration passed")
+print("Rebirth costs, bulk limits and rewards, lifetime Ascension boosts, and migration passed")

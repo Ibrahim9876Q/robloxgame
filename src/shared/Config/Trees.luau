@@ -1,4 +1,5 @@
 --!strict
+-- Legacy catalog. Preserve prices for the V9 profile refund.
 -- Rows lead from the entrance into the plaza. Each slot links to any of its listed parents.
 local Types = require(script.Parent.Parent.Types)
 

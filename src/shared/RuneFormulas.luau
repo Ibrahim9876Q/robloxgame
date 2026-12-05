@@ -1,5 +1,6 @@
 --!strict
 local Config = require(script.Parent.Config)
+local Runes = require(script.Parent.Config.Runes)
 local Types = require(script.Parent.Types)
 
 export type AltarStats = {
@@ -10,6 +11,8 @@ export type AltarStats = {
 	interval: number,
 }
 
+export type RuneOdds = { id: string, probability: number }
+
 local RuneFormulas = {}
 local pools: { [Types.RuneAltarId]: { Types.RuneDef } } = {}
 local milestones: { [Types.RuneAltarId]: { Types.RuneMilestoneDef } } = {}
@@ -17,6 +20,8 @@ local hiddenAt: { [Types.RuneAltarId]: { [string]: number } } = {}
 local LUCK: Types.StatId = "runeLuck"
 local BULK: Types.StatId = "runeBulk"
 local SPEED: Types.StatId = "runeSpeed"
+local runesWithSettings = (Runes :: unknown) :: Runes.RuneList
+local BASE_PROBABILITY_SHARE = getmetatable(runesWithSettings).BaseProbabilityShare
 
 for _, altar in Config.RuneAltars do
 	pools[altar.id] = {}
@@ -90,23 +95,56 @@ function RuneFormulas.runeUnlocked(
 	return requirement ~= nil and opened >= requirement
 end
 
+function RuneFormulas.rollProbabilities(
+	altarId: Types.RuneAltarId,
+	luck: number,
+	opened: number
+): { RuneOdds }
+	local pool = pools[altarId]
+	local odds: { RuneOdds } = table.create(#pool)
+	local baselineRemaining, luckyRemaining = 1, 1
+	for index = 1, #pool - 1 do
+		local def = pool[index]
+		if RuneFormulas.runeUnlocked(altarId, def.id, opened) then
+			local baseline = baselineRemaining / def.chance
+			local lucky = luckyRemaining * math.clamp(luck / def.chance, 0, 1)
+			table.insert(
+				odds,
+				{ id = def.id, probability = lucky + (baseline - lucky) * BASE_PROBABILITY_SHARE }
+			)
+			baselineRemaining -= baseline
+			luckyRemaining -= lucky
+		end
+	end
+	table.insert(odds, {
+		id = pool[#pool].id,
+		probability = luckyRemaining
+			+ (baselineRemaining - luckyRemaining) * BASE_PROBABILITY_SHARE,
+	})
+	return odds
+end
+
+function RuneFormulas.pickRune(odds: { RuneOdds }, sample: number): string
+	for index = 1, #odds - 1 do
+		local outcome = odds[index]
+		if sample < outcome.probability then
+			return outcome.id
+		end
+		sample -= outcome.probability
+	end
+	return odds[#odds].id
+end
+
 function RuneFormulas.rollRune(
 	altarId: Types.RuneAltarId,
 	luck: number,
 	rng: Random,
 	opened: number?
 ): string
-	local pool = pools[altarId]
-	for index = 1, #pool - 1 do
-		local def = pool[index]
-		if RuneFormulas.runeUnlocked(altarId, def.id, opened or 0) then
-			local probability = math.min(1, luck / def.chance)
-			if probability == 1 or (probability > 0 and rng:NextNumber() < probability) then
-				return def.id
-			end
-		end
-	end
-	return pool[#pool].id
+	return RuneFormulas.pickRune(
+		RuneFormulas.rollProbabilities(altarId, luck, opened or 0),
+		rng:NextNumber()
+	)
 end
 
 function RuneFormulas.altarStats(

@@ -113,6 +113,9 @@ function TitleReveal.mount(parent: PlayerGui, root: Frame, scope: Scope.Scope)
 	end)
 
 	scope.add(Session.cinematic:Connect(function(result, build)
+		if not result.isNew then
+			return
+		end
 		clear()
 		active = result
 		reduced = Theme.reduced()
@@ -150,7 +153,7 @@ function TitleReveal.mount(parent: PlayerGui, root: Frame, scope: Scope.Scope)
 		local primary, secondary = Theme.titleColors(def)
 		clearMotion()
 		line.Size = UDim2.fromScale(1, 1)
-		banner.Text = if result.isNew then "NEW ULTRA-RARE TITLE" else "ULTRA-RARE TITLE"
+		banner.Text = "NEW ULTRA-RARE TITLE"
 		name.Text = def.name
 		typeGradient.Color = ColorSequence.new(primary:Lerp(Theme.text, 0.28), secondary)
 		odds.Text = Theme.titleOdds(def.chance)

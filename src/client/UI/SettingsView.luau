@@ -3,6 +3,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
+local AmbientController = require(script.Parent.Parent.Controllers.AmbientController)
 local Kit = require(script.Parent.Kit)
 local Controls = require(script.Parent.Kit.Controls)
 local Gui = require(script.Parent.Components.Gui)
@@ -12,7 +13,13 @@ local ScreenShake = require(script.Parent.ScreenShake)
 local Style = require(script.Parent.Kit.Style)
 
 local Settings = {}
-type Setting = "autoRoll" | "reducedEffects" | "hideOtherAuras" | "autoAscend" | "screenShake"
+type Setting =
+	"autoRoll"
+	| "reducedEffects"
+	| "hideOtherAuras"
+	| "autoAscend"
+	| "screenShake"
+	| "music"
 local function add(
 	parent: Instance,
 	key: Setting,
@@ -20,7 +27,7 @@ local function add(
 	order: number
 ): (boolean, boolean) -> ()
 	local row = Kit.panel(parent, {
-		size = UDim2.fromScale(1, 0.148),
+		size = UDim2.fromScale(1, 0.12),
 		position = UDim2.fromScale(0, 0),
 		border = Kit.colors.settings,
 	})
@@ -42,6 +49,8 @@ local function add(
 			if key == "screenShake" then
 				local enabled = ScreenShake.preferences()
 				ScreenShake.setEnabled(not enabled)
+			elseif key == "music" then
+				AmbientController.setMusicEnabled(not AmbientController.isMusicEnabled())
 			else
 				Net.event("SetSetting"):FireServer(key, not on)
 			end
@@ -196,12 +205,19 @@ function Settings.new(parent: Frame): (Types.ClientState) -> ()
 	local autoAscend = add(contents, "autoAscend", "Auto Ascend", 4)
 	local shake = add(contents, "screenShake", "Screen Shake", 5)
 	local intensity = addIntensity(contents)
+	local music = add(contents, "music", "Music", 7)
+	local function drawMusic(enabled: boolean)
+		music(enabled, true)
+	end
 	local function drawShake(enabled: boolean, percent: number)
 		shake(enabled, true)
 		intensity(percent)
 	end
 	drawShake(ScreenShake.preferences())
-	Scope.new(contents).add(ScreenShake.changed:Connect(drawShake))
+	drawMusic(AmbientController.isMusicEnabled())
+	local scope = Scope.new(contents)
+	scope.add(ScreenShake.changed:Connect(drawShake))
+	scope.add(AmbientController.musicChanged:Connect(drawMusic))
 	return function(state)
 		local flags = state.data.settings
 		autoRoll(flags.autoRoll, state.data.zones.aura_shrine == true)
