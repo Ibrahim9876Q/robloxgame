@@ -3,7 +3,6 @@
 local BigNum = require(script.Parent.Util.BigNum)
 local Config = require(script.Parent.Config)
 local Achievements = require(script.Parent.Config.Achievements)
-local Formulas = require(script.Parent.Formulas)
 local ScreenShake = require(script.Parent.Config.ScreenShake)
 local Shop = require(script.Parent.Config.Shop)
 local ReceiptHistory = require(script.Parent.ReceiptHistory)
@@ -118,26 +117,6 @@ end
 
 local function isPurchased(value: unknown): boolean
 	return value == true
-end
-
-local function refundLegacyTrees(
-	trees: { [string]: number },
-	currencies: Record
-): { [string]: number }
-	local remaining = table.clone(trees)
-	for _, node in Config.Trees do
-		local level = trees[node.id]
-		if level then
-			for priorLevel = 0, math.min(level, node.maxLevel) - 1 do
-				for _, price in Formulas.treeNodeCost(node, priorLevel) do
-					currencies[price.currency] =
-						BigNum.add(currencies[price.currency] :: Types.BigNum, price.amount)
-				end
-			end
-			remaining[node.id] = nil
-		end
-	end
-	return remaining
 end
 
 local function repairCurrencies(value: unknown): Record?
@@ -381,9 +360,8 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 	data.classes = unlocked
 	data.currencies = currencies
 	data.galaxy = galaxy
-	data.trees = if version < 9
-		then refundLegacyTrees(trees :: { [string]: number }, currencies)
-		else trees
+	-- Floor tree levels are kept as-is (the v9 refund was reverted; floor trees are live again).
+	data.trees = trees
 	data.ascensionTree = table.clone(ascensionTree :: { [string]: true })
 	local repairedSettings = table.clone(options)
 	local shakeEnabled = options.screenShake

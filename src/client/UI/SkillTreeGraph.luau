@@ -161,7 +161,7 @@ function Graph.mount(field: Frame, inspector: Frame): ((Snapshot) -> (), Camera.
 	local owned: Owned = {}
 	local ascensions = 0
 	local nextRequest = 0
-	local remote = Net.event("BuyTreeNode")
+	local remote = Net.event("BuyAscensionNode")
 	local renderDetails = Details.mount(inspector, function()
 		local state = latest
 		local node = selected

@@ -134,7 +134,8 @@ function Portal.start(owner: Instance, open: () -> boolean)
 				then
 					continue
 				end
-				if position and contains(volume, position) then
+				-- Zone courts are walk-on floor trees; only the lobby portal opens the Ascension Tree.
+				if id == "LobbyPortal" and position and contains(volume, position) then
 					entry = volume
 				end
 				local pivot = volume:FindFirstChild("PortalVortex")

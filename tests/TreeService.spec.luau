@@ -61,7 +61,8 @@ local loaded = true
 type Buy = (typeof(player), ...unknown) -> ()
 local handler: Buy? = nil
 local events: { [string]: unknown } = {
-	BuyTreeNode = {
+	BuyTreeNode = { OnServerEvent = { Connect = disconnectable } },
+	BuyAscensionNode = {
 		OnServerEvent = {
 			Connect = function(_: unknown, callback: Buy)
 				handler = callback
@@ -105,7 +106,12 @@ local service = load("src/server/Systems/TreeService.luau", {
 		end,
 		BindToClose = function() end,
 	},
-	script = { Parent = { StateService = state } },
+	workspace = {
+		WaitForChild = function()
+			return { WaitForChild = function() end }
+		end,
+	},
+	script = { Parent = { StateService = state, EnergyService = {} } },
 	os = {
 		clock = function()
 			return time
@@ -228,16 +234,9 @@ legacy.rebirths = 17
 legacy.rebirthsLifetime = 25
 legacy.upgrades.asc_essence = 3
 local expected = table.clone(legacy.currencies)
-for _, node in C.Trees do
-	for level = 0, (legacy.trees[node.id] or 0) - 1 do
-		for _, price in F.treeNodeCost(node, level) do
-			expected[price.currency] = B.add(expected[price.currency], price.amount)
-		end
-	end
-end
 local migrated = assert(Schema.migrate(legacy))
 assert(migrated.schemaVersion == 9 and not next(migrated.ascensionTree))
-assert(migrated.trees.gal_core == nil and migrated.trees.gal_web == nil)
+assert(migrated.trees.gal_core == 3 and migrated.trees.gal_web == 1, "Floor tree levels are kept")
 assert(legacy.trees.gal_core == 3 and B.eq(legacy.currencies.essence, B.new(999)))
 assert(migrated.rebirths == 17 and migrated.rebirthsLifetime == 25)
 assert(migrated.upgrades.asc_essence == 3)
@@ -250,4 +249,4 @@ for _, currency in C.Currencies do
 	assert(B.eq(reloaded.currencies[currency.id], expected[currency.id]), currency.id)
 end
 
-print("Ascension Tree gates, remote purchases, online income, and one-time refunds passed")
+print("Ascension Tree gates, remote purchases, online income, and floor tree levels kept on migration passed")

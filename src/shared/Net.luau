@@ -50,7 +50,8 @@ export type EventName =
 	| "ClaimComet" -- (cometId: number) must be within range of the crash site
 	| "StepStar" -- (padIndex: number) constellation pad stepped on
 	| "FeedVoid" -- (currency: CurrencyId, fraction: number) fraction in {0.1, 0.5, 1}
-	| "BuyTreeNode" -- (nodeId: string, amount: "one" | "max")
+	| "BuyTreeNode" -- (nodeId: string, amount: "one" | "max") floor tree tiles
+	| "BuyAscensionNode" -- (nodeId: string) Ascension Tree GUI
 	| "SelectClass" -- (classId: string)
 	-- phase 9 client -> server
 	| "Teleport" -- (zoneId: string) teleport-menu travel; any zone (exploration is free), rate-limited
@@ -101,6 +102,7 @@ local NAMES: { EventName } = {
 	"StepStar",
 	"FeedVoid",
 	"BuyTreeNode",
+	"BuyAscensionNode",
 	"SelectClass",
 	"Teleport",
 	"ShopPurchase",
