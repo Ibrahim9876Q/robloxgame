@@ -13,7 +13,6 @@ local Scope = require(script.Parent.Scope)
 local Kit = require(script.Parent.Kit)
 local Controls = require(script.Parent.Kit.Controls)
 local Glyphs = require(script.Parent.Kit.Glyphs)
-local MenuView = require(script.Parent.MenuView)
 local Milestone = require(script.Parent.Milestone)
 local Gui = require(script.Parent.Components.Gui)
 local ProgressBar = require(script.Parent.Components.ProgressBar)
@@ -126,9 +125,5 @@ function ClassesView.new(parent: Frame): (Types.ClientState) -> ()
 		end
 	end
 end
-
-local menu = MenuView.new("Classes", "classes", Kit.colors.classes, ClassesView.new)
-ClassesView.open = menu.open
-ClassesView.close = menu.close
 
 return ClassesView

@@ -1,147 +1,174 @@
 --!strict
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = game:GetService("ReplicatedStorage").Shared
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local LunarMining = require(Shared.LunarMining)
 local Net = require(Shared.Net)
-local Space = require(Shared.Effects.Space)
+local MoonOre = require(Shared.Effects.MoonOre)
+local Effects = require(Shared.Effects.Space)
+local UI = script.Parent.Parent.UI
+local Gui = require(UI.Components.Gui)
+local Kit = require(UI.Kit)
 
-local NODE_COUNT = Config.Space.MOON_NODE_COUNT
-local CHECK_INTERVAL = 0.05
-local DETAIL_INTERVAL = 0.15
+local Space = Config.Space
+local DETAIL_INTERVAL = 0.12
 local RENDER_RANGE = 125
 
-type NodeState = { id: number, hp: number, maxHp: number }
-type Visual = { model: Model, anchor: BasePart, position: Vector3 }
+type Visual = { pivot: BasePart, anchor: BasePart, prompt: ProximityPrompt }
 
 local MoonController = {}
-local nodes: { [number]: NodeState } = {}
-local visuals: { [number]: Visual } = {}
-local folder: Folder
 
-function MoonController.init()
-	folder = Instance.new("Folder")
-	folder.Name = "LocalMoonNodes"
-	folder.Parent = Workspace
-
-	local changes = Net.event("MoonNodes").OnClientEvent:Connect(function(batch: { NodeState })
-		for _, entry in batch do
-			local id = entry.id
-			local old = nodes[id]
-			nodes[id] = entry
-			local visual = visuals[id]
-			if visual and old and entry.hp < old.hp then
-				if entry.hp > 0 then
-					Space.mineHit(visual.model, entry.hp / entry.maxHp)
-				else
-					visuals[id] = nil
-					Space.mineBreak(visual.model)
-					visual.model:Destroy()
-				end
-			end
-		end
-	end)
-	script.Destroying:Once(function()
-		changes:Disconnect()
-		folder:Destroy()
-		table.clear(visuals)
-		table.clear(nodes)
-	end)
+local function pivot(name: string, frame: CFrame, parent: Instance, anchored: boolean): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = Vector3.one
+	part.Anchored = anchored
+	part.Massless = true
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CFrame = frame
+	part.Parent = parent
+	return part
 end
+
+function MoonController.init() end
 
 function MoonController.start()
 	local state = require(script.Parent.StateController)
 	local character = require(script.Parent.CharacterController)
-	local world = Workspace:WaitForChild("World")
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+	local screen, uiRoot = Gui.screen(playerGui, "LunarOre", 12)
+	screen.Enabled = false
+	local label = Kit.text(uiRoot, "", {
+		position = UDim2.fromScale(0.25, 0.76),
+		size = UDim2.fromScale(0.5, 0.044),
+		textSize = 21,
+		colors = { Color3.fromRGB(243, 251, 255), Color3.fromRGB(153, 208, 255) },
+		stroke = 1.8,
+	})
+	local folder = Instance.new("Folder")
+	folder.Name = "LocalMoonNodes"
+	folder.Parent = Workspace
+	local nodes: { [number]: boolean } = {}
+	local visuals: { [number]: Visual } = {}
+	local carried = 0
+	local cargo: BasePart? = nil
+	local cargoRoot: BasePart? = nil
 	local mine = Net.event("MineNode")
-	local names = table.create(NODE_COUNT)
-	for id = 1, NODE_COUNT do
+	local names: { string } = table.create(Space.MOON_NODE_COUNT)
+	for id = 1, Space.MOON_NODE_COUNT do
 		names[id] = "Node" .. id
 	end
 
-	local lastHit = -math.huge
-	local elapsed = CHECK_INTERVAL
-	local detailElapsed = DETAIL_INTERVAL
-	local heartbeat = RunService.Heartbeat:Connect(function(dt)
-		elapsed += dt
-		detailElapsed += dt
-		if elapsed < CHECK_INTERVAL or next(nodes) == nil then
-			return
+	local function remove(id: number)
+		local visual = visuals[id]
+		if visual then
+			visuals[id] = nil
+			visual.pivot:Destroy()
 		end
-		elapsed %= CHECK_INTERVAL
-		local snapshot = state.get()
-		local root = character.getRoot(Players.LocalPlayer.Character)
-		if detailElapsed >= DETAIL_INTERVAL then
-			detailElapsed %= DETAIL_INTERVAL
-			local moon = world:FindFirstChild("Moon")
-			local camera = Workspace.CurrentCamera
-			for id, entry in nodes do
-				local anchor = moon and moon:FindFirstChild(names[id])
-				local visual = visuals[id]
-				if
-					anchor
-					and anchor:IsA("BasePart")
-					and entry.hp > 0
-					and (
-						(
-							camera
-							and (camera.CFrame.Position - anchor.Position).Magnitude
-								<= RENDER_RANGE
-						)
-						or (
-							root
-							and (root.Position - anchor.Position).Magnitude
-								<= Config.Space.MINE_RANGE
-						)
-					)
-				then
-					if not visual or visual.anchor ~= anchor then
-						if visual then
-							visual.model:Destroy()
-						end
-						local model = Space.moonNode()
-						local position =
-							anchor.CFrame:PointToWorldSpace(Vector3.yAxis * anchor.Size.Y / 2)
-						model:PivotTo(CFrame.new(position) * anchor.CFrame.Rotation)
-						model.Parent = folder
-						visuals[id] = { model = model, anchor = anchor, position = position }
+	end
+
+	local changes = Net.event("MoonNodes").OnClientEvent
+		:Connect(function(batch: { LunarMining.NodeUpdate }, ore: number)
+			carried = ore
+			label.Text = `Moon Ore {ore}/{Space.MOON_CARRY_CAPACITY}  ·  Deposit at the refinery`
+			for _, entry in batch do
+				nodes[entry.id] = entry.available
+				if not entry.available then
+					local visual = visuals[entry.id]
+					if visual then
+						Effects.mineBreak(visual.pivot)
+						remove(entry.id)
 					end
-				elseif visual then
-					visual.model:Destroy()
-					visuals[id] = nil
 				end
 			end
+		end)
+
+	local elapsed = DETAIL_INTERVAL
+	local heartbeat = RunService.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		if elapsed < DETAIL_INTERVAL then
+			return
+		end
+		elapsed %= DETAIL_INTERVAL
+		local snapshot = state.get()
+		local unlocked = snapshot ~= nil and snapshot.data.zones.lunar_crater == true
+		local root = character.getRoot(player.Character)
+		local showCargo = unlocked and root ~= nil and carried > 0
+		screen.Enabled = showCargo
+		if cargo and (not showCargo or cargoRoot ~= root) then
+			cargo:Destroy()
+			cargo, cargoRoot = nil, nil
+		end
+		if showCargo and not cargo and root then
+			local item =
+				pivot("Carried Moon Ore", root.CFrame * CFrame.new(0, -0.65, 1.2), folder, false)
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = root, item
+			weld.Parent = item
+			MoonOre.mount(item, CFrame.identity, 0.42)
+			cargo, cargoRoot = item, root
 		end
 
-		local now = os.clock()
-		if
-			not snapshot
-			or not snapshot.data.zones.lunar_crater
-			or now - lastHit < snapshot.stats.space.mineInterval
-		then
-			return
+		local world = Workspace:FindFirstChild("World")
+		local moon = world and world:FindFirstChild("Moon")
+		local refinery = moon and moon:FindFirstChild("Refinery")
+		local deposit = refinery and refinery:FindFirstChild("RefineOre")
+		if deposit and deposit:IsA("ProximityPrompt") then
+			deposit.Enabled = showCargo
 		end
-		if not root then
-			return
-		end
-		local nearestId = 0
-		local nearestDistance = Config.Space.MINE_RANGE
-		for id, visual in visuals do
-			local distance = (visual.position - root.Position).Magnitude
-			if nodes[id].hp > 0 and distance <= nearestDistance then
-				nearestId, nearestDistance = id, distance
+		local camera = Workspace.CurrentCamera
+		for id, available in nodes do
+			local anchor = moon and moon:FindFirstChild(names[id])
+			local visual = visuals[id]
+			if
+				not unlocked
+				or not available
+				or not anchor
+				or not anchor:IsA("BasePart")
+				or not camera
+				or (camera.CFrame.Position - anchor.Position).Magnitude > RENDER_RANGE
+			then
+				remove(id)
+				continue
 			end
-		end
-		if nearestId ~= 0 then
-			lastHit = now
-			mine:FireServer(nearestId)
+			if not visual or visual.anchor ~= anchor then
+				remove(id)
+				local point = anchor.CFrame * CFrame.new(0, anchor.Size.Y / 2, 0)
+				local item = pivot("Moon Ore", point, folder, true)
+				MoonOre.mount(item, CFrame.identity, 1)
+				local prompt = Instance.new("ProximityPrompt")
+				prompt.ActionText = "Pick up ore"
+				prompt.ObjectText = "Moon Rock"
+				prompt.MaxActivationDistance = Space.MINE_RANGE
+				prompt.RequiresLineOfSight = false
+				prompt.Exclusivity = Enum.ProximityPromptExclusivity.OneGlobally
+				prompt.Triggered:Connect(function()
+					mine:FireServer(id)
+				end)
+				prompt.Parent = item
+				local nextVisual: Visual = { pivot = item, anchor = anchor, prompt = prompt }
+				visuals[id] = nextVisual
+				visual = nextVisual
+			end
+			visual.prompt.Enabled = carried < Space.MOON_CARRY_CAPACITY
+			visual.prompt.HoldDuration = if snapshot
+				then snapshot.stats.space.mineInterval
+				else Space.BASE_MINE_INTERVAL
 		end
 	end)
+
 	script.Destroying:Once(function()
+		changes:Disconnect()
 		heartbeat:Disconnect()
+		screen:Destroy()
+		folder:Destroy()
 	end)
 end
 

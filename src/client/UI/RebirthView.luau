@@ -2,21 +2,22 @@
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
-local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 
+local StateController = require(script.Parent.Parent.Controllers.StateController)
 local Button = require(script.Parent.Components.Button)
 local Counter = require(script.Parent.Components.Counter)
 local Gui = require(script.Parent.Components.Gui)
 local Kit = require(script.Parent.Kit)
+local Navigation = require(script.Parent.Navigation)
 local ProgressBar = require(script.Parent.Components.ProgressBar)
 local Theme = require(script.Parent.Theme)
+local UpgradeBoards = require(script.Parent.UpgradeBoards)
 
 local RebirthView = {}
 local accent = Config.Rebirth.accent
 local scale = UDim2.fromScale
-local ESSENCE: Types.CurrencyId = "essence"
 
 function RebirthView.new(parent: Frame, world: boolean?): (Types.ClientState) -> ()
 	local textScale = if world then 1.8 else 1
@@ -27,49 +28,100 @@ function RebirthView.new(parent: Frame, world: boolean?): (Types.ClientState) ->
 			textSize = math.round(size * textScale),
 		})
 	end
-	local function reward(name: string, x: number)
-		local slab = Gui.slab(parent, name, scale(0.455, 0.34), scale(x, 0.031), accent)
-		line(slab, name, 0.07, 0.28, 20).TextColor3 = Theme.readable(accent)
-		return line(slab, "", 0.39, 0.52, 46)
+	local function points(title: string, x: number): TextLabel
+		local slab = Gui.slab(parent, title, scale(0.455, 0.34), scale(x, 0.035), accent)
+		line(slab, title, 0.08, 0.27, 18).TextColor3 = Theme.readable(accent)
+		return line(slab, "", 0.39, 0.53, 42)
 	end
-
-	local current = reward("CURRENT ESSENCE BOOST", 0.03)
-	local nextValue = reward("AFTER REBIRTH", 0.515)
-	local animate = Counter.bind(current, BigNum.one(), function(value)
-		return "x" .. BigNum.format(value)
+	local balance = Counter.bind(points("REBIRTH POINTS", 0.03), BigNum.zero())
+	local gain = Counter.bind(points("POINTS FROM REBIRTH", 0.515), BigNum.zero(), function(value)
+		return "+" .. BigNum.format(value)
 	end)
-	local progress = ProgressBar.new(parent, scale(0.94, 0.114), scale(0.03, 0.414), 26 * textScale)
-	line(parent, "Resets your Essence and Essence upgrades.", 0.55, 0.082, 19)
-	line(parent, "Keep Ascension progress. This boost lasts until you Ascend.", 0.633, 0.08, 17)
+	local progress = ProgressBar.new(parent, scale(0.94, 0.115), scale(0.03, 0.41), 24 * textScale)
+	line(parent, "Rebirth resets carried Essence and its upgrades.", 0.55, 0.083, 18)
+	line(parent, "Keep your Ascension progress and Rebirth upgrades.", 0.64, 0.083, 17)
+
+	local confirming = false
+	local preview = 0
+	local previewPoints = BigNum.zero()
+	local unlocked = false
+	local paint: () -> ()
 	local action = Button.new(
 		parent,
-		"REBIRTH",
-		scale(0.56, 0.20),
-		scale(0.22, 0.768),
+		"REBIRTH x 0",
+		scale(0.56, 0.19),
+		scale(0.03, 0.775),
 		accent,
 		function()
-			Net.event("Rebirth"):FireServer()
+			local state = StateController.get()
+			if
+				not state
+				or preview <= 0
+				or state.stats.rebirthCount ~= preview
+				or not BigNum.eq(state.stats.rebirthPointGain, previewPoints)
+			then
+				return
+			end
+			confirming = not confirming
+			if not confirming then
+				Net.event("Rebirth"):FireServer()
+			end
+			paint()
 		end,
-		math.round(31 * textScale)
+		math.round(29 * textScale)
 	)
 	action.setEnabled(false)
-	local shown: number? = nil
+	local secondary = Button.new(
+		parent,
+		"UPGRADES",
+		scale(0.34, 0.19),
+		scale(0.63, 0.775),
+		Kit.colors.upgrades,
+		function()
+			if confirming then
+				confirming = false
+				paint()
+			else
+				Navigation.open:Fire("rebirthUpgrades")
+			end
+		end,
+		math.round(23 * textScale)
+	)
+	secondary.setEnabled(false)
+	paint = function()
+		local prefix = if confirming then "CONFIRM x " else "REBIRTH x "
+		action.label.Text = prefix .. BigNum.format(preview)
+		action.setEnabled(preview > 0)
+		secondary.label.Text = if confirming then "CANCEL" else "UPGRADES"
+		secondary.setEnabled(confirming or unlocked)
+	end
 
+	local first = true
 	return function(state)
-		local data = state.data
-		local count = data.rebirths
+		local data, stats = state.data, state.stats
 		local reduced = data.settings.reducedEffects
-		local essence = data.currencies[ESSENCE]
-		local goal = Formulas.rebirthRequirement(count)
-		animate(BigNum.new(Formulas.rebirthMultiplier(count)), shown == nil or reduced)
-		if count ~= shown then
-			shown = count
-			nextValue.Text = "x" .. BigNum.format(Formulas.rebirthMultiplier(count + 1))
-			action.label.Text = "REBIRTH " .. BigNum.format(count + 1)
+		local essence, goal = Theme.balance(data, "essence"), stats.rebirthRequirement
+		if
+			preview ~= stats.rebirthCount or not BigNum.eq(previewPoints, stats.rebirthPointGain)
+		then
+			confirming = false
 		end
-		progress.label.Text = BigNum.format(essence) .. " / " .. BigNum.format(goal) .. " ESSENCE"
-		progress.set(Theme.fraction(essence, goal, true), accent, Theme.readable(accent), reduced)
-		action.setEnabled(BigNum.gte(essence, goal))
+		preview, previewPoints = stats.rebirthCount, stats.rebirthPointGain
+		unlocked = UpgradeBoards.rebirthUnlocked(data)
+		balance(Theme.balance(data, "shards"), first or reduced)
+		gain(previewPoints, first or reduced)
+		local maxed = data.rebirthsLifetime >= Config.Rebirth.maxCount
+		progress.label.Text = if maxed
+			then "REBIRTH LIMIT REACHED"
+			else BigNum.format(essence) .. " / " .. BigNum.format(goal) .. " ESSENCE FOR 1"
+		progress.set(
+			if maxed then 1 else Theme.fraction(essence, goal, true),
+			accent,
+			Theme.readable(accent),
+			first or reduced
+		)
+		paint()
+		first = false
 	end
 end
 

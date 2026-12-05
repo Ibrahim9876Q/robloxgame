@@ -76,7 +76,9 @@ info.essence.title = "Essence Collecting"
 
 add("upgrades", "Upgrades", colors.shards, {
 	"Spend " .. rich("Essence", cyan) .. " on pickup value, spawn rate, capacity or a wider ring.",
-	"Ascend to earn " .. rich("Shards", colors.shards) .. " for magnets and faster rune openings.",
+	"Rebirth for "
+		.. rich("Rebirth Points", colors.shards)
+		.. " for magnets and faster rune openings.",
 	"Use " .. rich("Buy Max", green) .. " to buy as many levels as you can afford.",
 	"On an " .. rich("Island Tree", purple) .. ", buy a linked parent to reveal its next tile.",
 	"Open a Tree Portal to buy from the tree screen. Some tiles take two currencies.",
@@ -90,9 +92,9 @@ add("ascension", "Ascension", colors.shards, {
 	"Each "
 		.. rich("Ascension", colors.shards)
 		.. " raises the next requirement. Watch the bar at the top.",
-	"Ascend for " .. rich("Shards", colors.shards) .. " and spend them on permanent upgrades.",
-	"Your run starts over with higher-value Essence tiers as you climb.",
-	"Your Essence and its upgrades reset. Retention upgrades can keep some levels.",
+	"Ascend one step at a time for a permanent Essence boost and richer Essence tiers.",
+	"Ascension resets your Essence, active Rebirths and Essence upgrades. Retention can keep some upgrade levels.",
+	"Rebirth spends carried Essence for permanent Rebirth Points and preserves earned Ascension progress.",
 }, { 3, 5 })
 info.ascend = info.ascension
 
@@ -191,9 +193,12 @@ add("stars", "Starfall Field", colors.stardust, {
 		.. rich("Stardust", colors.stardust)
 		.. ".",
 	"Each star gives " .. fmt(space.BASE_STARDUST_VALUE) .. " Stardust before boosts.",
-	"Up to "
-		.. fmt(space.BASE_STAR_CAPACITY)
-		.. " stars can be on the field at once before upgrades.",
+	"Move " .. fmt(space.STAR_CHAIN_STEP_DISTANCE) .. " studs between pickups within " .. fmt(
+		space.STAR_CHAIN_WINDOW
+	) .. "s to build a Star Chain.",
+	"From step "
+		.. fmt(space.STAR_CHAIN_BONUS_AT)
+		.. ", spaced pickups earn more Stardust. Keep moving to grow the bonus.",
 	"Bring Stardust to the " .. rich("Galaxy Core", cyan) .. " or spend it on the Galaxy Tree.",
 }, { 4 })
 
@@ -209,16 +214,14 @@ add("storm_spire", "Storm Charge", colors.energy, {
 }, { 3 })
 
 add("lunar_crater", "Moonstone Mining", colors.moonstone, {
-	"Get within "
-		.. fmt(space.MINE_RANGE)
-		.. " studs of a "
-		.. rich("Moon Rock", colors.moonstone)
-		.. " to mine it automatically.",
-	"Each hit gives " .. fmt(space.BASE_MOONSTONE_PER_HIT) .. " Moonstone before upgrades.",
-	"It breaks after " .. fmt(space.MOON_NODE_HP) .. " hits and returns in " .. fmt(
-		space.MOON_NODE_RESPAWN
-	) .. "s.",
-	"Use the " .. rich("Lunar Tree", purple) .. " to mine faster and earn more Moonstone per hit.",
+	"Approach a " .. rich("Moon Rock", colors.moonstone) .. " and hold its pickup prompt.",
+	"Carry up to " .. fmt(space.MOON_CARRY_CAPACITY) .. " ore to the Lunar Refinery.",
+	"Deposit for "
+		.. fmt(space.BASE_MOONSTONE_PER_HIT * space.MOON_ORE_GRADE)
+		.. " Moonstone per ore before upgrades. Teleporting or leaving the crater drops your load.",
+	"Spend Moonstone at the "
+		.. rich("Lunar Tree", purple)
+		.. " for faster pickups and more Moonstone per load.",
 }, { 4 })
 
 add("nebula_drift", "Nebula Siphoning", colors.nebulaGas, {
@@ -238,10 +241,10 @@ add("comet_reach", "Comet Recovery", colors.cometShards, {
 		.. " lands "
 		.. fmt(space.COMET_WARNING)
 		.. "s after its warning. Head to the marker!",
-	"Get within " .. fmt(space.COMET_CLAIM_RANGE) .. " studs before it fades after " .. fmt(
-		space.COMET_LIFETIME
-	) .. "s.",
-	"Claim once per landing for " .. fmt(space.BASE_COMET_VALUE) .. " base Comet Shards.",
+	"Reach the nucleus and hold its salvage prompt before the core fades.",
+	"Finish within " .. fmt(space.COMET_HOT_WINDOW) .. "s of impact for x" .. fmt(
+		space.COMET_HOT_MULTIPLIER
+	) .. " Comet Shards. Claim once per landing.",
 	"The "
 		.. rich("Comet Tree", purple)
 		.. " gives bigger rewards and shorter waits between landings.",
@@ -286,7 +289,7 @@ add("teleport", "Teleport & Lifts", colors.teleport, {
 	rich("Floor 2", cyan) .. "  >  Energy, Galaxy and the Rift.",
 	rich("Floor 3", purple) .. "  >  Richer fields and upper altars.",
 	"Enter a plaza " .. rich("Lift Beam", orange) .. " to go up or down.",
-	"Check district signs for reward milestones.",
+	"The lift and teleport menu open Floor 2 after 2 Ascensions and Floor 3 after 1 Transcendence.",
 }, { 2, 3, 4, 5 })
 
 add("transcend", "Transcendence", colors.aether, {
@@ -296,10 +299,10 @@ add("transcend", "Transcendence", colors.aether, {
 	"Transcend at the "
 		.. rich("Rift", purple)
 		.. " for Aether, permanent upgrades and upper-floor rewards.",
-	"Your Ascensions, Essence, Shards, Energy and their upgrades start over.",
+	"Your active Ascensions, active Rebirths, Essence and Energy start over.",
 	"Keep your "
 		.. rich("Runes, Titles, Classes and Galaxy", cyan)
-		.. " along with island balances and tree upgrades.",
+		.. ", island trees, Rebirth Points, Rebirth Upgrades and lifetime Ascension boost.",
 }, { 3 })
 info.transcendence = info.transcend
 info.moon = info.lunar_crater

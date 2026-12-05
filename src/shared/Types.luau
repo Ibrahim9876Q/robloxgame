@@ -265,7 +265,7 @@ export type StatId =
 export type PlayerData = {
 	schemaVersion: number,
 	currencies: { [CurrencyId]: BigNum },
-	essenceThisAscension: BigNum, -- drives Ascension requirement and shard gain
+	essenceThisAscension: BigNum, -- drives the Ascension/Transcendence requirement
 	essenceLifetime: BigNum,
 	upgrades: { [string]: number }, -- upgrade id -> level
 	ascensions: number,
@@ -300,11 +300,18 @@ export type PlayerData = {
 	tokenTick: number, -- os.time() of the last free token grant
 	achievements: { [string]: number }, -- achievement id -> level reached
 	pinnedCurrencies: { [string]: boolean }, -- CurrencyId -> pinned on the HUD stack (Stats menu)
-	rebirths: number, -- active Essence multiplier until the next Ascension
+	rebirths: number, -- rebirth count within the current Ascension
 	rebirthsLifetime: number, -- achievements and leaderboard total
 }
 
-export type RebirthResult = { rebirths: number, multiplier: number }
+export type RebirthResult = {
+	count: number,
+	rebirths: number,
+	rebirthsLifetime: number,
+	points: BigNum,
+}
+
+export type AscensionResult = { ascensions: number, tier: number, multiplier: number }
 
 -- Private persistence fields. The state snapshot sends PlayerData only.
 export type ProfileData = PlayerData & {
@@ -324,7 +331,11 @@ export type DerivedStats = {
 	collectRange: number, -- studs
 	walkSpeed: number,
 	magnetInterval: number?, -- seconds between auto-collects, nil = no magnet
-	shardGain: BigNum, -- shards an Ascension would give right now
+	rebirthCount: number, -- rebirths affordable right now
+	rebirthPointGain: BigNum, -- rebirth points those rebirths would give
+	rebirthRequirement: BigNum, -- Essence needed for the next single rebirth
+	ascensionMultiplier: number, -- current permanent Ascension boost
+	nextAscensionMultiplier: number, -- boost after the next Ascension
 	canAscend: boolean,
 	ascendRequirement: BigNum,
 	aetherGain: BigNum, -- aether a Transcendence would give right now

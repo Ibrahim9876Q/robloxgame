@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Types = require(script.Parent.Parent.Types)
 local AuraLayers = require(script.Parent.AuraLayers)
 local Cosmos = require(script.Parent.Cosmos)
+local FloorTwoRunes = require(script.Parent.FloorTwoRunes)
 local Fx = require(script.Parent.Primitives)
 local Motion = require(script.Parent.Motion)
 local Sigil = require(script.Parent.Sigil)
@@ -113,6 +114,9 @@ function Runes.idle(
 		end
 	end
 	local socket = Fx.attach(holder, crystalLocal)
+	local animateVortex = if not locked and anchor:GetAttribute("Floor") == 2
+		then FloorTwoRunes.mount(holder, socket, crystalLocal, def.color, def.secondary, reduced)
+		else nil
 	local palette = ColorSequence.new(def.color:Lerp(Fx.white, 0.64), def.color)
 	local burst = AuraLayers.mote(
 		socket,
@@ -162,13 +166,16 @@ function Runes.idle(
 		Sigil.image(field, "glow", def.secondary:Lerp(def.color, 0.5), 0.96, 0.64, 1)
 	end
 
-	Motion.watch(holder, if reduced then 15 else 60, function(now)
+	Motion.watch(holder, if reduced then 15 elseif animateVortex then 30 else 60, function(now)
 		local surge = math.clamp((entry.pulse - now) * 2.65, 0, 1)
 		local wave = if locked then 0 else 0.5 + 0.5 * math.sin(now * 2.15)
 		local lift = if locked or reduced then 0 else math.sin(now * 1.54) * 0.35 + surge * 0.47
 		halo.ImageTransparency = if locked then 0.93 else 0.53 - 0.15 * wave - 0.28 * surge
 		disk.Rotation = now * (if reduced then 6 else 16) % 360
 		socket.Position = crystalLocal + Vector3.yAxis * lift
+		if animateVortex then
+			animateVortex(now, lift, surge)
+		end
 		for _, inlay in shapes do
 			local bright = if locked
 				then inlay.color:Lerp(def.secondary, 0.84)
@@ -219,8 +226,11 @@ function Runes.unlock(anchor: BasePart, color: Color3)
 	end
 	local pivot = Fx.pivot("AltarUnlock", anchor.CFrame + Vector3.yAxis * 1.1, Workspace)
 	local palette = ColorSequence.new(color:Lerp(Fx.white, 0.66), color)
-	Cosmos.sparks(pivot, palette, 24, 17, 1.35)
-	Cosmos.wave(pivot, palette, 1.7, 12.5, 0.72, 0.44)
+	local reduced = Motion.isReduced()
+	Cosmos.sparks(pivot, palette, if reduced then 10 else 24, 17, 1.35)
+	if not reduced then
+		Cosmos.wave(pivot, palette, 1.7, 12.5, 0.72, 0.44)
+	end
 	Debris:AddItem(pivot, 1.35)
 end
 

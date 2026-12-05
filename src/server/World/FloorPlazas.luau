@@ -1,8 +1,11 @@
 --!strict
 
+local BakedPlacement = require(game:GetService("ReplicatedStorage").Shared.Mesh.BakedPlacement)
 local Build = require(script.Parent.Build)
 local Layout = require(script.Parent.Layout)
 local PlazaFinish = require(script.Parent.PlazaFinish)
+local Props = require(script.Parent.Props)
+local TreePortal = require(script.Parent.TreePortal)
 local Visuals = require(script.Parent.PropVisuals)
 
 local FloorPlazas = {}
@@ -20,6 +23,39 @@ function FloorPlazas.build(ctx: Build.Context, geometry: Folder, index: number, 
 	end
 	local court = Build.model(geometry, "Arrival Court", Enum.ModelStreamingMode.Persistent)
 	PlazaFinish.promenade(court, floor.center, floor.color, index)
+	if index == 2 then
+		local board = Layout.boardSites().floor2
+		PlazaFinish.court(
+			court,
+			"Directory Forecourt",
+			board.foot * CFrame.new(0, 0.24, -3),
+			31,
+			13,
+			floor.color
+		)
+		for _, side in { -1, 1 } do
+			Props.lantern(
+				court,
+				board.foot * Vector3.new(side * 13.5, 0.24, -1.5),
+				floor.color,
+				true
+			)
+			local bench: BakedPlacement.Props = {
+				parent = court,
+				cframe = board.foot * CFrame.new(side * 18, 0.2, -1),
+				name = "Directory Bench",
+				fallbackShape = "None",
+			}
+			BakedPlacement.place("propkit/bench", bench)
+		end
+	end
+end
+
+function FloorPlazas.treePortal(geometry: Folder, trees: Model)
+	local base = FloorPlazas.levels[2].center + Vector3.new(-36, 0.19, 78)
+	local anchor = Build.anchor(trees, "LobbyPortal", Vector3.one, CFrame.new(base))
+	anchor:SetAttribute("Floor", 2)
+	TreePortal.build(geometry, anchor, CFrame.lookAt(base, base - Vector3.zAxis))
 end
 local function terminal(
 	geometry: Instance,
@@ -118,6 +154,8 @@ local function stop(
 	trigger:SetAttribute("To", to)
 	trigger:SetAttribute("Floor", from)
 	trigger:SetAttribute("FromCFrame", CFrame.lookAt(base + height, base + height - sourceInward))
+	local exit = base + sourceInward * 14 + height
+	trigger:SetAttribute("ReturnCFrame", CFrame.lookAt(exit, exit + sourceInward))
 	-- Clear the paired trigger on arrival so a held movement input cannot loop between floors.
 	local landing = destination + destinationInward * 14 + height
 	local facing = if from == 1 and to == 2

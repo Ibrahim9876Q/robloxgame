@@ -16,7 +16,6 @@ local BoardPlates = require(script.Parent.BoardPlates)
 local AltarPanels = require(script.Parent.AltarPanels)
 local AltarPanelChances = require(script.Parent.AltarPanelChances)
 local AltarPanelAnchors = require(script.Parent.AltarPanelAnchors)
-local RequirementView = require(script.Parent.RequirementView)
 local Milestone = require(script.Parent.Milestone)
 local WorldContext = require(script.Parent.WorldContext)
 local AltarPanelLayout = require(script.Parent.AltarPanelLayout)
@@ -251,39 +250,16 @@ function WorldPanels.activityRequirement(
 	activity: string
 ): View
 	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Essence_Requirement_" .. zone.id
+	billboard.Name = "Essence_Requirement_" .. anchor.Name
 	billboard.Adornee = anchor
 	billboard.ResetOnSpawn = false
-	billboard.Size = UDim2.fromScale(12, 5.4)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
-	billboard.MaxDistance = 300
-	local frame = Gui.tintedSlab(
-		billboard,
-		"ActivityRequirement",
-		UDim2.fromScale(0.974, 0.954),
-		UDim2.fromScale(0.013, 0.02),
-		zone.accent,
-		true
-	)
-	local title = Gui.left(
-		Gui.text(
-			frame,
-			activity,
-			UDim2.fromScale(0.92, 0.24),
-			UDim2.fromScale(0.04, 0.045),
-			35,
-			true
-		)
-	)
-	title.TextColor3 = Theme.readable(zone.accent)
-	local body =
-		Gui.frame(frame, "Progress", UDim2.fromScale(0.92, 0.47), UDim2.fromScale(0.04, 0.49))
-	local update = RequirementView.new(body, zone.requirement, zone.accent)
+	billboard.Size = UDim2.fromScale(15, 4.8)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, anchor.Size.Y / 2 + 4.2, 0)
+	billboard.LightInfluence = 0
+	billboard.MaxDistance = Budget.ENABLE_RANGE
 	return {
 		gui = billboard,
-		draw = function(state)
-			update(state)
-		end,
+		draw = BoardPlates.activity(billboard, zone, activity),
 	}
 end
 

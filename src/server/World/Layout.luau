@@ -349,7 +349,7 @@ for floor, level in Layout.floors do
 			+ (
 				if floor == 1
 					then v3(21, 0, -72)
-					elseif floor == 2 then v3(39, 0, 56)
+					elseif floor == 2 then v3(0, 0, 68)
 					else v3(21, 0, 29)
 			),
 		if floor == 1 then Vector3.zAxis else -Vector3.zAxis,

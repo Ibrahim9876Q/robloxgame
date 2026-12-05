@@ -51,25 +51,25 @@ function Buttons.bigButton(parent: Instance, props: BigProps): GuiButton
 	local glyph = Glyphs.draw(
 		button,
 		props.icon,
-		UDim2.fromScale(0.69, 0.69),
-		UDim2.fromScale(0.155, 0.075),
+		UDim2.fromScale(0.64, 0.64),
+		UDim2.fromScale(0.18, 0.07),
 		nil,
 		true
 	)
 	local function alignGlyph()
 		local size = button.Size.X.Offset
 		if size > 0 then
-			local square = math.max(1, math.round(size * 0.69))
+			local square = math.max(1, math.round(size * 0.64))
 			glyph.Size = UDim2.fromOffset(square, square)
 			glyph.Position =
-				UDim2.fromOffset(math.round((size - square) / 2), math.round(size * 0.075))
+				UDim2.fromOffset(math.round((size - square) / 2), math.round(size * 0.07))
 		end
 	end
 	Scope.new(button).add(button:GetPropertyChangedSignal("Size"):Connect(alignGlyph))
 	alignGlyph()
 	Style.text(button, props.label, {
-		size = UDim2.fromScale(0.95, 0.24),
-		position = UDim2.fromScale(0.025, 0.75),
+		size = UDim2.fromScale(0.91, 0.23),
+		position = UDim2.fromScale(0.045, 0.715),
 		stroke = 2,
 		textSize = 21,
 	})

@@ -26,6 +26,7 @@ type Comet = {
 	landed: boolean,
 	viewers: { [Player]: boolean },
 	claimed: { [number]: boolean },
+	nearSince: { [Player]: number },
 }
 
 local CometService = {}
@@ -91,6 +92,7 @@ function CometService.start()
 				not data
 				or not stats
 				or not root
+				or not energy.isInsideRegion(root.Position, region)
 				or not ((root.Position - comet.position).Magnitude <= Space.COMET_CLAIM_RANGE)
 			then
 				return
@@ -100,13 +102,24 @@ function CometService.start()
 				return
 			end
 
-			comet.claimed[player.UserId] = true
-			local gained = stats.space.cometValue
+			local nearSince = comet.nearSince[player]
+			if not nearSince or now - nearSince < Space.COMET_STABILIZE_TIME then
+				return
+			end
+			local hot = now - comet.landsAt <= Space.COMET_HOT_WINDOW
+			local gained = if hot
+				then BigNum.mulNum(stats.space.cometValue, Space.COMET_HOT_MULTIPLIER)
+				else stats.space.cometValue
 			state.mutate(player, function(profile)
+				comet.claimed[player.UserId] = true
+				comet.nearSince[player] = nil
 				profile.currencies[COMET_SHARDS] =
 					BigNum.add(profile.currencies[COMET_SHARDS], gained)
 				profile.counters.cometsClaimed = (profile.counters.cometsClaimed or 0) + 1
 			end)
+			if not comet.claimed[player.UserId] then
+				return
+			end
 			send(player, comet, "claimed", now)
 			Net.event("ActivityGain"):FireClient(player, {
 				currency = "cometShards",
@@ -120,6 +133,7 @@ function CometService.start()
 		visitors[player] = nil
 		for _, comet in comets do
 			comet.viewers[player] = nil
+			comet.nearSince[player] = nil
 		end
 	end)
 	local running = true
@@ -179,6 +193,7 @@ function CometService.start()
 						landed = false,
 						viewers = {},
 						claimed = {},
+						nearSince = {},
 					}
 				end
 			end
@@ -210,6 +225,22 @@ function CometService.start()
 					if not comet.landed then
 						Net.event("Notify")
 							:FireClient(player, { text = "Comet incoming!", kind = "info" })
+					end
+				end
+			end
+			if comet.landed then
+				for player in comet.viewers do
+					local character = if visitors[player] then player.Character else nil
+					local root = character and energy.getRoot(character)
+					if
+						root
+						and not comet.claimed[player.UserId]
+						and (root.Position - comet.position).Magnitude
+							<= Space.COMET_CLAIM_RANGE
+					then
+						comet.nearSince[player] = comet.nearSince[player] or now
+					else
+						comet.nearSince[player] = nil
 					end
 				end
 			end

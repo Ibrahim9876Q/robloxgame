@@ -155,7 +155,7 @@ local function build(
 	graphPanel.BackgroundTransparency = 0.32
 	local field = Gui.frame(graphPanel, "Nodes", scale(1, 1))
 	local inspector = Gui.frame(root, "Inspector", scale(0.25, 0.33), scale(0.738, 0.19))
-	local empty = Kit.text(graphPanel, "Unlock a tree area or earn its currency to begin.", {
+	local empty = Kit.text(graphPanel, "Unlock an activity area to see its skill tree.", {
 		size = scale(0.90, 0.18),
 		position = scale(0.05, 0.41),
 		textSize = 27,
@@ -209,7 +209,6 @@ local function build(
 		for _, treeId in treeIds do
 			local tree = trees[treeId]
 			local show = snapshot.data.zones[tree.zone.id] == true
-				or BigNum.gt(snapshot.data.currencies[tree.currency.id], BigNum.zero())
 			local tab = tabs[treeId]
 			changedTabs = changedTabs or tab.Visible ~= show
 			tab.Visible = show
@@ -231,6 +230,7 @@ local function build(
 			inspector:ClearAllChildren()
 			graph, camera = nil, nil
 			if tree then
+				graphPanel.BackgroundColor3 = rgb(15, 11, 26):Lerp(tree.currency.color, 0.17)
 				graph, camera = Graph.mount(field, inspector, tree.nodes, tree.zone)
 			end
 		end

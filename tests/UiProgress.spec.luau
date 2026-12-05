@@ -34,6 +34,24 @@ assert(math.abs(read(BigNum.new(4), BigNum.new(16), true) - 0.5) < 1e-12)
 assert(read(BigNum.new(0.25), BigNum.new(0.5), true) == 0.5)
 assert(read(BigNum.fromParts(1, 500), BigNum.fromParts(1, 1000), true) == 0.5)
 
+local ascend = progress.ascension
+local ascensionGoal = BigNum.new(1e8)
+local sample = ascend(BigNum.new(7000), ascensionGoal)
+assert(math.abs(sample - 0.075) < 0.001)
+assert(ascend(BigNum.zero(), ascensionGoal) == 0)
+assert(ascend(BigNum.one(), ascensionGoal) == 0)
+assert(ascend(ascensionGoal, ascensionGoal) == 1)
+assert(ascend(BigNum.new(1e9), ascensionGoal) == 1)
+local previous = 0
+for _, essence in { 10, 100, 7000, 1e6, 1e7, 9e7, 9.9e7, 1e8 } do
+	local fraction = ascend(BigNum.new(essence), ascensionGoal)
+	assert(fraction > previous)
+	previous = fraction
+end
+assert(ascend(BigNum.new(9e7), ascensionGoal) > 0.97)
+local late = ascend(BigNum.fromParts(1, 500), BigNum.fromParts(1, 1000))
+assert(math.abs(late - 0.5 ^ 3.54) < 1e-12)
+
 local runes = load("src/shared/RuneFormulas.luau", {
 	Parent = { Config = Modules.Config, Types = Types },
 }) :: typeof(require("../src/shared/RuneFormulas"))

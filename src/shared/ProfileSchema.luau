@@ -277,6 +277,7 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 			and version ~= 4
 			and version ~= 5
 			and version ~= 6
+			and version ~= 7
 			and version ~= Config.SCHEMA_VERSION
 		)
 	then
@@ -311,6 +312,14 @@ function ProfileSchema.migrate(raw: unknown): Types.ProfileData?
 		or (rawClasses ~= nil and type(rawClasses) ~= "table")
 	then
 		return nil
+	end
+	if version == 7 and rebirths > 0 then
+		-- The Shard balance and purchased levels already use their Rebirth IDs.
+		-- Credit active legacy Rebirths once for their retired run multiplier.
+		currencies.shards = BigNum.add(
+			currencies.shards :: Types.BigNum,
+			BigNum.new(rebirths * Config.Rebirth.legacyActiveRebirthPoints)
+		)
 	end
 	local trees = if data.trees == nil then {} else data.trees
 	local counters = if data.counters == nil then {} else data.counters

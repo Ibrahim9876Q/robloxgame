@@ -18,7 +18,6 @@ local violet = Color3.fromRGB(127, 67, 255)
 local cyan = Color3.fromRGB(88, 221, 255)
 local ice = Color3.fromRGB(187, 246, 255)
 local rng = Random.new()
-local moonCracks = setmetatable({} :: { [Model]: { Geometry.Bolt } }, { __mode = "k" })
 local pulseInfo = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 
 local function modelOf(name: string): (Model, Part)
@@ -183,70 +182,7 @@ function Space.collect(model: Model, target: BasePart?, kind: Types.ResourceKind
 	collect(model, target, if kind == "star" then gold else pink)
 end
 
-function Space.moonNode(): Model
-	local model, root = modelOf("MoonNode")
-	local count = if Motion.isReduced() then 3 else 6
-	for i = 1, count do
-		local a = i * 2.4
-		local r = if i == 1 then 0 else 1.6
-		local index = 1 + (i % 3)
-		local rock = Fx.part(
-			"LunarBasalt",
-			Vector3.new(2 + index * 0.59, 1.5 + index * 0.35, 2.45 + index * 0.28),
-			CFrame.new(math.cos(a) * r, 0.76 + index * 0.39, math.sin(a) * r)
-				* CFrame.Angles(a * 0.27, a, 0.3 + a * 0.08),
-			Color3.fromRGB(54 + index * 15, 61 + index * 11, 96 + index * 12),
-			0
-		)
-		rock.Material = Enum.Material.Slate
-		rock.Parent = root
-	end
-	local cracks: { Geometry.Bolt } = {}
-	local palette = ColorSequence.new(cyan, Color3.fromRGB(132, 119, 255))
-	for i = 1, count do
-		local a = i * math.pi * 2 / count
-		local bolt = Geometry.bolt(root, palette, 3, 0.13)
-		Geometry.strike(
-			bolt,
-			Vector3.new(math.cos(a) * 1.3, 3.06, math.sin(a) * 1.3),
-			Vector3.new(math.cos(a + 0.6) * 2.55, 0.91, math.sin(a + 0.6) * 2.55),
-			0.39,
-			rng
-		)
-		for _, beam in bolt.strokes do
-			beam.Enabled = i <= 2
-		end
-		cracks[i] = bolt
-	end
-	moonCracks[model] = cracks
-	return model
-end
-
-function Space.mineHit(node: Model, hpFraction: number)
-	local primary = node.PrimaryPart
-	if not primary then
-		return
-	end
-	local hp = math.clamp(hpFraction, 0, 1)
-	local cracks = moonCracks[node]
-	if cracks then
-		for i, bolt in cracks do
-			for _, beam in bolt.strokes do
-				beam.Enabled = i <= math.ceil(2 + (1 - hp) * (#cracks - 2))
-				beam.Width0 = 0.11 + (1 - hp) * 0.13
-			end
-		end
-	end
-	if Cosmos.near(primary.Position, 95) then
-		local impact = Fx.pivot("MiningSparks", primary.CFrame * CFrame.new(0, 2.1, 0), Workspace)
-		Cosmos.sparks(impact, ColorSequence.new(ice, cyan), 11, 12 + (1 - hp) * 6, 0.68)
-		local flash = Fx.light(impact, cyan, 10, 2.6)
-		Fx.tween(flash, TweenInfo.new(0.22), { Brightness = 0 })
-		Debris:AddItem(impact, 0.95)
-	end
-end
-
-function Space.mineBreak(node: Model)
+function Space.mineBreak(node: PVInstance)
 	local position = node:GetPivot().Position
 	if not Cosmos.near(position, 120) then
 		return

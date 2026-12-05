@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 local BigNum = require(Shared.Util.BigNum)
+local UpgradeBoards = require(script.Parent.UpgradeBoards)
 local Gui = require(script.Parent.Components.Gui)
 local Counter = require(script.Parent.Components.Counter)
 local Scope = require(script.Parent.Scope)
@@ -191,7 +192,7 @@ function HudWallet.mount(root: Frame, scope: Scope.Scope): Render
 				elseif pinned ~= nil then pinned
 				else BigNum.gt(amount, zero)
 					or (zone ~= nil and data.zones[zone] == true)
-					or (id == "shards" and data.ascensions > 0)
+					or (id == "shards" and UpgradeBoards.rebirthUnlocked(data))
 					or (id == "aether" and data.transcendences > 0)
 			if show then
 				row.set(amount, not row.panel.Visible or data.settings.reducedEffects)

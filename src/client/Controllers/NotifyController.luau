@@ -32,7 +32,6 @@ type Notification = {
 	color: Color3?,
 	titleAnnouncement: TitleAnnouncement?,
 }
-type Ascension = { ascensions: number, tier: number, shards: Types.BigNum }
 type Purchase = { id: string }
 type Transcendence = { transcendences: number, aether: Types.BigNum }
 type ActivityGain = { currency: Types.CurrencyId, amount: Types.BigNum, position: Vector3? }
@@ -162,19 +161,19 @@ function Notify.start()
 	scope.add(Net.event("ActivityGain").OnClientEvent:Connect(function(payload: ActivityGain)
 		pickedUp(payload.amount, payload.currency, payload.position)
 	end))
-	scope.add(Net.event("Ascended").OnClientEvent:Connect(function(payload: Ascension)
+	scope.add(Net.event("Ascended").OnClientEvent:Connect(function(payload: Types.AscensionResult)
 		local tier = Theme.tier(payload.tier)
 		announce(
 			"ASCENDED",
-			tier.name .. " Essence   •   +" .. BigNum.format(payload.shards) .. " Shards",
+			"x" .. BigNum.format(payload.multiplier) .. " permanent Essence boost",
 			tier.color,
 			isReduced()
 		)
 	end))
 	scope.add(Net.event("Rebirthed").OnClientEvent:Connect(function(payload: Types.RebirthResult)
 		announce(
-			"REBORN",
-			`x{BigNum.format(payload.multiplier)} Essence until Ascension`,
+			"REBIRTH x " .. BigNum.format(payload.count),
+			"+" .. BigNum.format(payload.points) .. " Rebirth Points",
 			Config.Rebirth.accent,
 			isReduced()
 		)

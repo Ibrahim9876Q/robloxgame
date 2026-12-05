@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local Mesh = script.Parent.Parent.Mesh
 local BakedMesh = require(Mesh.BakedMesh)
 local vfx = Mesh.Data.vfx
+local phase15 = Mesh.Data.phase15
 
 local BlenderVfx = {}
 export type Asset =
@@ -19,6 +20,9 @@ export type Asset =
 	| "tree_ribbon"
 	| "shockwave"
 	| "burst_shard"
+	| "rune_swirl"
+	| "rune_glyph"
+	| "moon_ore"
 	| "title_nebula_sovereign_hero"
 	| "title_nebula_sovereign_detail"
 	| "title_starfall_oracle_hero"
@@ -71,6 +75,15 @@ local load: { [Asset]: () -> BakedMesh.Data } = {
 	end,
 	burst_shard = function()
 		return require(vfx.burst_shard)
+	end,
+	rune_swirl = function()
+		return require(phase15.rune_swirl)
+	end,
+	rune_glyph = function()
+		return require(phase15.rune_glyph)
+	end,
+	moon_ore = function()
+		return require(phase15.moon_ore)
 	end,
 	title_nebula_sovereign_hero = function()
 		return require(vfx.title_nebula_sovereign_hero)

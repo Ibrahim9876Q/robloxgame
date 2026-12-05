@@ -34,6 +34,10 @@
   and when a waiting agent will continue; `stop <n>` cancels it.
 - Run `wait` in the background and review each agent's diff before committing; Codex output is
   a draft until checked against AGENTS.md.
+- Keep agent usage low: write briefs from `~/.codex-fleet/prompts/_template.md` (exact file lists,
+  point at `docs/MAP.md`, 5-line report), use `-New` for each new task instead of continuing long
+  threads, default to `medium`/`high`, and don't make every agent read the whole PHASE doc, notes and
+  screenshots. `fleet.json` caps tool output (6000) and compacts history at 150k tokens.
 
 ## Skills to reach for
 

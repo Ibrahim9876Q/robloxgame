@@ -11,6 +11,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Shop = require(Shared.Config.Shop)
 local Types = require(Shared.Types)
 local BigNum = require(Shared.Util.BigNum)
+local ProgressFraction = require(Shared.Util.ProgressFraction)
 local Gui = require(script.Parent.Components.Gui)
 local Scope = require(script.Parent.Scope)
 local Theme = require(script.Parent.Theme)
@@ -76,7 +77,7 @@ function HudStatus.progress(root: Frame, fill: Frame, player: Player): Draw
 	return function(state)
 		local progress = state.data.essenceThisAscension
 		local requirement = state.stats.ascendRequirement
-		local fraction = Theme.fraction(progress, requirement, true)
+		local fraction = ProgressFraction.ascension(progress, requirement)
 		heading.Text = string.format(
 			"Progress to Ascension %d: %.2f%%",
 			state.data.ascensions + 1,

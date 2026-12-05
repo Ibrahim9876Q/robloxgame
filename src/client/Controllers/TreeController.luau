@@ -299,6 +299,7 @@ function Tree.start()
 			local zone: Types.ZoneId = zoneId :: Types.ZoneId
 			local candidate = if folder then folder:FindFirstChild(treeId) else nil
 			local court: Court? = courts[treeId]
+			local unlocked = state ~= nil and state.data.zones[zone] == true
 			local distance = if position
 					and candidate
 					and candidate:IsA("BasePart")
@@ -306,7 +307,12 @@ function Tree.start()
 				else math.huge
 			local margin = if candidate and candidate:IsA("BasePart") then candidate.Size.Z else 0
 			if
-				court and (court.anchor ~= candidate or distance > Budget.DESTROY_RANGE + margin)
+				court
+				and (
+					not unlocked
+					or court.anchor ~= candidate
+					or distance > Budget.DESTROY_RANGE + margin
+				)
 			then
 				court.folder:Destroy()
 				courts[treeId] = nil
@@ -314,6 +320,7 @@ function Tree.start()
 			end
 			if
 				not court
+				and unlocked
 				and candidate
 				and candidate:IsA("BasePart")
 				and distance <= Budget.ENABLE_RANGE + margin

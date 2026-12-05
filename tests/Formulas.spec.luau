@@ -30,7 +30,6 @@ local B = (Modules.BigNum :: unknown) :: {
 local F = (Modules.Formulas :: unknown) :: {
 	upgradeCost: (Upgrade, number) -> Big,
 	maxAffordable: (Upgrade, number, Big) -> (number, Big),
-	shardGain: (Profile, number?) -> Big,
 	aetherGain: (Profile, number?) -> Big,
 	essenceTier: (number) -> number,
 	ascendRequirement: (number, number?) -> Big,
@@ -40,8 +39,6 @@ local C = (Modules.Config :: unknown) :: {
 	Upgrades: { Upgrade },
 	EssenceTiers: { { index: number, ascensionsRequired: number } },
 	ASCEND_REQUIREMENT: number,
-	ASCEND_SHARD_DIVISOR: number,
-	ASCEND_SHARD_EXPONENT: number,
 	TRANSCEND_ESSENCE_REQUIREMENT: number,
 	TRANSCEND_MIN_ASCENSIONS: number,
 	OFFLINE_CAP_SECONDS: number,
@@ -129,17 +126,7 @@ local data: Profile = {
 	essenceThisAscension = B.new(0),
 	zones = { pale_hollow = true },
 }
-close(F.shardGain(data), B.new(0))
-data.essenceThisAscension = B.new(C.ASCEND_REQUIREMENT)
-local thresholdShards =
-	math.floor((C.ASCEND_REQUIREMENT / C.ASCEND_SHARD_DIVISOR) ^ C.ASCEND_SHARD_EXPONENT)
-close(F.shardGain(data, 2.5), B.new(thresholdShards * 2.5))
 data.essenceThisAscension = B.fromParts(1, 405)
-local hugeShardLog = (405 - math.log10(C.ASCEND_SHARD_DIVISOR)) * C.ASCEND_SHARD_EXPONENT
-assert(
-	math.abs(B.log10(F.shardGain(data)) - hugeShardLog) < 1e-10,
-	"Shard rewards should support Essence past 1e308"
-)
 close(F.aetherGain(data), B.new(0))
 data.ascensions = C.TRANSCEND_MIN_ASCENSIONS
 data.essenceThisAscension = B.new(C.TRANSCEND_ESSENCE_REQUIREMENT * 0.99)

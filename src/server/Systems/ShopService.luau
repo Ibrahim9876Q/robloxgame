@@ -11,10 +11,10 @@ local Shop = require(Shared.Config.Shop)
 local Stats = require(Shared.Stats)
 local Types = require(Shared.Types)
 local DataService = require(script.Parent.DataService)
+local ShopEligibility = require(script.Parent.ShopEligibility)
 local ShopPasses = require(script.Parent.ShopPasses)
 local StateService = require(script.Parent.StateService)
 local ESSENCE: Types.CurrencyId = "essence"
-local PAID_LUCK_COUNTER = assert(Shop.LuckSurge.paidSecondsCounter, "Missing paid Luck Surge timer")
 
 type Receipt = { PlayerId: number, ProductId: number, PurchaseId: string, CurrencySpent: number }
 type Action = "prompt" | "spend" | "pin"
@@ -110,8 +110,41 @@ local function mirrorSurges(player: Player, data: Types.PlayerData, now: number)
 	return changed
 end
 
-local function extend(data: Types.PlayerData, surge: Shop.Surge, now: number)
-	data.counters[surge.counter] = math.max(data.counters[surge.counter] or 0, now) + surge.duration
+type AscensionResult = { ascensions: number, tier: number, multiplier: number }
+
+local function grantOffer(
+	data: Types.PlayerData,
+	offer: Shop.Offer,
+	now: number,
+	paid: boolean
+): (Types.BigNum?, AscensionResult?)
+	local reward = offer.reward
+	if reward.kind == "surge" then
+		local surge = reward.surge
+		local paidCounter = surge.paidSecondsCounter
+		if paid and paidCounter then
+			data.counters[paidCounter] = (data.counters[paidCounter] or 0) + surge.duration
+		else
+			data.counters[surge.counter] = math.max(data.counters[surge.counter] or 0, now)
+				+ surge.duration
+		end
+	elseif reward.kind == "ascend" then
+		return nil, Formulas.applyAscension(data, Stats.compute(data, now))
+	else
+		local essence = Formulas.shopEssence(data, Stats.compute(data, now), reward.seconds)
+		data.currencies[ESSENCE] = BigNum.add(data.currencies[ESSENCE], essence)
+		data.essenceThisAscension = BigNum.add(data.essenceThisAscension, essence)
+		data.essenceLifetime = BigNum.add(data.essenceLifetime, essence)
+		return essence, nil
+	end
+	return nil, nil
+end
+
+local function publishAscension(player: Player, ascension: AscensionResult?)
+	if ascension then
+		StateService.progressReset:Fire(player, "ascend")
+		Net.event("Ascended"):FireClient(player, ascension)
+	end
 end
 
 local function processReceipt(receipt: Receipt): Enum.ProductPurchaseDecision
@@ -127,31 +160,28 @@ local function processReceipt(receipt: Receipt): Enum.ProductPurchaseDecision
 	local id = receipt.PurchaseId
 	if data.purchases[id] == nil then
 		local product = productsById[receipt.ProductId]
-		local stats = StateService.getStats(player)
-		if
-			not product
-			or not stats
-			or id == ""
-			or not ProfileSchema.isWhole(receipt.CurrencySpent)
-		then
+		if not product or id == "" or not ProfileSchema.isWhole(receipt.CurrencySpent) then
 			return pending
 		end
 		local tokens = product.tokens
+		local offer = offers[product.key]
 		local now = os.time()
-		local ascended = product.key == "skipAscension"
-		local luckSurge = product.key == "luckSurge"
-		if not tokens and not ascended and not luckSurge then
+		if not tokens and not offer then
 			return pending
 		end
-		local shards: Types.BigNum? = nil
+		local ascension: AscensionResult? = nil
 		StateService.mutate(player, function(profile)
 			if tokens then
 				profile.tokens += tokens
-			elseif ascended then
-				shards = Formulas.applyShopAscension(profile, stats)
-			elseif luckSurge then
-				profile.counters[PAID_LUCK_COUNTER] = (profile.counters[PAID_LUCK_COUNTER] or 0)
-					+ Shop.LuckSurge.duration
+			elseif offer then
+				local _, result = grantOffer(profile, offer, now, true)
+				ascension = result
+			end
+			if product.key == Shop.Bundle.key then
+				for _, key in Shop.Bundle.perks do
+					profile.counters[Shop.perkCounter(key)] = 1
+				end
+				profile.counters[Shop.Bundle.claimCounter] = 1
 			end
 			profile.purchases[id] = now
 			profile.robuxSpent += receipt.CurrencySpent
@@ -159,14 +189,10 @@ local function processReceipt(receipt: Receipt): Enum.ProductPurchaseDecision
 		if data.purchases[id] == nil then
 			return pending
 		end
-		if shards then
-			StateService.progressReset:Fire(player, "ascend")
-			Net.event("Ascended"):FireClient(player, {
-				ascensions = data.ascensions,
-				tier = Formulas.essenceTier(data.ascensions),
-				shards = shards,
-			})
+		if product.key == Shop.Bundle.key then
+			ShopPasses.sync(player)
 		end
+		publishAscension(player, ascension)
 		mirrorSurges(player, data, now)
 	end
 	if DataService.saveReceipt(player, id) then
@@ -180,16 +206,35 @@ local function prompt(player: Player, key: unknown, ...: unknown)
 		return
 	end
 	local product, pass = products[key], passes[key]
-	if (not product and not pass) or not StateService.get(player) then
+	local data = StateService.get(player)
+	if (not product and not pass) or not data then
 		return
 	end
-	local id = if product then product.id else pass.id
+	local offer = offers[key]
+	if
+		((offer and offer.changesRuneOdds) or (pass and pass.changesRuneOdds))
+		and not ShopEligibility.allowsRuneOdds(player)
+	then
+		notify(player, "Rune Luck purchases are unavailable.", "info")
+		return
+	end
+	local id = if product then product.id elseif pass then pass.id else nil
 	if not id then
 		notify(player, "Coming soon", "info")
 		return
 	end
+	if key == Shop.Bundle.key then
+		local endsAt = Shop.Bundle.endsAt
+		if data.counters[Shop.Bundle.claimCounter] == 1 or (endsAt and os.time() >= endsAt) then
+			notify(player, "This bundle is unavailable.", "info")
+			return
+		end
+	end
 	if pass and ShopPasses.owns(player, pass.key) then
 		notify(player, "You already own this pass.", "info")
+		return
+	end
+	if pass and not ShopPasses.beginPrompt(player, pass) then
 		return
 	end
 	local ok = pcall(function()
@@ -199,8 +244,13 @@ local function prompt(player: Player, key: unknown, ...: unknown)
 			MarketplaceService:PromptGamePassPurchase(player, id)
 		end
 	end)
-	if not ok and player.Parent == Players then
-		notify(player, "Could not open the purchase prompt. Try again.", "error")
+	if not ok then
+		if pass then
+			ShopPasses.cancelPrompt(player, pass)
+		end
+		if player.Parent == Players then
+			notify(player, "Could not open the purchase prompt. Try again.", "error")
+		end
 	end
 end
 
@@ -208,36 +258,64 @@ local function spend(player: Player, key: unknown, ...: unknown)
 	if not allow(player, "spend") or type(key) ~= "string" or select("#", ...) ~= 0 then
 		return
 	end
-	local offer, data = offers[key], StateService.get(player)
-	if not offer or not data then
+	local offer, pass, data = offers[key], passes[key], StateService.get(player)
+	local cost = if offer then offer.cost elseif pass then pass.price else nil
+	if not cost or not data then
 		return
 	end
-	if data.tokens < offer.cost then
+	if
+		((offer and offer.changesRuneOdds) or (pass and pass.changesRuneOdds))
+		and not ShopEligibility.allowsRuneOdds(player)
+	then
+		notify(player, "Rune Luck purchases are unavailable.", "info")
+		return
+	end
+	if pass then
+		if not ShopPasses.ready(player, pass) then
+			notify(player, "Still checking your pass ownership. Try again shortly.", "info")
+			return
+		end
+		if ShopPasses.owns(player, key) then
+			notify(player, "You already own this perk.", "info")
+			return
+		end
+	end
+	if data.tokens < cost then
 		notify(player, "You need more Star Tokens.", "error")
 		return
 	end
 	local now = os.time()
-	local seconds = offer.essenceSeconds
-	local essence = if seconds
-		then Formulas.shopEssence(data, Stats.compute(data, now), seconds)
-		else nil
+	local essence: Types.BigNum? = nil
+	local ascension: AscensionResult? = nil
+	local purchased = false
 	StateService.mutate(player, function(profile)
-		profile.tokens -= offer.cost
-		local surge = offer.surge
-		if surge then
-			extend(profile, surge, now)
-		elseif essence then
-			profile.currencies[ESSENCE] = BigNum.add(profile.currencies[ESSENCE], essence)
-			profile.essenceThisAscension = BigNum.add(profile.essenceThisAscension, essence)
-			profile.essenceLifetime = BigNum.add(profile.essenceLifetime, essence)
+		profile.tokens -= cost
+		if offer then
+			essence, ascension = grantOffer(profile, offer, now, false)
+		elseif pass then
+			profile.counters[Shop.perkCounter(key)] = 1
 		end
+		purchased = true
 	end)
+	if not purchased then
+		return
+	end
+	if pass then
+		ShopPasses.sync(player)
+		notify(player, pass.name .. " unlocked.", "success")
+		return
+	end
+	publishAscension(player, ascension)
 	mirrorSurges(player, data, now)
-	notify(
-		player,
-		if essence then "+" .. BigNum.format(essence) .. " Essence" else offer.name .. " activated.",
-		"success"
-	)
+	if offer and not ascension then
+		notify(
+			player,
+			if essence
+				then "+" .. BigNum.format(essence) .. " Essence"
+				else offer.name .. " activated.",
+			"success"
+		)
+	end
 end
 
 local function pinCurrency(player: Player, id: unknown, pinned: unknown, ...: unknown)
@@ -288,11 +366,13 @@ function ShopService.init()
 		local data = StateService.get(player)
 		if data then
 			ShopPasses.attach(player)
+			ShopEligibility.attach(player)
 			tickTokensAndSurges(player, data, os.time())
 		end
 	end)
 	local leaving = StateService.removing:Connect(function(player)
 		ShopPasses.remove(player)
+		ShopEligibility.remove(player)
 		lastUse[player] = nil
 	end)
 	table.insert(
@@ -314,7 +394,9 @@ end
 function ShopService.start()
 	while not stopped do
 		task.wait(1)
-		ShopPasses.tick(os.clock())
+		local clock = os.clock()
+		ShopPasses.tick(clock)
+		ShopEligibility.tick(clock)
 		local now = os.time()
 		for _, player in Players:GetPlayers() do
 			local data = StateService.get(player)

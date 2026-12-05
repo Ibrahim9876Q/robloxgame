@@ -13,12 +13,13 @@ export type PageId =
 	| "titles"
 	| "stats"
 	| "tree"
-	| "classes"
 	| "teleport"
 	| "settings"
 	| "upgrades"
 	| "galaxy"
 	| "rebirth"
+	| "ascension"
+export type RouteId = PageId | "classes" | "rebirthUpgrades"
 export type Page = {
 	id: PageId,
 	title: string,
@@ -30,10 +31,9 @@ export type Page = {
 local pages: { Page } = {
 	{ id = "shop", title = "Shop", accent = Kit.colors.shop, caption = "SHOP" },
 	{ id = "runes", title = "Runes", accent = Kit.colors.runes, caption = "RUNES" },
-	{ id = "titles", title = "Titles", accent = Kit.colors.titles, caption = "TITLES" },
+	{ id = "titles", title = "Titles & Classes", accent = Kit.colors.titles, caption = "AURAS" },
 	{ id = "stats", title = "Stats", accent = Kit.colors.stats, caption = "STATS" },
 	{ id = "tree", title = "Skill Tree", accent = Kit.colors.tree, caption = "TREE" },
-	{ id = "classes", title = "Classes", accent = Kit.colors.classes, caption = "CLASSES" },
 	{ id = "teleport", title = "Teleport", accent = Kit.colors.teleport, caption = "TELEPORT" },
 	{ id = "settings", title = "Settings", accent = Kit.colors.settings, caption = "SETTINGS" },
 }
@@ -41,6 +41,7 @@ local byId: { [PageId]: Page } = {
 	upgrades = { id = "upgrades", title = "Upgrades", accent = Kit.colors.upgrades },
 	galaxy = { id = "galaxy", title = "Galaxy", accent = Kit.colors.galaxy, zone = "starfall_isle" },
 	rebirth = { id = "rebirth", title = "Rebirth", accent = Config.Rebirth.accent },
+	ascension = { id = "ascension", title = "Ascension", accent = Kit.colors.shards },
 }
 for _, page in pages do
 	byId[page.id] = page
@@ -49,6 +50,6 @@ end
 return {
 	pages = pages,
 	byId = byId,
-	open = Signal.new() :: Signal.Signal<PageId>,
+	open = Signal.new() :: Signal.Signal<RouteId>,
 	changed = Signal.new() :: Signal.Signal<PageId?>,
 }

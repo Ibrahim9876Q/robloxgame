@@ -2,7 +2,6 @@
 local BigNum = require(script.Parent.Util.BigNum)
 local Config = require(script.Parent.Config)
 local Achievements = require(script.Parent.Config.Achievements)
-local Shop = require(script.Parent.Config.Shop)
 local Progression = require(script.Parent.ProgressionFormulas)
 local RuneFormulas = require(script.Parent.RuneFormulas)
 local Stats = require(script.Parent.Stats)
@@ -11,9 +10,14 @@ local Types = require(script.Parent.Types)
 
 local Formulas = {
 	ascendRequirement = Progression.ascendRequirement,
-	rebirthMultiplier = Progression.rebirthMultiplier,
+	rebirthCost = Progression.rebirthCost,
+	rebirthRequirement = Progression.rebirthRequirement,
+	rebirthCount = Progression.rebirthCount,
+	rebirthPointGain = Progression.rebirthPointGain,
 	applyRebirth = Progression.applyRebirth,
-	shardGain = Progression.shardGain,
+	ascensionMultiplier = Progression.ascensionMultiplier,
+	applyAscension = Progression.applyAscension,
+	applyTranscendence = Progression.applyTranscendence,
 	aetherGain = Progression.aetherGain,
 	essenceTier = Progression.essenceTier,
 	galaxyTotalLevel = Progression.galaxyTotalLevel,
@@ -28,18 +32,10 @@ local ZERO = BigNum.zero()
 local ONE = BigNum.one()
 local MAX_FINITE_NUMBER = 1.7976931348623157e308
 local TITLE_RANDOM_RADIX = 2 ^ 26
-local ESSENCE: Types.CurrencyId = "essence"
-local SHARDS: Types.CurrencyId = "shards"
-local SHARD_MULT: Types.StatId = "shardMult"
 
 local function growthPower(growth: number, levels: number): Types.BigNum
 	local power = growth ^ levels
 	return if power < math.huge then BigNum.new(power) else BigNum.powNum(growth, levels)
-end
-
-function Formulas.rebirthRequirement(rebirths: number): Types.BigNum
-	local rebirth = Config.Rebirth
-	return BigNum.mulNum(growthPower(rebirth.requirementGrowth, rebirths), rebirth.baseRequirement)
 end
 
 function Formulas.upgradeCost(def: Types.UpgradeDef, level: number): Types.BigNum
@@ -316,33 +312,6 @@ function Formulas.shopEssence(
 	return estimatedEssence(data, stats, seconds, 1)
 end
 
-function Formulas.applyShopAscension(
-	data: Types.PlayerData,
-	stats: Types.DerivedStats
-): Types.BigNum
-	local shards = stats.shardGain
-	if not stats.canAscend then
-		data.essenceThisAscension = stats.ascendRequirement
-		shards = Progression.shardGain(data, stats.multipliers[SHARD_MULT])
-	end
-	data.currencies[SHARDS] = BigNum.add(data.currencies[SHARDS], shards)
-	data.currencies[ESSENCE] = BigNum.zero()
-	data.essenceThisAscension = BigNum.zero()
-	data.rebirths = 0
-	data.ascensions += 1
-	if not stats.keepEssenceUpgrades then
-		for _, def in Config.Upgrades do
-			if
-				def.board == "essence"
-				and not (stats.keepSpawnUpgrades and Shop.SKIP_ASCENSION_KEEP_UPGRADES[def.id])
-			then
-				data.upgrades[def.id] = nil
-			end
-		end
-	end
-	return shards
-end
-
 function Formulas.achievementProgress(
 	data: Types.PlayerData,
 	id: Achievements.AchievementId
@@ -352,8 +321,7 @@ function Formulas.achievementProgress(
 	elseif id == "runesOpened" then
 		return BigNum.new(data.runesOpenedTotal)
 	elseif id == "ascensions" then
-		local delta = math.max(0, data.ascensions - (data.counters.ascensionsTracked or 0))
-		return BigNum.new((data.counters.ascensionsLifetime or 0) + delta)
+		return BigNum.new(Progression.lifetimeAscensions(data))
 	elseif id == "rebirths" then
 		return BigNum.new(data.rebirthsLifetime)
 	elseif id == "titlesRolled" then

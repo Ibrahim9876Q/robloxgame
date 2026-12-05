@@ -10,6 +10,11 @@ local Space = {
 	MIN_STAR_INTERVAL = 0.15,
 	BASE_STAR_CAPACITY = 18,
 	MAX_STAR_CAPACITY = 150,
+	STAR_CHAIN_WINDOW = 5,
+	STAR_CHAIN_STEP_DISTANCE = 12,
+	STAR_CHAIN_BONUS_AT = 3,
+	STAR_CHAIN_MAX = 6,
+	STAR_CHAIN_STEP_BONUS = 0.25,
 
 	-- Galaxy Core: feeding converts stardust to xp (xp = stardust * galaxyFeedMult). Each level
 	-- needs xpBase * xpGrowth^level. At maxLevel the stage can Evolve: level -> 0, stage + 1,
@@ -23,11 +28,13 @@ local Space = {
 	}),
 	GALAXY_ESSENCE_BONUS_PER_LEVEL = 0.05, -- multiplier = 1 + this * total galaxy level
 
-	-- Lunar Crater: moon rock nodes respawn per player
+	-- Lunar Crater: collect one load per node and walk it to the refinery.
 	MOON_NODE_COUNT = 10,
-	MOON_NODE_HP = 6, -- hits
 	MOON_NODE_RESPAWN = 12, -- seconds
-	BASE_MOONSTONE_PER_HIT = 1,
+	MOON_CARRY_CAPACITY = 4,
+	MOON_REFINE_RANGE = 10,
+	MOON_ORE_GRADE = 3,
+	BASE_MOONSTONE_PER_HIT = 1, -- stable input to the existing upgrade stat
 	BASE_MINE_INTERVAL = 0.35,
 	MIN_MINE_INTERVAL = 0.12,
 	MINE_RANGE = 10, -- studs from node centre
@@ -44,6 +51,9 @@ local Space = {
 	COMET_LIFETIME = 15,
 	COMET_CLAIM_RANGE = 12,
 	BASE_COMET_VALUE = 25,
+	COMET_STABILIZE_TIME = 1.25,
+	COMET_HOT_WINDOW = 6,
+	COMET_HOT_MULTIPLIER = 2,
 
 	-- Solar Array: stand in the focus (Workspace.World.Pads/SolarFocus) to charge
 	BASE_SOLAR_PER_SECOND = 3,

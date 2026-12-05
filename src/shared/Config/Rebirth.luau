@@ -3,7 +3,10 @@ local Types = require(script.Parent.Parent.Types)
 
 local resetCurrencies = table.freeze({ essence = true } :: { [Types.CurrencyId]: boolean })
 local resetUpgradeBoards = table.freeze({ essence = true } :: { [Types.UpgradeBoardId]: boolean })
-local keepCurrencies: { Types.CurrencyId } = {
+local keptSpawnUpgrades =
+	table.freeze({ ess_spawn = true, ess_bulk = true } :: { [string]: boolean })
+type ResetFields = { essenceThisAscension: boolean?, rebirths: boolean?, ascensions: boolean? }
+local keepCurrencies = table.freeze({
 	"shards",
 	"energy",
 	"runeDust",
@@ -16,51 +19,104 @@ local keepCurrencies: { Types.CurrencyId } = {
 	"voidMatter",
 	"starlight",
 	"quasarCores",
-}
-local keepUpgradeBoards: { Types.UpgradeBoardId } = { "ascension", "energy", "rune", "transcend" }
+} :: { Types.CurrencyId })
+local keepUpgradeBoards =
+	table.freeze({ "ascension", "energy", "rune", "transcend" } :: { Types.UpgradeBoardId })
+local keepProfileFields = table.freeze({
+	"schemaVersion",
+	"essenceLifetime",
+	"ascensions",
+	"transcendences",
+	"rebirthsLifetime",
+	"zones",
+	"runes",
+	"runesOpenedTotal",
+	"titles",
+	"equippedTitle",
+	"titleRolls",
+	"settings",
+	"lastOnline",
+	"playTime",
+	"trees",
+	"galaxy",
+	"classId",
+	"classes",
+	"counters",
+	"runeAltars",
+	"bestTitleRank",
+	"tokens",
+	"tokenTick",
+	"achievements",
+	"pinnedCurrencies",
+	"purchases",
+	"robuxSpent",
+	"offlineEssencePending",
+})
+local keepRebirthFields = table.clone(keepProfileFields)
+table.insert(keepRebirthFields, "essenceThisAscension")
+local keepTranscendenceFields = table.clone(keepProfileFields)
+table.remove(keepTranscendenceFields, table.find(keepTranscendenceFields, "ascensions"))
+local keepTranscendenceCurrencies = table.clone(keepCurrencies)
+table.remove(keepTranscendenceCurrencies, table.find(keepTranscendenceCurrencies, "energy"))
+local keepTranscendenceBoards = table.clone(keepUpgradeBoards)
+table.remove(keepTranscendenceBoards, table.find(keepTranscendenceBoards, "energy"))
 
 return table.freeze({
 	baseRequirement = 1e6,
-	requirementGrowth = 5,
-	bonusPerRebirth = 1.5,
+	introCount = 100,
+	quadraticCost = 1_000,
+	lateCostStart = 100_000,
+	lateCostBase = 1e12,
+	lateCostGrowth = 1.00003,
+	pointsPerRebirth = 1,
+	legacyActiveRebirthPoints = 1,
+	maxCount = 2 ^ 53 - 1,
 	requestInterval = 0.6,
 	accent = Color3.fromRGB(116, 236, 182),
 	reset = table.freeze({
 		currencies = resetCurrencies,
 		upgradeBoards = resetUpgradeBoards,
+		profileFields = table.freeze({} :: ResetFields),
 	}),
 	keep = table.freeze({
-		currencies = table.freeze(keepCurrencies),
-		upgradeBoards = table.freeze(keepUpgradeBoards),
-		profileFields = table.freeze({
-			"schemaVersion",
-			"essenceThisAscension",
-			"essenceLifetime",
-			"ascensions",
-			"transcendences",
-			"zones",
-			"runes",
-			"runesOpenedTotal",
-			"titles",
-			"equippedTitle",
-			"titleRolls",
-			"settings",
-			"lastOnline",
-			"playTime",
-			"trees",
-			"galaxy",
-			"classId",
-			"classes",
-			"counters",
-			"runeAltars",
-			"bestTitleRank",
-			"tokens",
-			"tokenTick",
-			"achievements",
-			"pinnedCurrencies",
-			"purchases",
-			"robuxSpent",
-			"offlineEssencePending",
+		currencies = keepCurrencies,
+		upgradeBoards = keepUpgradeBoards,
+		profileFields = table.freeze(keepRebirthFields),
+	}),
+	ascension = table.freeze({
+		bonusPerAscension = 1.5,
+		keepSpawnUpgrades = keptSpawnUpgrades,
+		reset = table.freeze({
+			currencies = resetCurrencies,
+			upgradeBoards = resetUpgradeBoards,
+			profileFields = table.freeze(
+				{ essenceThisAscension = true, rebirths = true } :: ResetFields
+			),
+		}),
+		keep = table.freeze({
+			currencies = keepCurrencies,
+			upgradeBoards = keepUpgradeBoards,
+			profileFields = keepProfileFields,
+		}),
+	}),
+	transcendence = table.freeze({
+		reset = table.freeze({
+			currencies = table.freeze(
+				{ essence = true, energy = true } :: { [Types.CurrencyId]: boolean }
+			),
+			upgradeBoards = table.freeze(
+				{ essence = true, energy = true } :: { [Types.UpgradeBoardId]: boolean }
+			),
+			profileFields = table.freeze({
+				essenceThisAscension = true,
+				rebirths = true,
+				ascensions = true,
+			} :: ResetFields),
+		}),
+		keep = table.freeze({
+			currencies = table.freeze(keepTranscendenceCurrencies),
+			upgradeBoards = table.freeze(keepTranscendenceBoards),
+			profileFields = table.freeze(keepTranscendenceFields),
 		}),
 	}),
 })

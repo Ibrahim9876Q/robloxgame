@@ -5,7 +5,6 @@ local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
-local ProfileSchema = require(Shared.ProfileSchema)
 local Types = require(Shared.Types)
 local StateService = require(script.Parent.StateService)
 
@@ -25,14 +24,18 @@ local function request(player: Player, ...: unknown)
 		return
 	end
 
-	local data = StateService.get(player)
-	if not data or not ProfileSchema.isWhole(data.rebirthsLifetime + 1) then
+	local stats = StateService.getStats(player)
+	if not stats then
 		return
 	end
-	local requirement = Formulas.rebirthRequirement(data.rebirths)
-	if not StateService.canAfford(player, "essence", requirement) then
+	local count, points = stats.rebirthCount, stats.rebirthPointGain
+	if count == 0 then
+		local data = StateService.get(player)
+		local text = if data and data.rebirthsLifetime >= Config.Rebirth.maxCount
+			then "You have reached the Rebirth limit."
+			else `Hold {BigNum.format(stats.rebirthRequirement)} Essence to Rebirth.`
 		Net.event("Notify"):FireClient(player, {
-			text = `Hold {BigNum.format(requirement)} Essence to Rebirth.`,
+			text = text,
 			kind = "error",
 		})
 		return
@@ -40,10 +43,12 @@ local function request(player: Player, ...: unknown)
 
 	local result: Types.RebirthResult? = nil
 	StateService.mutate(player, function(profile)
-		Formulas.applyRebirth(profile)
+		Formulas.applyRebirth(profile, count, points)
 		result = {
+			count = count,
 			rebirths = profile.rebirths,
-			multiplier = Formulas.rebirthMultiplier(profile.rebirths),
+			rebirthsLifetime = profile.rebirthsLifetime,
+			points = points,
 		}
 	end)
 	if result then

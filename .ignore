@@ -1,0 +1,19 @@
+# Search ignore for ripgrep-based tools (Codex agents, Claude). Not a git ignore.
+# Generated Blender mesh data: huge single-line blobs that flood an agent's context on any match.
+src/shared/Mesh/WorldData/
+src/shared/Mesh/Data/
+src/server/World/MapMesh/Data/
+src/server/Mesh/
+# Build output, source art, screenshots and references (binary or very large).
+build/
+assets/
+Packages/
+sourcemap.json
+*.rbxl
+*.rbxlx
+*.blend
+*.blend1
+*.fbx
+*.png
+*.webp
+*.jpg

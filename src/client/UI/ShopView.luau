@@ -1,327 +1,372 @@
 --!strict
--- Refs 04–05 and capture-03, measured at 1920×1080 equivalent:
--- window ~936×586, header ~850×64, close ~62 square, body ~930×493.
--- Body RGB (12, 4, 6), rim RGB (93, 47, 57), 2 px stroke and 3 px radius.
--- Header magenta samples top (251, 149, 199), middle (199, 44, 78), bottom
--- (143, 26, 34). Kit supplies the diagonal stripes, sparkle, and opening tween.
--- Info strip ~635×33 green (11, 11, 0)→(39, 60, 27), balance ~256×61,
--- orange "+" ~38×38, 1–2 px borders, 28 px balance, 14 px earning line.
--- Three ~289×244 cards, 16 px gaps, ~16 px body inset. Olive fill stops at
--- 0 (22, 15, 0), .46 (40, 30, 3), 1 (103, 77, 3). Row two is rose.
--- Card rim 2 px, corners 3 px; coin ~111 px with a ~14 px glossy ring,
--- dark center and star. Gold ring stops at 0 (255, 223, 39), .48 (245, 150, 0),
--- 1 (241, 57, 7). Labels ~25 px italic and outlined in black at 2–3 px.
--- Buy button ~184×44, with green highlights sampled (145, 209, 135)
--- and shadows (36, 123, 26). Kit supplies the gloss, motion, and Robux glyph.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BigNum = require(Shared.Util.BigNum)
 local Net = require(Shared.Net)
 local Shop = require(Shared.Config.Shop)
 local Types = require(Shared.Types)
+local purchaseBurst = require(Shared.Effects.ShopPurchaseBurst)
 local Gui = require(script.Parent.Components.Gui)
 local Counter = require(script.Parent.Components.Counter)
-local Kit = require(script.Parent.Kit)
+local Motion = require(script.Parent.Kit.Motion)
 local Cards = require(script.Parent.ShopCards)
+local Chrome = require(script.Parent.ShopChrome)
+local Dialogs = require(script.Parent.ShopDialogs)
+local Catalog = require(script.Parent.ShopCatalog)
 local Scope = require(script.Parent.Scope)
-local ShakeController = require(script.Parent.Parent.Controllers.ScreenShakeController)
+local Theme = require(script.Parent.Theme)
+local Shake = require(script.Parent.Parent.Controllers.ScreenShakeController)
 
-type Render = (Types.ClientState) -> ()
-type OfferPaint = { button: GuiButton, cost: number }
-
+type Paint = { key: string, robuxOnly: boolean?, draw: Cards.Price }
 local ShopView = {}
-local WINDOW_SIZE = UDim2.fromScale(936 / 1920, 586 / 1080)
-local HEADER = Color3.fromRGB(224, 56, 117)
+local player = Players.LocalPlayer
 local closeActive: (() -> ())? = nil
-
-local ASPECT = 936 / 586
-local EDGE = 10 / 930
-local GAP = 10 / 930
-local CARD_HEIGHT = 231 / 930
-local PANEL = Color3.fromRGB(12, 4, 6)
-local PANEL_RIM = Color3.fromRGB(93, 47, 57)
-
-local function groupDigits(value: number): string
-	local digits = string.format("%.0f", value)
-	local reverse = string.gsub(string.reverse(digits), "(%d%d%d)", "%1,")
-	return (string.gsub(string.reverse(reverse), "^,", ""))
+local currency: Cards.Currency = "Robux"
+local TAB_SLIDE = TweenInfo.new(0.19, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local passes: { [string]: Shop.Pass } = {}
+local products: { [string]: Shop.Product } = {}
+local offers: { [string]: Shop.Offer } = {}
+for _, pass in Shop.Passes do
+	passes[pass.key] = pass
+end
+for _, product in Shop.Products do
+	products[product.key] = product
+end
+for _, offer in Shop.Offers do
+	offers[offer.key] = offer
+end
+local bundleValue = products.tokens500.price
+for _, key in Shop.Bundle.perks do
+	bundleValue += passes[key].price
 end
 
-local function buyRobux(
-	card: Frame,
-	key: string,
-	price: number,
-	id: number?,
-	isPass: boolean,
-	scope: Scope.Scope
-)
-	local player = Players.LocalPlayer
-	local ownershipAttribute = "ShopPass_" .. key
-	local priceText = groupDigits(price)
-	local button = Kit.buyButton(card, {
-		price = priceText,
-		robux = true,
-		onClick = function()
-			if isPass and id then
-				ShakeController.expectPass(key)
+local function stars(parent: Frame)
+	local random = Random.new(15)
+	for index = 1, 43 do
+		local dot = Gui.frame(
+			parent,
+			"Star",
+			UDim2.fromOffset(if index % 8 == 0 then 2 else 1, 1),
+			UDim2.fromScale(random:NextNumber(0.025, 0.975), random:NextNumber(0.15, 0.975))
+		)
+		dot.BackgroundColor3 = Color3.fromRGB(229, 201, 255)
+		dot.BackgroundTransparency = random:NextNumber(0.38, 0.83)
+	end
+end
+
+local function mount(parent: Frame, close: () -> ())
+	local scope = Scope.new(parent)
+	local latest: Types.ClientState? = nil
+	local page: Chrome.Page = "Featured"
+	local paints: { Paint } = {}
+	local chrome: Chrome.Controls
+	local transition: Tween? = nil
+	local content = Gui.frame(parent, "CatalogViewport", UDim2.fromScale(1, 1))
+	content.ClipsDescendants = true
+
+	local function viewPrice(paint: Paint)
+		local key = paint.key
+		local pass, product, offer = passes[key], products[key], offers[key]
+		local state = latest
+		local mode: Cards.Currency = if paint.robuxOnly then "Robux" else currency
+		local endsAt = Shop.Bundle.endsAt
+		local bundle = key == Shop.Bundle.key
+		local claimed = bundle and state and state.data.counters[Shop.Bundle.claimCounter] == 1
+		local owned = pass and player:GetAttribute("ShopPass_" .. key) == true
+		local restricted = ((offer and offer.changesRuneOdds) or (pass and pass.changesRuneOdds))
+			and player:GetAttribute(Shop.RUNE_ODDS_POLICY_ATTRIBUTE) ~= true
+		local waiting = mode == "Tokens"
+			and pass
+			and pass.id
+			and player:GetAttribute("ShopPassReady_" .. key) ~= true
+		local amount = if pass then pass.price elseif offer then offer.cost else product.price
+		if claimed or owned then
+			paint.draw(mode, "Owned", false, false)
+		elseif bundle and endsAt and os.time() >= endsAt then
+			paint.draw(mode, "Ended", false, false)
+		elseif restricted or waiting then
+			local denied = player:GetAttribute(Shop.RUNE_ODDS_POLICY_ATTRIBUTE) == false
+			paint.draw(
+				mode,
+				if denied and restricted then "Unavailable" else "Loading",
+				false,
+				false
+			)
+		else
+			paint.draw(mode, Cards.amount(amount), state ~= nil)
+		end
+	end
+
+	local function paintPrices()
+		for _, paint in paints do
+			viewPrice(paint)
+		end
+	end
+
+	local function checkout(key: string, robuxOnly: boolean?)
+		local pass = passes[key]
+		if not robuxOnly and currency == "Tokens" then
+			local offer = offers[key]
+			if
+				offer
+				and offer.reward.kind == "ascend"
+				and latest
+				and latest.data.tokens >= offer.cost
+			then
+				Dialogs.confirmSkip(parent, offer.cost, function()
+					Net.event("TokenPurchase"):FireServer(key)
+				end)
+			else
+				Net.event("TokenPurchase"):FireServer(key)
+			end
+		else
+			if pass and pass.id then
+				Shake.expectPass(key)
 			end
 			Net.event("ShopPurchase"):FireServer(key)
-		end,
-	})
-	local label: TextLabel? = nil
-	for _, child in button:GetDescendants() do
-		if child:IsA("TextLabel") and child.Text:sub(-#priceText) == priceText then
-			label = child
-			break
 		end
 	end
-	local originalText = if label then label.Text else priceText
-	local icon = button:FindFirstChild("Icon_robux", true)
-	local function draw()
-		local owned = isPass and player:GetAttribute(ownershipAttribute) == true
-		button.Interactable = not owned
-		button.Selectable = not owned
-		if label then
-			label.Text = if owned then "OWNED" else originalText
-			label.TextColor3 = if id and not owned
-				then Color3.new(1, 1, 1)
-				else Color3.fromRGB(174, 177, 170)
-		end
-		if icon and icon:IsA("GuiObject") then
-			icon.Visible = not owned
-		end
-	end
-	draw()
-	if isPass then
-		scope.add(player:GetAttributeChangedSignal(ownershipAttribute):Connect(draw))
-	end
-end
 
-local function section(
-	scroll: ScrollingFrame,
-	heading: string,
-	onLayout: { (number, number) -> number },
-	count: number
-): (Frame, Frame)
-	local group = Gui.frame(scroll, heading, UDim2.fromScale(1, 0))
-	local title = Kit.text(group, heading, {
-		size = UDim2.fromScale(1, 0),
-		position = UDim2.fromScale(0, 0),
-		stroke = 2.3,
-		textSize = 24,
-	})
-	local grid =
-		Gui.frame(group, "Cards", UDim2.fromScale(1 - 2 * EDGE, 1), UDim2.fromScale(EDGE, 0))
-	local layout = Instance.new("UIGridLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.FillDirectionMaxCells = 3
-	layout.Parent = grid
-	local rows = math.ceil(count / 3)
-	table.insert(onLayout, function(top, width)
-		local titleHeight = math.round(width * 37 / 930)
-		local cardHeight = math.round(width * CARD_HEIGHT)
-		local gapHeight = math.round(width * GAP)
-		local gridHeight = rows * cardHeight + (rows - 1) * gapHeight
-		local columnGap = GAP / (1 - 2 * EDGE)
-		layout.CellSize = UDim2.new((1 - 2 * columnGap) / 3, 0, 0, cardHeight)
-		layout.CellPadding = UDim2.new(columnGap, 0, 0, gapHeight)
-		group.Size = UDim2.new(1, 0, 0, titleHeight + gridHeight)
-		group.Position = UDim2.fromOffset(0, top)
-		title.Size = UDim2.new(1, 0, 0, titleHeight)
-		grid.Position = UDim2.new(EDGE, 0, 0, titleHeight)
-		grid.Size = UDim2.new(1 - 2 * EDGE, 0, 0, gridHeight)
-		return titleHeight + gridHeight + gapHeight
-	end)
-	return grid, group
-end
-
-function ShopView.new(parent: Frame): Render
-	local scope = Scope.new(parent)
-	local scroll = Gui.scroll(parent, UDim2.fromScale(0.99, 0.84), UDim2.fromScale(0.005, 0.15))
-	scroll.Name = "Catalog"
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.None
-	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-	scroll.ScrollBarThickness = 5
-	local onLayout: { (number, number) -> number } = {}
-	local productGrid = section(scroll, "TOKENS", onLayout, #Shop.Products)
-	local offerGrid, offerSection = section(scroll, "TOKEN BOOSTS", onLayout, #Shop.Offers)
-	local passGrid = section(scroll, "GAMEPASSES", onLayout, #Shop.Passes)
-
-	local tokenIndex = 0
-	for order, product in Shop.Products do
-		if product.tokens then
-			tokenIndex += 1
-			local rose = tokenIndex > 3
-			local ring = if rose then Cards.roseRing else Cards.goldRing
-			local card = Cards.tile(productGrid, order, product.name, rose)
-			local ornaments = (tokenIndex - 1) % 3
-			if ornaments == 2 then
-				Cards.coin(card, 0.28, 0.39, 0.26, ring, true)
-			end
-			if ornaments >= 1 then
-				Cards.coin(card, 0.72, 0.39, 0.26, ring, true)
-			end
-			Cards.coin(card, 0.5, 0.29, 0.455, ring, false)
-			buyRobux(card, product.key, product.price, product.id, false, scope)
-		else
-			local card = Cards.tile(productGrid, order, product.name, true)
-			Cards.art(card, if product.key == "skipAscension" then "shards" else "runes")
-			buyRobux(card, product.key, product.price, product.id, false, scope)
-		end
-	end
-	for order, pass in Shop.Passes do
-		local card = Cards.tile(passGrid, order, pass.name, order > 3)
-		Cards.art(card, pass.icon)
-		buyRobux(card, pass.key, pass.price, pass.id, true, scope)
-	end
-	local offerPaint: { OfferPaint } = {}
-	for order, offer in Shop.Offers do
-		local card = Cards.tile(offerGrid, order, offer.name, false)
-		Cards.art(card, offer.icon)
-		local button = Kit.buyButton(card, {
-			price = tostring(offer.cost) .. " ✪",
-			robux = false,
-			onClick = function()
-				Net.event("TokenPurchase"):FireServer(offer.key)
-			end,
-		})
-		table.insert(offerPaint, { button = button, cost = offer.cost })
-	end
-
-	local function jump(y: number)
-		scroll.CanvasPosition = Vector2.new(0, y)
-	end
-	local strip = Kit.panel(parent, {
-		size = UDim2.fromScale(0.678, 0.109),
-		position = UDim2.fromScale(0.012, 0.022),
-		fill = Color3.new(1, 1, 1),
-		border = Color3.fromRGB(81, 111, 59),
-	})
-	Cards.gradient(
-		strip,
-		Color3.fromRGB(17, 29, 14),
-		Color3.fromRGB(30, 46, 21),
-		Color3.fromRGB(48, 75, 33)
-	)
-	local info = Kit.text(strip, "Earn Star Tokens as you play.", {
-		size = UDim2.fromScale(0.57, 0.88),
-		position = UDim2.fromScale(0.017, 0.055),
-		align = Enum.TextXAlignment.Left,
-		textSize = 15,
-		stroke = 1.5,
-	})
-	info.FontFace = Kit.font("Bold")
-	info.TextWrapped = false
-	info.TextScaled = true
-	info.TextTruncate = Enum.TextTruncate.AtEnd
-	local jumpToOffers = Kit.buyButton(strip, {
-		price = "TOKEN BOOSTS",
-		robux = false,
-		onClick = function()
-			jump(offerSection.Position.Y.Offset)
-		end,
-	})
-	jumpToOffers.Size = UDim2.fromScale(0.37, 0.87)
-	jumpToOffers.Position = UDim2.fromScale(0.795, 0.935)
-	local balance = Kit.panel(parent, {
-		size = UDim2.fromScale(0.286, 0.109),
-		position = UDim2.fromScale(0.702, 0.022),
-		fill = PANEL,
-		border = PANEL_RIM,
-	})
-	local add = Kit.tab(balance, {
-		label = "+",
-		color = Color3.fromRGB(250, 146, 18),
-		onClick = function()
-			jump(0)
-		end,
-	})
-	add.Size = UDim2.fromScale(0.16, 0.63)
-	add.Position = UDim2.fromScale(0.035, 0.125)
-	Gui.square(add)
-	Cards.coin(balance, 0.895, 0.47, 0.43, Cards.goldRing, false)
-	local amount = Kit.text(balance, "0", {
-		size = UDim2.fromScale(0.57, 0.50),
-		position = UDim2.fromScale(0.22, 0.23),
-		align = Enum.TextXAlignment.Right,
-		colors = Cards.gold,
-		stroke = 2.2,
-		textSize = 28,
-	})
-	local earnLine =
-		string.format("+1 EVERY %dM%dS", Shop.TOKEN_INTERVAL // 60, Shop.TOKEN_INTERVAL % 60)
-	local earn = Kit.text(balance, earnLine, {
-		size = UDim2.fromScale(0.85, 0.29),
-		position = UDim2.fromScale(0.125, 0.66),
-		align = Enum.TextXAlignment.Right,
-		stroke = 1.5,
-		textSize = 14,
-	})
-	earn.FontFace = Kit.font("Bold")
-
-	local function resize()
-		local top = 0
-		local width = math.round(scroll.AbsoluteWindowSize.X)
-		for _, arrange in onLayout do
-			top += arrange(top, width)
-		end
-		scroll.CanvasSize = UDim2.fromOffset(0, top)
-	end
-	scope.add(scroll:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(resize))
-	resize()
-
-	local setTokens = Counter.bind(amount, BigNum.zero(), function(value)
-		return groupDigits(math.round(BigNum.toNumber(value)))
-	end)
-	local displayed: number? = nil
-	return function(state)
-		local tokens = state.data.tokens
-		setTokens(BigNum.new(tokens), displayed == nil or state.data.settings.reducedEffects)
-		if tokens == displayed then
+	local function details(key: string)
+		local state = latest
+		if not state then
 			return
 		end
-		displayed = tokens
-		for _, paint in offerPaint do
-			local label = paint.button:FindFirstChildOfClass("TextLabel")
-			if label then
-				label.TextColor3 = if tokens >= paint.cost
-					then Color3.new(1, 1, 1)
-					else Color3.fromRGB(183, 185, 176)
-			end
+		local factor: number
+		if key == "luckSurge" then
+			local expiry = player:GetAttribute(Shop.LuckSurge.untilAttribute)
+			factor = if typeof(expiry) == "number" and expiry > os.time()
+				then 1
+				else Shop.LuckSurge.multiplier
+		else
+			local perk = passes[key].perk
+			factor = if perk and player:GetAttribute("ShopPass_" .. key) ~= true
+				then perk.amount
+				else 1
+		end
+		Dialogs.odds(parent, state, factor, key == "luckSurge")
+	end
+
+	local function bind(key: string, draw: Cards.Price, robuxOnly: boolean?)
+		table.insert(paints, { key = key, draw = draw, robuxOnly = robuxOnly })
+	end
+
+	local pages, featured, fitCatalog = Catalog.new(content, bind, checkout, details)
+
+	local function setPage(nextPage: Chrome.Page)
+		if nextPage == page then
+			return
+		end
+		if transition then
+			transition:Cancel()
+		end
+		pages[page].Visible = false
+		page = nextPage
+		local scroll = pages[page]
+		scroll.Visible = true
+		chrome.setPage(page)
+		featured.animate(page == "Featured" and not Theme.reduced())
+		if not Theme.reduced() then
+			scroll.Position = UDim2.fromOffset(11, 0)
+			transition = Theme.tween(scroll, TAB_SLIDE, { Position = UDim2.fromOffset(0, 0) })
 		end
 	end
+
+	local function updateBundle()
+		local endsAt = Shop.Bundle.endsAt
+		local claimed = latest and latest.data.counters[Shop.Bundle.claimCounter] == 1
+		local alreadyHasPerk = false
+		for _, key in Shop.Bundle.perks do
+			if player:GetAttribute("ShopPass_" .. key) == true then
+				alreadyHasPerk = true
+				break
+			end
+		end
+		featured.separatePrice(
+			if not claimed
+					and not alreadyHasPerk
+					and (not endsAt or os.time() < endsAt)
+				then Cards.amount(bundleValue) .. " Robux separately"
+				else ""
+		)
+		if claimed then
+			featured.status("CLAIMED")
+		elseif endsAt then
+			local remaining = math.max(0, endsAt - os.time())
+			featured.status(
+				if remaining <= 0
+					then "OFFER ENDED"
+					else string.format(
+						"ENDS IN %02d:%02d:%02d",
+						remaining // 3600,
+						remaining // 60 % 60,
+						remaining % 60
+					)
+			)
+		else
+			featured.status(if currency == "Tokens" then "ROBUX ONLY" else "ONE PER PLAYER")
+		end
+	end
+	local function setCurrency(nextCurrency: Cards.Currency)
+		currency = nextCurrency
+		chrome.setCurrency(currency)
+		paintPrices()
+		updateBundle()
+	end
+
+	chrome = Chrome.new(
+		parent,
+		close,
+		setPage,
+		setCurrency,
+		string.format("+1 every %dm %02ds", Shop.TOKEN_INTERVAL // 60, Shop.TOKEN_INTERVAL % 60)
+	)
+	chrome.setPage(page)
+	setCurrency(currency)
+	local function fit()
+		local size = parent.AbsoluteSize
+		if size.X < 1 or size.Y < 1 then
+			return
+		end
+		local top = chrome.fit(size.X, size.Y)
+		local inset = math.clamp(math.round(size.X * 0.0225), 8, 28)
+		content.Position = UDim2.fromOffset(inset, top)
+		content.Size = UDim2.new(1, -inset * 2, 1, -top - inset)
+		fitCatalog(math.max(1, math.floor(size.X - inset * 2 - 5)), size.X < 610)
+	end
+	scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
+	fit()
+
+	local setBalance = Counter.bind(chrome.amount, BigNum.zero(), function(value)
+		return Cards.amount(math.round(BigNum.toNumber(value)))
+	end)
+	local shine = Motion.sweep(chrome.wallet)
+	local function burst()
+		if not Theme.reduced() then
+			shine()
+			purchaseBurst(chrome.wallet)
+		end
+	end
+	local spent = player:GetAttribute("RobuxSpent")
+	scope.add(player:GetAttributeChangedSignal("RobuxSpent"):Connect(function()
+		local nextSpent = player:GetAttribute("RobuxSpent")
+		if typeof(nextSpent) == "number" and typeof(spent) == "number" and nextSpent > spent then
+			burst()
+		end
+		spent = nextSpent
+	end))
+	for key in passes do
+		scope.add(player:GetAttributeChangedSignal("ShopPass_" .. key):Connect(function()
+			paintPrices()
+			updateBundle()
+		end))
+		scope.add(player:GetAttributeChangedSignal("ShopPassReady_" .. key):Connect(paintPrices))
+	end
+	scope.add(
+		player:GetAttributeChangedSignal(Shop.RUNE_ODDS_POLICY_ATTRIBUTE):Connect(paintPrices)
+	)
+	if Shop.Bundle.endsAt then
+		local clock = task.spawn(function()
+			while true do
+				task.wait(1)
+				updateBundle()
+				paintPrices()
+			end
+		end)
+		scope.onDestroy(function()
+			task.cancel(clock)
+		end)
+	end
+	scope.onDestroy(function()
+		if transition then
+			transition:Cancel()
+		end
+	end)
+	scope.state(function(state)
+		local before = latest
+		latest = state
+		setBalance(
+			BigNum.new(state.data.tokens),
+			before == nil or state.data.settings.reducedEffects
+		)
+		featured.animate(page == "Featured" and not state.data.settings.reducedEffects)
+		if before and state.data.tokens < before.data.tokens then
+			burst()
+		end
+		paintPrices()
+		updateBundle()
+	end)
 end
 
 function ShopView.open(parent: Instance)
 	ShopView.close()
-	local window =
-		Kit.window("Shop", { title = "Shop", icon = "shop", color = HEADER, size = WINDOW_SIZE })
-	Gui.aspect(window.root, ASPECT)
-	Gui.gradient(window.body, Color3.fromRGB(37, 14, 22), PANEL)
-	window.root.Parent = parent
-	local scope = Scope.new(window.root)
-	if parent:IsA("GuiObject") then
-		local function resize()
-			local size = parent.AbsoluteSize
-			window.root.Size = if size.X < size.Y
-				then UDim2.fromScale(0.94, 0.55)
-				elseif size.Y < 600 then UDim2.fromScale(0.80, 0.71)
-				else WINDOW_SIZE
+	local root =
+		Gui.frame(parent, "Shop", UDim2.fromScale(0.625, 0.785), UDim2.fromScale(0.5, 0.49))
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	local zoom = Gui.scale(root)
+	local body = Gui.frame(root, "CosmicShop", UDim2.fromScale(1, 1))
+	body.Active = true
+	Cards.round(body, 24)
+	Cards.fill(body, Color3.fromRGB(43, 20, 96), Color3.fromRGB(10, 6, 32), 94)
+	Gui.stroke(body, Color3.fromRGB(157, 123, 255), 3)
+	Gui.stroke(body, Color3.fromRGB(149, 110, 255), 10, 0.81)
+	stars(body)
+
+	local scope = Scope.new(root)
+	local motion: Tween? = nil
+	local closed = false
+	local function close()
+		if closed then
+			return
 		end
-		scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
-		resize()
+		closed = true
+		if motion then
+			motion:Cancel()
+		end
+		if Theme.reduced() then
+			root:Destroy()
+			return
+		end
+		local exit = Theme.tween(
+			zoom,
+			TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Scale = 0.94 }
+		)
+		motion = exit
+		scope.add(exit.Completed:Once(function()
+			root:Destroy()
+		end))
 	end
-	scope.add(window.onClosed:Connect(function()
-		window.root:Destroy()
-	end))
 	scope.onDestroy(function()
-		if closeActive == window.close then
+		if closeActive == close then
 			closeActive = nil
 		end
+		if motion then
+			motion:Cancel()
+		end
 	end)
-	closeActive = window.close
-	scope.state(ShopView.new(window.body))
-	window.open()
+	closeActive = close
+	if parent:IsA("GuiObject") then
+		local function fit()
+			local size = parent.AbsoluteSize
+			local height = math.min(850, math.floor(size.Y * 0.82))
+			local width = if size.X < size.Y
+				then math.floor(size.X * 0.95)
+				else math.min(math.floor(size.X * 0.94), math.floor(height * 1200 / 850))
+			root.Size = UDim2.fromOffset(width, height)
+		end
+		scope.add(parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
+		fit()
+	end
+	mount(body, close)
+	if not Theme.reduced() then
+		zoom.Scale = 0.94
+		motion = Theme.tween(
+			zoom,
+			TweenInfo.new(0.23, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+	end
 end
 
 function ShopView.close()

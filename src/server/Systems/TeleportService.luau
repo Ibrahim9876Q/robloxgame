@@ -1,21 +1,32 @@
 --!strict
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
-local Config = require(Shared.Config)
+local FloorAccess = require(Shared.FloorAccess)
 local Net = require(Shared.Net)
+local FloorLift = require(script.Parent.FloorLift)
+local MoonService = require(script.Parent.MoonService)
+local StateService = require(script.Parent.StateService)
 
 local REQUEST_INTERVAL = 2
 local ARRIVAL_OFFSET = Vector3.new(0, 3, 0)
 local requestedAt: { [Player]: number } = {}
-local zones: { [string]: boolean } = {}
-for _, zone in Config.Zones do
-	zones[zone.id] = true
-end
-
 local TeleportService = {}
 
 function TeleportService.teleport(player: Player, zoneId: string): boolean
-	if not zones[zoneId] then
+	local zone = FloorAccess.zone(zoneId)
+	if not zone then
+		return false
+	end
+	local data = StateService.get(player)
+	local locked = if data then FloorAccess.lockedFloor(data.zones, zone.floor) else nil
+	local denial = if not data
+		then "Your progress is still loading."
+		elseif locked then `Floor {zone.floor} is locked. {locked.requirement.label}.`
+		elseif not data.zones[zone.id] then `{zone.name} is locked. {zone.requirement.label}.`
+		elseif FloorLift.isRiding(player) then "Wait for the lift to arrive."
+		else nil
+	if denial then
+		Net.event("Notify"):FireClient(player, { text = denial, kind = "info" })
 		return false
 	end
 	local character = player.Character
@@ -38,6 +49,7 @@ function TeleportService.teleport(player: Player, zoneId: string): boolean
 	end
 
 	character:PivotTo(spawn.CFrame + ARRIVAL_OFFSET)
+	MoonService.dropCargo(player)
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 	return true

@@ -9,6 +9,7 @@ local UpgradeBoards = require(UI.UpgradeBoards)
 local UpgradeView = require(UI.UpgradeView)
 local TitlesView = require(UI.TitlesView)
 local PrestigeView = require(UI.PrestigeView)
+local AscensionView = require(UI.AscensionView)
 local RebirthView = require(UI.RebirthView)
 local Gui = require(UI.Components.Gui)
 local Button = require(UI.Components.Button)
@@ -90,7 +91,7 @@ local specs: { [string]: BoardSpec } = {
 		name = "ASCENSION",
 		accent = Theme.currencies.shards.color,
 		build = function(body)
-			return PrestigeView.new(body, false)
+			return AscensionView.new(body, true)
 		end,
 	},
 	Rebirth = {
@@ -104,9 +105,7 @@ local specs: { [string]: BoardSpec } = {
 		name = "TRANSCENDENCE",
 		accent = Theme.currencies.aether.color,
 		zone = "rift",
-		build = function(body)
-			return PrestigeView.new(body, true)
-		end,
+		build = PrestigeView.new,
 	},
 	Titles = {
 		name = "TITLE SHRINE",
@@ -158,7 +157,7 @@ for _, board in UpgradeBoards.list do
 			return UpgradeBoards.unlocked(board, state)
 		end,
 		unlockHint = if board.id == "ascension"
-			then "Ascend once to unlock"
+			then "Rebirth once to unlock"
 			elseif board.id == "transcend" then "Transcend once to unlock"
 			else nil,
 		build = function(body)

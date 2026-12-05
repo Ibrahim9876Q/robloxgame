@@ -41,7 +41,7 @@ boost("advanced", 650, "runeBulk", "add", 2, "+2 Rune Bulk")
 boost("advanced", 2500, "runeBulk", "mult", 1.25, "x1.25 Rune Bulk")
 reveal("advanced", 6500, "corona_break")
 boost("advanced", 22000, "energyMult", "mult", 1.5, "x1.5 Energy")
-boost("advanced", 75000, "shardMult", "mult", 1.5, "x1.5 Shards")
+boost("advanced", 75000, "shardMult", "mult", 1.5, "x1.5 Rebirth Points")
 
 boost("prime", 450, "runeLuck", "mult", 1.15, "x1.15 Rune Luck")
 boost("prime", 2000, "runeBulk", "add", 3, "+3 Rune Bulk")

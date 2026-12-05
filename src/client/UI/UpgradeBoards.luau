@@ -1,5 +1,6 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 local BigNum = require(ReplicatedStorage.Shared.Util.BigNum)
 local Theme = require(script.Parent.Theme)
@@ -14,6 +15,13 @@ export type Board = {
 }
 
 local Boards = {}
+local rebirthUpgrades: { string } = {}
+for _, upgrade in Config.Upgrades do
+	if upgrade.board == "ascension" then
+		table.insert(rebirthUpgrades, upgrade.id)
+	end
+end
+
 Boards.list = {
 	{
 		id = "essence",
@@ -25,8 +33,8 @@ Boards.list = {
 	{
 		id = "ascension",
 		anchor = "AscensionUpgrades",
-		name = "Ascension Upgrades",
-		tab = "Ascension",
+		name = "Rebirth Upgrades",
+		tab = "Rebirth",
 		currency = "shards",
 	},
 	{
@@ -55,15 +63,25 @@ Boards.list = {
 	},
 } :: { Board }
 
+function Boards.rebirthUnlocked(data: Types.PlayerData): boolean
+	if data.rebirthsLifetime > 0 or BigNum.gt(Theme.balance(data, "shards"), BigNum.zero()) then
+		return true
+	end
+	for _, id in rebirthUpgrades do
+		if (data.upgrades[id] or 0) > 0 then
+			return true
+		end
+	end
+	return false
+end
+
 function Boards.unlocked(board: Board, state: Types.ClientState): boolean
 	local data = state.data
 	if board.zone and not data.zones[board.zone] then
 		return false
 	end
 	if board.id == "ascension" then
-		return data.ascensions > 0
-			or data.transcendences > 0
-			or BigNum.gt(Theme.balance(data, "shards"), BigNum.zero())
+		return Boards.rebirthUnlocked(data)
 	elseif board.id == "transcend" then
 		return data.transcendences > 0 or BigNum.gt(Theme.balance(data, "aether"), BigNum.zero())
 	end

@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage.Shared
 local BigNum = require(Shared.Util.BigNum)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local StarChain = require(Shared.StarChain)
 local Types = require(Shared.Types)
 local GalaxyFeeding = require(script.Parent.GalaxyFeeding)
 
@@ -31,6 +32,9 @@ type StarField = {
 	lastCollect: number,
 	lastFeed: number,
 	lastEvolve: number,
+	chainStep: number,
+	chainAt: number,
+	chainPosition: Vector3,
 }
 
 local StarService = {}
@@ -45,6 +49,9 @@ local function newField(): StarField
 		lastCollect = -math.huge,
 		lastFeed = -math.huge,
 		lastEvolve = -math.huge,
+		chainStep = 0,
+		chainAt = -math.huge,
+		chainPosition = Vector3.zero,
 	}
 end
 
@@ -192,7 +199,16 @@ function StarService.start()
 				return
 			end
 			stars.count -= count
-			local gained = BigNum.mulNum(stats.space.stardustValue, count)
+			local previousStep = stars.chainStep
+			local step, advanced, multiplier = StarChain.advance(
+				previousStep,
+				now - stars.chainAt,
+				(root.Position - stars.chainPosition).Magnitude
+			)
+			if advanced then
+				stars.chainStep, stars.chainAt, stars.chainPosition = step, now, root.Position
+			end
+			local gained = BigNum.mulNum(stats.space.stardustValue, count * multiplier)
 			state.mutate(player, function(profile)
 				profile.currencies[STARDUST] = BigNum.add(profile.currencies[STARDUST], gained)
 				profile.counters.starsCollected = (profile.counters.starsCollected or 0) + count
@@ -203,6 +219,12 @@ function StarService.start()
 				amount = gained,
 				position = totalPosition / count,
 			})
+			if advanced and step == Space.STAR_CHAIN_BONUS_AT and previousStep < step then
+				Net.event("Notify"):FireClient(
+					player,
+					{ text = "Star Chain active! Keep moving between stars.", kind = "info" }
+				)
+			end
 		end)
 
 	local feed = Net.event("FeedGalaxy").OnServerEvent:Connect(function(player, ...: unknown)
@@ -335,6 +357,7 @@ function StarService.start()
 			local interval = stats.space.starSpawnInterval
 			local capacity = stats.space.starCapacity
 			if not root or not energy.isInsideRegion(root.Position, region) then
+				stars.chainStep = 0
 				if stars.count >= capacity then
 					stars.spawnedAt = now
 				end

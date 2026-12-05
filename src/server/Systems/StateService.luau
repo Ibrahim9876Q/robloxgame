@@ -109,13 +109,14 @@ local function accruePlayTime(profile: Profile, now: number)
 		local timestamp = os.time()
 		local counters = profile.data.counters
 		Leaderboards.accrue(counters, elapsed, timestamp)
-		local paidCounter = Shop.LuckSurge.paidSecondsCounter
-		local remaining = if paidCounter then counters[paidCounter] else nil
-		if paidCounter and remaining then
-			local tokenExpiry = counters[Shop.LuckSurge.counter] or 0
-			-- Active token Luck Surge time plays first, so it cannot consume paid time.
-			local consumed = math.clamp(timestamp - tokenExpiry, 0, elapsed)
-			counters[paidCounter] = math.max(0, remaining - consumed)
+		for _, surge in Shop.Surges do
+			local paidCounter = surge.paidSecondsCounter
+			local remaining = if paidCounter then counters[paidCounter] or 0 else 0
+			if paidCounter and remaining > 0 then
+				-- Active token time plays first, so it cannot consume paid time.
+				local consumed = math.clamp(timestamp - (counters[surge.counter] or 0), 0, elapsed)
+				counters[paidCounter] = math.max(0, remaining - consumed)
+			end
 		end
 		profile.dirty = true
 	end
@@ -123,12 +124,25 @@ end
 
 local function attach(player: Player, data: Types.ProfileData)
 	local now = os.clock()
-	local stats = Stats.compute(data)
-	local offline = Formulas.offlineEarnings(data, stats, os.time() - data.lastOnline)
+	local savedPerks = Shop.savedPerks(data.counters)
+	Stats.setOwnedPasses(data, savedPerks)
+	local timestamp = os.time()
+	local stats = Stats.compute(data, timestamp)
+	local offlineStats = table.clone(stats)
+	for _, surge in Shop.Surges do
+		if
+			surge.stat == "essenceMult"
+			and Stats.surgeExpiry(data, surge, timestamp) > timestamp
+		then
+			offlineStats.essenceValue =
+				BigNum.mulNum(offlineStats.essenceValue, 1 / surge.multiplier)
+		end
+	end
+	local offline = Formulas.offlineEarnings(data, offlineStats, timestamp - data.lastOnline)
 	local award: Types.BigNum? = nil
 	if offline.m > 0 then
 		applyCurrency(data, "essence", offline)
-		if Shop.EssencePass.id then
+		if Shop.EssencePass.id and not savedPerks[Shop.EssencePass.key] then
 			data.offlineEssencePending = BigNum.add(data.offlineEssencePending or ZERO, offline)
 		end
 		stats = Stats.compute(data)

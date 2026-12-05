@@ -1,0 +1,24 @@
+# Phase 15 Studio checklist for agent 2
+
+Use the integrated Phase 15 place with two Studio test clients. Start with fresh test profiles and use `/devhelp` for authorized test commands. Test keyboard, gamepad, and touch prompts. Agent 5 owns the Studio session.
+
+## Floor access and the directory
+
+- [ ] From Floor 1 with zero Ascensions, walk into the up lift. The server returns the character to the approach and shows that Floor 2 requires two Ascensions. Walk into the beam again after the denial cooldown and verify the character stays on Floor 1 without falling into the shaft.
+- [ ] Try `/tp twilight_field` and `/tp starfall_isle` with the same profile. Verify the position stays unchanged and the same Floor 2 requirement appears. Floor 1 destinations that the profile has unlocked still work.
+- [ ] Set `/asc 1` and confirm both routes stay locked. Set `/asc 2`, wait for the unlock, and walk into the up lift. Watch the full ride from both clients. Verify the rider is released at the Floor 2 approach, velocity is cleared, and held movement does not start a return ride. Test the down lift, then use `/tp twilight_field` from Floor 1.
+- [ ] At two Ascensions, try `/tp lunar_crater` and `/tp comet_reach`. Verify each district refuses travel with its own requirement while Twilight Field and Starfall Isle work.
+- [ ] Try the Floor 2 up lift and `/tp astral_field` before the first Transcendence. Verify the Floor 3 denial and a safe return to the Floor 2 approach. For the positive test, use `/asc 10` and grant the stated Essence requirement, then Transcend at the Rift. After the unlock, verify the Floor 3 lift and Astral Field teleport, then descend both lifts. Leave a second profile below the threshold to confirm unlocks are player-specific.
+- [ ] On Floor 2, verify the directory board and its forecourt are centered in the arrival plaza. Check the benches, paired lanterns, board visibility from the approach, and clear walking space on both sides. Verify exactly one **Upgrade Tree** portal in the main plaza. Walk into it and check that it opens the skill-tree menu once until you leave and re-enter.
+
+## Trees and activities
+
+- [ ] Before unlocking Lunar Crater or Comet Reach, walk there from the plaza. The tree tiles, links and purchase prompts stay hidden. The corresponding menu tabs stay hidden even if the profile receives Moonstone or Comet Shards through Studio grants. Repeat for Starfall on a locked profile where feasible. After the relevant unlock, confirm the tree appears in the world and the menu.
+- [ ] Compare the Galaxy fan, Lunar shafts and Comet's diagonal branches. Verify existing purchased levels still display and the same prerequisite nodes allow purchases. From an unlocked tree, buy a level with a world tile and a level from the menu. Check the charged currency and server-confirmed level.
+- [ ] At Starfall, collect stars while stationary, then move at least 12 studs between pickups and keep each step within five seconds. The third spaced pickup earns 1.25x Stardust and starts the chain notification. The sixth reaches 2x and further spaced pickups stay at 2x. Pause for more than five seconds and confirm the next pickup pays base yield. Feed the Galaxy Core and verify the stage upgrades still follow the normal evolution gates.
+- [ ] With `/asc 5`, pick up four moon ore in the crater. Check the held ore model and the pack count. A fifth rock stays available until there is room. Moonstone stays at its starting balance until deposit. A fresh profile without bonuses receives 12 Moonstone for a full pack, enough for its first Lunar upgrade. Check that ore nodes respawn independently per client, and that deposit gives credit only once.
+- [ ] Carry ore and reset the character, leave the Lunar area, or successfully teleport. Confirm the pack clears with no payout. Try both a partial and full deposit, then rejoin to confirm deposited Moonstone persists. Check the prompt and carried model near the refinery on a phone-size viewport and with Reduced Effects enabled.
+- [ ] With `/asc 8`, wait for a comet warning. Follow the countdown marker and hold the salvage prompt within range. Verify the reward is doubled when stabilization finishes within six seconds of impact and pays the base amount after that. Let one core expire during the approach. Verify that one player claiming a landing does not take it away from another unlocked client.
+- [ ] Check all three stations under streaming. Walk away and return, then compare the Starfall armillary, Lunar refinery and ore, and Comet radar and impact rims with Reduced Effects on and off. Check for animation hitches on lift arrival, duplicate or lingering ore models, blocked approaches, and clipped prompt text.
+
+Ore in transit is session-only. Lunar payouts and all three upgrade trees use the existing profile fields, so these activity changes need no schema bump.

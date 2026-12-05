@@ -14,7 +14,9 @@ local clock = 100
 local writes = 0
 local resets: { string } = {}
 local reveals: { Types.RebirthResult } = {}
+local ascensions: { Types.AscensionResult } = {}
 local loaded = false
+local closing = false
 local connection = { Disconnect = function() end }
 local event = {
 	Connect = function()
@@ -29,14 +31,17 @@ local state = {
 	get = function(target: PlayerStub)
 		return if target == player and loaded then profile else nil
 	end,
-	getStats = function()
-		return Modules.Stats.compute(profile, 100)
+	getStats = function(target: PlayerStub)
+		return if target == player and loaded then Modules.Stats.compute(profile, 100) else nil
 	end,
 	canAfford = function(target: PlayerStub, currency: Types.CurrencyId, cost: Types.BigNum)
 		return target == player and loaded and B.gte(profile.currencies[currency], cost)
 	end,
 	mutate = function(target: PlayerStub, update: (Types.ProfileData) -> ())
 		assert(target == player and loaded)
+		if closing then
+			return
+		end
 		writes += 1
 		update(profile)
 	end,
@@ -68,6 +73,8 @@ local shared = {
 					assert(target == player)
 					if name == "Rebirthed" then
 						table.insert(reveals, payload :: Types.RebirthResult)
+					elseif name == "Ascended" then
+						table.insert(ascensions, payload :: Types.AscensionResult)
 					end
 				end,
 			}
@@ -118,15 +125,45 @@ assert(writes == 0 and #reveals == 0, "The request has no client-selected data")
 handlers.Rebirth(player)
 assert(writes == 0, "Rapid requests are throttled")
 
+profile.currencies.essence = B.new(100e6)
+closing = true
+rebirth()
+assert(writes == 0 and #reveals == 0, "A closing profile never acknowledges an uncommitted reset")
+closing = false
 rebirth()
 assert(writes == 1 and resets[1] == "rebirth")
-assert(reveals[1].rebirths == 1 and reveals[1].multiplier == F.rebirthMultiplier(1))
+assert(
+	reveals[1].count == 100 and reveals[1].rebirths == 100 and reveals[1].rebirthsLifetime == 100
+)
+assert(B.eq(reveals[1].points, B.new(100)))
+assert(B.eq(profile.currencies.shards, B.new(100)))
 assert(B.isZero(profile.currencies.essence))
 rebirth()
 assert(writes == 1 and #reveals == 1, "A repeated request checks the new balance and price")
 
+local function buy(id: string, mode: string)
+	clock += 1
+	handlers.BuyUpgrade(player, id, mode)
+end
+buy("asc_essence", "one")
+assert(
+	profile.upgrades.asc_essence == 1
+		and math.abs(B.toNumber(profile.currencies.shards) - 99) < 1e-10
+)
+buy("asc_magnet", "max")
+assert((profile.upgrades.asc_magnet or 0) > 1)
+local pointsAfterPurchase = profile.currencies.shards
+local upgradeLevel = profile.upgrades.asc_magnet
+
 handlers.Ascend(player)
-assert(profile.rebirths == 0 and profile.rebirthsLifetime == 1 and resets[2] == "ascend")
+assert(profile.rebirths == 0 and profile.rebirthsLifetime == 100 and resets[2] == "ascend")
+assert(ascensions[1].ascensions == 1 and ascensions[1].multiplier == F.ascensionMultiplier(1))
+assert(
+	profile.upgrades.asc_magnet == upgradeLevel
+		and B.eq(profile.currencies.shards, pointsAfterPurchase)
+)
+handlers.Ascend(player)
+assert(#ascensions == 1, "One request advances one step and clears the earned requirement")
 
 profile.currencies.essence = F.rebirthRequirement(0)
 rebirth()
@@ -134,6 +171,10 @@ profile.ascensions = C.TRANSCEND_MIN_ASCENSIONS
 profile.essenceThisAscension = B.new(C.TRANSCEND_ESSENCE_REQUIREMENT)
 profile.zones.rift = true
 handlers.Transcend(player)
-assert(profile.rebirths == 0 and profile.rebirthsLifetime == 2 and resets[4] == "transcend")
+assert(profile.rebirths == 0 and profile.rebirthsLifetime == 101 and resets[4] == "transcend")
+assert(
+	profile.upgrades.asc_magnet == upgradeLevel
+		and B.gt(profile.currencies.shards, pointsAfterPurchase)
+)
 
 print("RebirthService: wallet gate, request shape, rate limit, reveal, and prestige resets passed")

@@ -11,7 +11,10 @@ type Derived = {
 	collectRange: number,
 	walkSpeed: number,
 	magnetInterval: number?,
-	shardGain: Big,
+	rebirthCount: number,
+	rebirthPointGain: Big,
+	ascensionMultiplier: number,
+	nextAscensionMultiplier: number,
 	canAscend: boolean,
 	ascendRequirement: Big,
 	aetherGain: Big,
@@ -47,8 +50,6 @@ local C = Modules.Config :: {
 	MIN_RUNE_INTERVAL: number,
 	MAX_FIELD_CAPACITY: number,
 	ASCEND_REQUIREMENT: number,
-	ASCEND_SHARD_DIVISOR: number,
-	ASCEND_SHARD_EXPONENT: number,
 	TRANSCEND_ESSENCE_REQUIREMENT: number,
 	TRANSCEND_MIN_ASCENSIONS: number,
 	TITLE_INDEX_BONUS: number,
@@ -173,6 +174,7 @@ data.titles = { emberheart = 1, wanderer = 25 }
 data.equippedTitle = "wanderer"
 data.bestTitleRank = Modules.Formulas.titleRank("emberheart")
 data.ascensions = C.TRANSCEND_MIN_ASCENSIONS
+data.currencies["essence"] = B.new(100e6)
 data.essenceThisAscension = Modules.Formulas.ascendRequirement(data.ascensions)
 
 local combined = S.compute(data)
@@ -181,6 +183,7 @@ local persistentEssence = effects.asc_essence ^ 3
 	* effects.en_essence
 	* effects.tr_essence
 	* tierMultiplier
+	* combined.ascensionMultiplier
 local essenceMult = effects.ess_value ^ 2
 	* persistentEssence
 	* 1.5
@@ -224,10 +227,12 @@ close(
 	B.toNumber(combined.energyPerSecond),
 	C.BASE_ENERGY_PER_SECOND * effects.en_gain ^ 2 * 1.5 * 2.1
 )
-local shardBase = math.floor(
-	(B.toNumber(data.essenceThisAscension) / C.ASCEND_SHARD_DIVISOR) ^ C.ASCEND_SHARD_EXPONENT
+assert(combined.rebirthCount == 100)
+assert(combined.ascensionMultiplier == 16 and combined.nextAscensionMultiplier == 17.5)
+close(
+	B.toNumber(combined.rebirthPointGain),
+	math.floor(100 * effects.asc_shards * effects.tr_shards * 1.3)
 )
-close(B.toNumber(combined.shardGain), shardBase * effects.asc_shards * effects.tr_shards * 1.3)
 assert(B.toNumber(combined.aetherGain) >= effects.tr_aether)
 assert(
 	combined.keepSpawnUpgrades and combined.keepEssenceUpgrades and combined.autoAscendUnlocked,

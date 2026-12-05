@@ -27,6 +27,7 @@ local LIMIT_SECONDS = 6 * 3600
 local RARE_CHANCE = 1000
 local TRANSCEND_TARGET = 3
 local ASCENSION_TARGETS = { 1, 2, 3, 5, 10 }
+local STARTER_REBIRTH_TARGETS = { 1, 10, 40 }
 local ESSENCE: Types.CurrencyId = "essence"
 local ENERGY: Types.CurrencyId = "energy"
 local DUST: Types.CurrencyId = "runeDust"
@@ -87,6 +88,7 @@ local function simulate(seed: number): Report
 	local runeCharges: { [Types.RuneAltarId]: number } = {}
 	local runePadSeconds = 0
 	local comboPickups = 0
+	local rebirthedAtGoal = false
 	local function log(seconds: number, key: string, label: string)
 		report.times[key] = report.times[key] or seconds / 60
 		table.insert(report.events, { minutes = seconds / 60, text = label })
@@ -222,18 +224,42 @@ local function simulate(seed: number): Report
 				`Transcendence {data.transcendences + 1} (+{B.format(stats.aetherGain)} Aether)`
 			)
 			Economy.reset(data, stats, true)
+			rebirthedAtGoal = false
 			unlocks(seconds)
 			comboPickups = 0
 			log(seconds, "tier_reset", `Essence tier: {C.EssenceTiers[1].name}`)
 		else
 			local horizon, ascend = Economy.progressTargets(data, stats, rate)
-			if ascend and data.transcendences < TRANSCEND_TARGET then
+			local starterRebirth = false
+			local projectCount = data.rebirths + stats.rebirthCount
+			if data.ascensions == 0 and data.transcendences == 0 then
+				for _, target in STARTER_REBIRTH_TARGETS do
+					if data.rebirths < target and projectCount >= target then
+						starterRebirth = true
+						break
+					end
+				end
+			end
+			if stats.rebirthCount > 0 and (starterRebirth or (ascend and not rebirthedAtGoal)) then
+				local key = if data.rebirthsLifetime == 0
+					then "first_rebirth"
+					else `rebirth_{data.rebirthsLifetime}`
+				F.applyRebirth(data, stats.rebirthCount, stats.rebirthPointGain)
+				rebirthedAtGoal = ascend
+				comboPickups = 0
+				log(
+					seconds,
+					key,
+					`Rebirth x{B.format(stats.rebirthCount)} (+{B.format(stats.rebirthPointGain)} Points)`
+				)
+			elseif ascend and data.transcendences < TRANSCEND_TARGET then
 				log(
 					seconds,
 					`ascension_{data.ascensions + 1}`,
-					`Ascension {data.ascensions + 1} (+{B.format(stats.shardGain)} Shards)`
+					`Ascension {data.ascensions + 1} (x{B.format(stats.nextAscensionMultiplier)} lifetime Essence)`
 				)
 				Economy.reset(data, stats, false)
+				rebirthedAtGoal = false
 				unlocks(seconds)
 				comboPickups = 0
 				local tier = S.compute(data).essenceTier
@@ -284,7 +310,7 @@ for offset = 0, samples - 1 do
 end
 do
 	print(`\nPacing across {samples} seeds (median, range, reached)`)
-	local keys = {}
+	local keys = { "first_rebirth" }
 	for _, ascension in ASCENSION_TARGETS do
 		table.insert(keys, `ascension_{ascension}`)
 	end

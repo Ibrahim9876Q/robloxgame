@@ -14,14 +14,14 @@ local Navigation = require(UI.Navigation)
 local RollSession = require(UI.RollSession)
 local UpgradeBoards = require(UI.UpgradeBoards)
 local UpgradeView = require(UI.UpgradeView)
-local TitlesView = require(UI.TitlesView)
-local ClassesView = require(UI.ClassesView)
+local AurasView = require(UI.AurasView)
 local GalaxyView = require(UI.GalaxyView)
 local TeleportView = require(UI.TeleportView)
 local SettingsView = require(UI.SettingsView)
 local RunesView = require(UI.RunesView)
 local StatsView = require(UI.StatsView)
 local RebirthView = require(UI.RebirthView)
+local AscensionView = require(UI.AscensionView)
 local ShopView = require(UI.ShopView)
 local SkillTreeView = require(UI.SkillTreeView)
 local Budget = require(UI.WorldGuiBudget)
@@ -39,6 +39,7 @@ type Active = {
 }
 
 local Menu = {}
+local initialUpgrade: Types.UpgradeBoardId = "essence"
 
 local function upgrades(parent: Frame): Render
 	local tabStrip = Gui.frame(parent, "BoardTabs", UDim2.fromScale(1, 0.112))
@@ -46,7 +47,7 @@ local function upgrades(parent: Frame): Render
 	local tabs: { Tabs.Entry } = {}
 	local unlocked: { [string]: boolean } = {}
 	local boardIds: { [string]: Types.UpgradeBoardId } = {}
-	local selection: Types.UpgradeBoardId = "essence"
+	local selection: Types.UpgradeBoardId = initialUpgrade
 	local mounted: string? = nil
 	local refresh: Render? = nil
 	local draw: Render?
@@ -92,13 +93,15 @@ end
 local views: { [Navigation.PageId]: View } = {
 	shop = ShopView,
 	runes = RunesView,
-	titles = TitlesView,
+	titles = AurasView,
 	stats = StatsView,
 	rebirth = MenuView.new("Rebirth", "rebirths", Config.Rebirth.accent, function(parent)
 		return RebirthView.new(parent)
 	end),
+	ascension = MenuView.new("Ascension", "ascensions", Kit.colors.shards, function(parent)
+		return AscensionView.new(parent)
+	end),
 	tree = SkillTreeView,
-	classes = ClassesView,
 	teleport = TeleportView,
 	settings = SettingsView,
 	upgrades = MenuView.new("Upgrades", "upgrades", Kit.colors.upgrades, upgrades),
@@ -159,7 +162,11 @@ function Menu.start()
 		Budget.fit(playerGui, player)
 	end
 
-	local function startPage(id: Navigation.PageId)
+	local function startPage(route: Navigation.RouteId)
+		local id: Navigation.PageId = if route == "classes"
+			then "titles"
+			elseif route == "rebirthUpgrades" then "upgrades"
+			else route
 		local previous = active
 		if previous and previous.id == id then
 			previous.close()
@@ -183,7 +190,12 @@ function Menu.start()
 		local view: Active = { id = id, container = container, close = pageView.close }
 		scrim.Visible = true
 		active = view
-		pageView.open(container)
+		if id == "titles" then
+			AurasView.open(container, if route == "classes" then "classes" else "titles")
+		else
+			initialUpgrade = if route == "rebirthUpgrades" then "ascension" else "essence"
+			pageView.open(container)
+		end
 		watchView(container, function()
 			clear(view)
 		end)

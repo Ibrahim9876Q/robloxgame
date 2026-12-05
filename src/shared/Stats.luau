@@ -211,9 +211,10 @@ function Stats.compute(data: Types.PlayerData, timestamp: number?): Types.Derive
 		values.essenceMult *= title.essenceMult
 	end
 	local ascendRequirement = Progression.ascendRequirement(data.ascensions, data.transcendences)
-	values.essenceMult *= Config.EssenceTiers[tier].valueMult * Progression.rebirthMultiplier(
-		data.rebirths
-	)
+	local lifetimeAscensions = Progression.lifetimeAscensions(data)
+	local ascensionMultiplier = Progression.ascensionMultiplier(lifetimeAscensions)
+	local maxCount = Config.Rebirth.maxCount
+	values.essenceMult *= Config.EssenceTiers[tier].valueMult * ascensionMultiplier
 	values.spawnAmount = math.max(Config.BASE_SPAWN_AMOUNT, math.floor(values.spawnAmount))
 	values.fieldCapacity = math.clamp(
 		math.floor(values.fieldCapacity),
@@ -243,6 +244,7 @@ function Stats.compute(data: Types.PlayerData, timestamp: number?): Types.Derive
 		magnetInterval = math.min(magnetInterval or math.huge, Shop.AUTO_COLLECT_INTERVAL)
 	end
 
+	local rebirthCount, rebirthRequirement = Progression.rebirthCount(data)
 	return {
 		essenceTier = tier,
 		essenceValue = BigNum.mulNum(BigNum.new(Config.BASE_ESSENCE_VALUE), values.essenceMult),
@@ -255,8 +257,15 @@ function Stats.compute(data: Types.PlayerData, timestamp: number?): Types.Derive
 		collectRange = values.collectRange,
 		walkSpeed = values.walkSpeed,
 		magnetInterval = magnetInterval,
-		shardGain = Progression.shardGain(data, values.shardMult),
-		canAscend = BigNum.gte(data.essenceThisAscension, ascendRequirement),
+		rebirthCount = rebirthCount,
+		rebirthPointGain = Progression.rebirthPointGain(rebirthCount, values.shardMult),
+		rebirthRequirement = rebirthRequirement,
+		ascensionMultiplier = ascensionMultiplier,
+		nextAscensionMultiplier = Progression.ascensionMultiplier(
+			math.min(maxCount, lifetimeAscensions + 1)
+		),
+		canAscend = data.ascensions < maxCount
+			and BigNum.gte(data.essenceThisAscension, ascendRequirement),
 		ascendRequirement = ascendRequirement,
 		aetherGain = Progression.aetherGain(data, values.aetherMult),
 		canTranscend = data.ascensions >= Config.TRANSCEND_MIN_ASCENSIONS

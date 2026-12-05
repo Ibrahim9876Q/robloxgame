@@ -6,7 +6,7 @@
 local Types = require(script.Parent.Types)
 
 local Config = {
-	SCHEMA_VERSION = 7, -- active and lifetime Rebirths
+	SCHEMA_VERSION = 8, -- bulk Rebirths and Rebirth Points
 	AUTOSAVE_INTERVAL = 60,
 
 	-- Studio-only chat cheats (Systems/DevChat) work for these user ids. Never active live.
@@ -33,8 +33,6 @@ local Config = {
 	ASCEND_TWILIGHT_THRESHOLD = 3,
 	ASCEND_TWILIGHT_REQUIREMENT_MULT = 50, -- offsets the richer field and tier from Ascension 3
 	ASCEND_TRANSCENDENCE_GROWTH = 1e8, -- offsets permanent income and access to the Astral Field
-	ASCEND_SHARD_DIVISOR = 14,
-	ASCEND_SHARD_EXPONENT = 0.09, -- a shallow curve keeps shard income usable as Essence requirements grow
 
 	-- transcendence
 	TRANSCEND_MIN_ASCENSIONS = 10,

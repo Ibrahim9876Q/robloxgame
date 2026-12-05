@@ -14,7 +14,6 @@ local Icons = require(script.Parent.Icons)
 local Kit = require(script.Parent.Kit)
 local Controls = require(script.Parent.Kit.Controls)
 local Glyphs = require(script.Parent.Kit.Glyphs)
-local MenuView = require(script.Parent.MenuView)
 local Scope = require(script.Parent.Scope)
 local Session = require(script.Parent.RollSession)
 local TitlesCollection = require(script.Parent.TitlesCollection)
@@ -252,11 +251,5 @@ function TitlesView.new(parent: Frame, world: boolean): (Types.ClientState) -> (
 		end
 	end
 end
-
-local menu = MenuView.new("Titles", "titles", Kit.colors.titles, function(parent)
-	return TitlesView.new(parent, false)
-end)
-TitlesView.open = menu.open
-TitlesView.close = menu.close
 
 return TitlesView

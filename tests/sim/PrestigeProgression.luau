@@ -12,9 +12,6 @@ local FIELD_HARVEST_SHARE = 0.70
 local SWEEP_SECONDS = 4
 local MAX_PAYBACK_SECONDS = 360
 local ESSENCE: Types.CurrencyId = "essence"
-local SHARDS: Types.CurrencyId = "shards"
-local ENERGY: Types.CurrencyId = "energy"
-local AETHER: Types.CurrencyId = "aether"
 local SHARD_MULT: Types.StatId = "shardMult"
 local AETHER_MULT: Types.StatId = "aetherMult"
 
@@ -135,27 +132,10 @@ function Economy.buy(
 end
 
 function Economy.reset(data: Data, stats: Stats, transcend: boolean)
-	data.currencies[ESSENCE] = B.zero()
-	data.essenceThisAscension = B.zero()
 	if transcend then
-		data.ascensions = 0
-		data.transcendences += 1
-		data.currencies[SHARDS] = B.zero()
-		data.currencies[ENERGY] = B.zero()
-		data.currencies[AETHER] = B.add(data.currencies[AETHER], stats.aetherGain)
+		F.applyTranscendence(data, stats.aetherGain)
 	else
-		data.ascensions += 1
-		data.currencies[SHARDS] = B.add(data.currencies[SHARDS], stats.shardGain)
-	end
-	for _, def in C.Upgrades do
-		local kept = stats.keepEssenceUpgrades
-			or (stats.keepSpawnUpgrades and (def.id == "ess_spawn" or def.id == "ess_bulk"))
-		if
-			(def.board == "essence" and (transcend or not kept))
-			or (transcend and (def.board == "ascension" or def.board == "energy"))
-		then
-			data.upgrades[def.id] = nil
-		end
+		F.applyAscension(data, stats)
 	end
 end
 

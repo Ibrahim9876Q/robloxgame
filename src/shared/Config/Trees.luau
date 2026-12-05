@@ -22,6 +22,52 @@ local layout: { LayoutSlot } = {
 	{ column = 0, row = 6, parents = { 13 } },
 }
 
+-- Existing prerequisite IDs stay in the same order so saved branches remain valid.
+local galaxyGrid = {
+	Vector2.new(0, 0),
+	Vector2.new(-1, 1),
+	Vector2.new(1, 1),
+	Vector2.new(0, 2),
+	Vector2.new(-2, 2),
+	Vector2.new(2, 2),
+	Vector2.new(-3, 3),
+	Vector2.new(3, 3),
+	Vector2.new(-1, 3),
+	Vector2.new(1, 3),
+	Vector2.new(-2, 4),
+	Vector2.new(2, 4),
+	Vector2.new(0, 5),
+	Vector2.new(0, 6),
+}
+local lunarGrid = {
+	Vector2.new(0, 0),
+	Vector2.new(-1, 1),
+	Vector2.new(1, 1),
+	Vector2.new(0, 2),
+	Vector2.new(-1, 2),
+	Vector2.new(1, 2),
+	Vector2.new(-1, 3),
+	Vector2.new(1, 3),
+	Vector2.new(-1, 4),
+	Vector2.new(1, 4),
+	Vector2.new(-1, 5),
+	Vector2.new(1, 5),
+}
+local cometGrid = {
+	Vector2.new(-2, 0),
+	Vector2.new(-2, 1),
+	Vector2.new(-1, 1),
+	Vector2.new(0, 2),
+	Vector2.new(-2, 2),
+	Vector2.new(1, 2),
+	Vector2.new(-1, 3),
+	Vector2.new(2, 3),
+	Vector2.new(0, 4),
+	Vector2.new(1, 3),
+	Vector2.new(1, 5),
+	Vector2.new(2, 4),
+}
+
 local statLabels: { [Types.StatId]: string } = {
 	essenceMult = "Essence",
 	collectRange = "collect range",
@@ -30,7 +76,7 @@ local statLabels: { [Types.StatId]: string } = {
 	starCapacity = "star capacity",
 	galaxyFeedMult = "Galaxy XP per Stardust",
 	moonstoneMult = "Moonstone",
-	mineSpeed = "mining speed",
+	mineSpeed = "ore pickup speed",
 	nebulaMult = "Nebula Gas",
 	siphonRange = "studs of siphon range",
 	cometMult = "Comet Shards",
@@ -48,7 +94,7 @@ local function cost(currency: Types.CurrencyId, base: number, growth: number): T
 	return { currency = currency, base = base, growth = growth }
 end
 
-local function addTree(tree: Types.TreeId, mirror: boolean)
+local function addTree(tree: Types.TreeId, mirror: boolean, positions: { Vector2 }?)
 	local ids: { string } = {}
 	return function(
 		id: string,
@@ -76,7 +122,9 @@ local function addTree(tree: Types.TreeId, mirror: boolean)
 			tree = tree,
 			name = name,
 			description = string.format("%s%g %s per level", sign, perLevel, statLabels[stat]),
-			grid = Vector2.new(slot.column * (if mirror then -1 else 1), slot.row),
+			grid = if positions
+				then positions[#ids]
+				else Vector2.new(slot.column * (if mirror then -1 else 1), slot.row),
 			requires = parents,
 			costs = costs,
 			maxLevel = maxLevel,
@@ -87,7 +135,7 @@ local function addTree(tree: Types.TreeId, mirror: boolean)
 	end
 end
 
-local galaxy = addTree("galaxy", false)
+local galaxy = addTree("galaxy", false, galaxyGrid)
 -- stylua: ignore start
 galaxy("gal_core",     "Stellar Core",    "essenceMult",    1.5,  10, { cost("essence", 2e9, 4), cost("stardust", 20, 2.2) }, 1)
 galaxy("gal_starfall", "Starfall",        "starSpawnSpeed", 1.18, 10, { cost("essence", 3e9, 3), cost("stardust", 32, 1.75) }, 1)
@@ -104,7 +152,7 @@ galaxy("gal_jet",      "Relativistic Jet", "essenceMult",   3.5,   6, { cost("es
 galaxy("gal_filament", "Cosmic Filament", "stardustMult",   1.32,  6, { cost("essence", 8e24, 11), cost("stardust", 8e5, 2.4), cost("starlight", 25, 1.7) }, 5, "synergy")
 galaxy("gal_web",      "Cosmic Web",      "essenceMult",    15,    1, { cost("essence", 1e34, 1), cost("stardust", 3e7, 1), cost("quasarCores", 8, 1), cost("starlight", 200, 1) }, 5, "evolve")
 
-local lunar = addTree("lunar", true)
+local lunar = addTree("lunar", true, lunarGrid)
 local function moon(base: number, growth: number): { Types.TreeCost }
 	return { cost("moonstone", base, growth) }
 end
@@ -138,7 +186,7 @@ nebula("neb_catalyst","Ion Catalyst",     "nebulaMult",   1.6,  5, gas(850, 2.3)
 nebula("neb_glow",    "Emission Halo",    "auraPower",    0.02, 4, gas(1300, 2.3), nil, "synergy")
 nebula("neb_storm",   "Nebular Storm",    "nebulaMult",   1.8,  4, gas(2200, 2.5))
 
-local comet = addTree("comet", true)
+local comet = addTree("comet", true, cometGrid)
 local function ice(base: number, growth: number): { Types.TreeCost }
 	return { cost("cometShards", base, growth) }
 end

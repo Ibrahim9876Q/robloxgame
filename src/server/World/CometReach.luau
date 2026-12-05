@@ -1,6 +1,7 @@
 --!strict
 
 local Build = require(script.Parent.Build)
+local ActivityArt = require(script.Parent.Phase15ActivityArt)
 local Ground = require(script.Parent.CosmosGround)
 
 local Comet = {}
@@ -17,6 +18,8 @@ local LANDINGS = {
 
 function Comet.build(_ctx: Build.Context, world: Folder, island: Ground.Island)
 	local comets = Build.model(world, "Comets", Enum.ModelStreamingMode.Persistent)
+	local radar = Ground.surface(island, -14, 36)
+	ActivityArt.comet(island.geometry, CFrame.lookAt(radar, radar + island.frame.ZVector))
 	for index, site in LANDINGS do
 		local floor = Ground.surface(island, site.X, site.Y)
 		Build.anchor(
@@ -25,17 +28,9 @@ function Comet.build(_ctx: Build.Context, world: Folder, island: Ground.Island)
 			Vector3.new(3, 0.4, 3),
 			CFrame.new(floor - Vector3.yAxis * 0.2)
 		)
-		Build.ring(
+		ActivityArt.cometImpact(
 			island.geometry,
-			"Frozen Impact Vein",
-			floor + Vector3.yAxis * 0.09,
-			6.45,
-			6,
-			0.18,
-			0.07,
-			Enum.Material.Neon,
-			island.accent,
-			index * 0.81
+			CFrame.new(floor + Vector3.yAxis * 0.09) * CFrame.Angles(0, index * 0.81, 0)
 		)
 	end
 

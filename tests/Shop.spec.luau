@@ -62,13 +62,29 @@ local now = 1000
 local loaded: Types.ProfileData? = nil
 local confirmed = false
 local mutations = 0
+local allowOdds = true
+local ascended = 0
 local marketplace = { PromptGamePassPurchaseFinished = signal("passFinished") }
 local config = (table.clone(Modules.Config) :: unknown) :: { [string]: unknown }
 local catalog = table.clone(Shop)
 catalog.Products = table.clone(Shop.Products)
+local productIds: { [string]: number } = {}
+local offers: { [string]: Shop.Offer } = {}
+local passes: { [string]: Shop.Pass } = {}
+for _, offer in Shop.Offers do
+	offers[offer.key] = offer
+end
+for _, pass in Shop.Passes do
+	passes[pass.key] = pass
+end
 for index, entry in Shop.Products do
+	assert(entry.id == nil)
 	local product = table.clone(entry)
 	product.id = 100 + index
+	productIds[entry.key] = 100 + index
+	if offers[entry.key] then
+		assert(entry.price == offers[entry.key].cost)
+	end
 	catalog.Products[index] = product
 end
 config.Shop = catalog
@@ -87,7 +103,18 @@ local stubs: { [string]: unknown } = {
 			Net = {
 				setupServer = function() end,
 				event = function(name: string)
-					return { OnServerEvent = signal(name), FireClient = function() end }
+					return {
+						OnServerEvent = signal(name),
+						FireClient = function(_, _, payload)
+							if name == "Ascended" then
+								ascended += 1
+								assert(
+									payload.ascensions == profile.ascensions
+										and payload.multiplier > 1
+								)
+							end
+						end,
+					}
 				end,
 			},
 		},
@@ -127,6 +154,22 @@ local shopService = luau.load(fs.readFile("src/server/Systems/ShopService.luau")
 				ShopPasses = {
 					purchaseFinished = function() end,
 					attach = function() end,
+					tick = function() end,
+					ready = function()
+						return true
+					end,
+					owns = function(_, key: string)
+						return profile.counters[Shop.perkCounter(key)] == 1
+					end,
+					sync = function()
+						Stats.setOwnedPasses(profile, Shop.savedPerks(profile.counters))
+					end,
+				},
+				ShopEligibility = {
+					attach = function() end,
+					allowsRuneOdds = function()
+						return allowOdds
+					end,
 					tick = function() end,
 				},
 				StateService = {
@@ -174,7 +217,7 @@ assert(profile.tokens == 102, "Reattaching cannot claim the same online seconds 
 
 local unbuffed = Stats.compute(profile, 1000)
 connections.TokenPurchase(player, "luckSurge")
-assert(profile.tokens == 102 - Shop.Offers[1].cost)
+assert(profile.tokens == 102 - offers.luckSurge.cost)
 assert(attrs[Shop.LuckSurge.untilAttribute] == 1000 + Shop.LuckSurge.duration)
 assert(attrs.EventBannerText == "x2 Rune Luck surge active" and attrs.EventEndsAt == 1900)
 assert(Stats.compute(profile, 1000).runeLuck == unbuffed.runeLuck * Shop.LuckSurge.multiplier)
@@ -202,16 +245,25 @@ assert(
 )
 local clones, slots, title, tag = Stats.shopPerks(profile)
 assert(clones == 1 and slots == 2 and title == "VIP" and tag == "[VIP]")
-assert(F.shopEssence(profile, boosted, Shop.Offers[3].essenceSeconds or 0).m > 0)
+local instant = offers.instantEssence.reward
+assert(instant.kind == "essence")
+assert(F.shopEssence(profile, boosted, instant.seconds).m > 0)
 
 local lifetime = profile.essenceLifetime
-local skip = { PlayerId = 42, ProductId = 106, PurchaseId = "skip", CurrencySpent = 99 }
+profile.currencies.shards = B.new(30)
+local skip =
+	{ PlayerId = 42, ProductId = productIds.skipAscension, PurchaseId = "skip", CurrencySpent = 99 }
 assert(handle(skip) == "granted")
 assert(profile.ascensions == 1 and profile.essenceLifetime == lifetime)
-assert(B.gt(profile.currencies["shards"], B.zero()))
-assert(handle(skip) == "granted" and profile.ascensions == 1)
+assert(B.eq(profile.currencies.shards, B.new(30)))
+assert(handle(skip) == "granted" and profile.ascensions == 1 and ascended == 1)
 
-local paidLuck = { PlayerId = 42, ProductId = 107, PurchaseId = "paid-luck", CurrencySpent = 49 }
+local paidLuck = {
+	PlayerId = 42,
+	ProductId = productIds.luckSurge,
+	PurchaseId = "paid-luck",
+	CurrencySpent = 49,
+}
 assert(handle(paidLuck) == "granted")
 local paidCounter = assert(Shop.LuckSurge.paidSecondsCounter)
 assert(profile.counters[paidCounter] == Shop.LuckSurge.duration)
@@ -259,6 +311,63 @@ assert(attrs.EventBannerText == "Starfall weekend" and attrs.EventEndsAt == 1902
 tick(1902)
 assert(attrs.EventBannerText == nil and attrs.EventEndsAt == nil)
 assert(otherAttrs.EventBannerText == nil and otherAttrs.EventEndsAt == nil)
+
+profile.tokens = 1500
+allowOdds = false
+connections.TokenPurchase(player, "luckSurge")
+assert(profile.tokens == 1500, "Restricted accounts cannot spend Tokens on Rune Luck")
+tick(1903)
+connections.TokenPurchase(player, "doubleRuneLuck")
+assert(profile.tokens == 1500)
+tick(1904)
+connections.TokenPurchase(player, "wideCollect", 1)
+assert(profile.tokens == 1500, "Only the catalog key belongs in a purchase request")
+tick(1905)
+connections.TokenPurchase(player, "wideCollect")
+local afterPass = 1500 - passes.wideCollect.price
+assert(profile.tokens == afterPass)
+assert(Shop.savedPerks(profile.counters).wideCollect == true)
+tick(1906)
+connections.TokenPurchase(player, "wideCollect")
+assert(profile.tokens == afterPass, "An owned perk cannot be charged twice")
+tick(1907)
+connections.TokenPurchase(player, "skipAscension")
+assert(profile.tokens == afterPass - offers.skipAscension.cost)
+assert(profile.ascensions == 2 and ascended == 2 and B.eq(profile.currencies.shards, B.new(30)))
+
+local bundle = {
+	PlayerId = 42,
+	ProductId = productIds.cosmicStarter,
+	PurchaseId = "bundle",
+	CurrencySpent = Shop.Bundle.price,
+}
+local beforeBundle = profile.tokens
+confirmed = false
+assert(handle(bundle) == "pending")
+assert(profile.tokens == beforeBundle + Shop.Bundle.tokens)
+assert(profile.counters[Shop.Bundle.claimCounter] == 1)
+assert(
+	Shop.savedPerks(profile.counters).autoCollect
+		and Shop.savedPerks(profile.counters).doubleEssence
+)
+confirmed = true
+assert(handle(bundle) == "granted" and profile.tokens == beforeBundle + Shop.Bundle.tokens)
+local reloaded = assert(Schema.migrate(Schema.snapshot(profile, now)))
+assert(
+	Shop.savedPerks(reloaded.counters).wideCollect
+		and reloaded.counters[Shop.Bundle.claimCounter] == 1
+)
+
+local paidCache = {
+	PlayerId = 42,
+	ProductId = productIds.essenceCache,
+	PurchaseId = "paid-cache",
+	CurrencySpent = offers.essenceCache.cost,
+}
+assert(handle(paidCache) == "granted")
+local afterCache = profile.essenceLifetime
+assert(B.gt(afterCache, lifetime))
+assert(handle(paidCache) == "granted" and B.eq(profile.essenceLifetime, afterCache))
 
 print(
 	"Shop: receipt retries, online rewards, surges, event banners, passes, pins, and achievement curves passed"

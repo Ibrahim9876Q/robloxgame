@@ -20,7 +20,7 @@ local COURT_WIDTH = SPACING.X * 6 + TILE.X + 4
 local COURT_LENGTH = SPACING.Y * 6 + TILE.Y + 6
 local COURT_CENTER_Z = TREE_Z - SPACING.Y * 3
 
-local function treeCourt(island: Ground.Island, trees: Model, treeId: string)
+local function treeCourt(island: Ground.Island, trees: Model, treeId: string, floor: number)
 	local parent = Build.folder(island.geometry, "Upgrade Court")
 	local frame = island.frame
 	PlazaFinish.deck(
@@ -37,15 +37,17 @@ local function treeCourt(island: Ground.Island, trees: Model, treeId: string)
 		Vector3.new(COURT_WIDTH, 1, COURT_LENGTH),
 		frame * CFrame.new(COURT_X, COURT_TOP - 0.5, TREE_Z)
 	)
-	TreePortal.build(
-		parent,
-		court,
-		frame * CFrame.new(COURT_X, 0.08, ENTRY_Z) * CFrame.Angles(0, math.pi, 0)
-	)
+	if floor ~= 2 then
+		TreePortal.build(
+			parent,
+			court,
+			frame * CFrame.new(COURT_X, 0.08, ENTRY_Z) * CFrame.Angles(0, math.pi, 0)
+		)
+	end
 end
 
 function Courts.build(island: Ground.Island, trees: Model, treeId: string, floor: number)
-	treeCourt(island, trees, treeId)
+	treeCourt(island, trees, treeId, floor)
 	local anchor = trees:FindFirstChild(treeId)
 	assert(anchor, treeId):SetAttribute("Floor", floor)
 	local parent =

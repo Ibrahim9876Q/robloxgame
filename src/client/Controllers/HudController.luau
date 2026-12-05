@@ -34,11 +34,12 @@ local function mountDock(root: Frame, scope: Scope.Scope, screen: ScreenGui)
 		root,
 		"MenuDock",
 		UDim2.fromScale(dockWidth / 1920, buttonSize / 1080),
-		UDim2.fromScale(0.5, 0.98)
+		UDim2.new(0.5, 0, 1, -22)
 	)
-	dock.AnchorPoint = Vector2.new(0, 1)
+	dock.AnchorPoint = Vector2.new(0.5, 1)
 	-- Keep controls near 44 px on landscape phones and above the touch controls on portrait.
 	local dockButtons: { GuiButton } = {}
+	local motions: { [number]: Tween } = {}
 	local selected: Navigation.PageId? = nil
 	local tileSize = 0
 	local function tilePosition(index: number, on: boolean): UDim2
@@ -57,17 +58,25 @@ local function mountDock(root: Frame, scope: Scope.Scope, screen: ScreenGui)
 		local compact = size.Y < 600
 		local widthLimit = if portrait then 0.96 elseif compact then 0.90 else dockWidth / 1920
 		local heightLimit = if portrait then 0.14 elseif compact then 0.13 else buttonSize / 1080
-		local height =
+		tileSize = math.max(
+			1,
 			math.floor(math.min(size.X * widthLimit / dockWidth * buttonSize, size.Y * heightLimit))
-		tileSize = height
-		local width = math.round(height * dockWidth / buttonSize)
-		dock.Size = UDim2.fromOffset(width, height)
-		dock.Position = UDim2.fromOffset(
-			math.round((size.X - width) / 2),
-			math.round(size.Y * (if touch and portrait then 0.86 else 0.98))
 		)
+		local width = tilePosition(#dockButtons, false).X.Offset + tileSize
+		local bottomMargin = math.min(
+			size.Y * 0.35,
+			math.max(10, math.ceil(tileSize * 0.16), math.round(size.Y * 0.02))
+		)
+		local touchClearance = if touch and portrait then math.round(size.Y * 0.12) else 0
+		dock.Size = UDim2.fromOffset(width, tileSize)
+		dock.Position = UDim2.new(0.5, 0, 1, -math.ceil(bottomMargin + touchClearance))
 		for index, button in dockButtons do
-			button.Size = UDim2.fromOffset(height, height)
+			local motion = motions[index]
+			if motion then
+				motion:Cancel()
+				motions[index] = nil
+			end
+			button.Size = UDim2.fromOffset(tileSize, tileSize)
 			button.Position = tilePosition(index, selected == Navigation.pages[index].id)
 		end
 	end
@@ -88,20 +97,22 @@ local function mountDock(root: Frame, scope: Scope.Scope, screen: ScreenGui)
 		dockButtons[index] = button
 		local ring = Gui.stroke(button, Color3.fromRGB(255, 255, 255), 1, 0.14)
 		ring.Enabled = false
-		local motion: Tween? = nil
 		selection[page.id] = function(on)
+			local motion = motions[index]
 			if motion then
 				motion:Cancel()
+				motions[index] = nil
 			end
 			ring.Enabled = on
 			local position = tilePosition(index, on)
 			if Theme.reduced() then
 				button.Position = position
 			else
-				motion = Theme.tween(button, Theme.quick, { Position = position })
+				motions[index] = Theme.tween(button, Theme.quick, { Position = position })
 			end
 		end
 		scope.onDestroy(function()
+			local motion = motions[index]
 			if motion then
 				motion:Cancel()
 			end
@@ -109,7 +120,9 @@ local function mountDock(root: Frame, scope: Scope.Scope, screen: ScreenGui)
 	end
 	layout()
 	scope.add(Navigation.changed:Connect(function(page)
-		local dockPage: Navigation.PageId? = if page == "rebirth" or page == "upgrades"
+		local dockPage: Navigation.PageId? = if page == "rebirth"
+				or page == "ascension"
+				or page == "upgrades"
 			then "stats"
 			else page
 		screen.DisplayOrder = if page then 22 else 10
@@ -137,7 +150,7 @@ function Hud.start()
 	screen.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	local scope = Scope.new(screen)
 	local dockScreen, dockRoot = Gui.screen(playerGui, "EssenceMenuDock", 10)
-	dockScreen.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	dockScreen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	scope.onDestroy(function()
 		dockScreen:Destroy()
 	end)

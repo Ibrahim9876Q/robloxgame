@@ -246,6 +246,57 @@ advance(85)
 assert(rejoined.counters[paidCounter] == 0)
 assert(Modules.Stats.surgeExpiry(rejoined, Shop.LuckSurge, wallTime) <= wallTime)
 
+local essenceSurge = Shop.Surges[2]
+local paidEssence = assert(essenceSurge.paidSecondsCounter)
+local savedPerk = Schema.new(wallTime - 100)
+local baseline =
+	Modules.Formulas.offlineEarnings(savedPerk, Modules.Stats.compute(savedPerk, wallTime), 100)
+savedPerk.counters[Shop.perkCounter("doubleEssence")] = 1
+savedPerk.counters[paidEssence] = 50
+stateDetach(player)
+stateAttach(player, savedPerk)
+passes.attach(player)
+assert(passes.owns(player, "doubleEssence"))
+assert(savedPerk.offlineEssencePending == nil)
+assert(B.eq(savedPerk.essenceLifetime, B.mulNum(baseline, 2)))
+advance(10)
+assert(savedPerk.counters[paidEssence] == 40)
+
+local eligibilityCalls = 0
+local policyResponse: boolean? = nil
+services.PolicyService = {
+	GetPolicyInfoForPlayerAsync = function()
+		eligibilityCalls += 1
+		if policyResponse == nil then
+			error("Temporarily unavailable")
+		end
+		return { ArePaidRandomItemsRestricted = policyResponse }
+	end,
+}
+local eligibility = loadSystem("ShopEligibility", {
+	game = gameMock,
+	os = osMock,
+	task = { spawn = immediate },
+})
+eligibility.attach(player)
+eligibility.tick(clock)
+assert(eligibilityCalls == 1 and not eligibility.allowsRuneOdds(player))
+advance(Shop.POLICY_RETRY_INTERVAL - 1)
+eligibility.tick(clock)
+assert(eligibilityCalls == 1)
+policyResponse = false
+advance(1)
+eligibility.tick(clock)
+assert(eligibilityCalls == 2 and eligibility.allowsRuneOdds(player))
+assert(player.attributes[Shop.RUNE_ODDS_POLICY_ATTRIBUTE] == true)
+eligibility.remove(player)
+assert(not eligibility.allowsRuneOdds(player))
+policyResponse = true
+eligibility.attach(player)
+eligibility.tick(clock)
+assert(not eligibility.allowsRuneOdds(player))
+assert(player.attributes[Shop.RUNE_ODDS_POLICY_ATTRIBUTE] == false)
+
 type Stored = {
 	data: Types.ProfileData,
 	lock: { jobId: string, token: string, timestamp: number }?,

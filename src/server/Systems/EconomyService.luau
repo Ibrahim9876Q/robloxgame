@@ -15,16 +15,6 @@ type Action = "BuyUpgrade" | "Ascend" | "Transcend" | "SetSetting"
 type Bucket = { tokens: number, at: number }
 type NoticeKind = "info" | "success" | "error" | "rare"
 
-local ESSENCE: Types.CurrencyId = "essence"
-local SHARDS: Types.CurrencyId = "shards"
-local AETHER: Types.CurrencyId = "aether"
-local ENERGY: Types.CurrencyId = "energy"
-local RESET_ON_TRANSCEND: { [Types.UpgradeBoardId]: boolean } = {
-	essence = true,
-	ascension = true,
-	energy = true,
-}
-local KEPT_SPAWN_UPGRADES: { [string]: boolean } = { ess_spawn = true, ess_bulk = true }
 local LIMITS: { [Action]: { rate: number, burst: number } } = {
 	BuyUpgrade = { rate = 8, burst = 5 },
 	Ascend = { rate = 2, burst = 2 },
@@ -115,13 +105,20 @@ local function bind()
 		end
 
 		local newLevel = level + levels
+		local bought = false
 		StateService.mutate(player, function(profile)
 			profile.currencies[def.currency] = BigNum.sub(profile.currencies[def.currency], cost)
 			profile.upgrades[id] = newLevel
+			bought = true
 		end)
-		Net.event("UpgradeBought")
-			:FireClient(player, { id = id, levels = levels, newLevel = newLevel, amount = amount })
-		notify(player, `{def.name} reached level {newLevel}.`, "success")
+		if bought then
+			Net.event("UpgradeBought")
+				:FireClient(
+					player,
+					{ id = id, levels = levels, newLevel = newLevel, amount = amount }
+				)
+			notify(player, `{def.name} reached level {newLevel}.`, "success")
+		end
 	end
 
 	local function ascend(player: Player, automatic: boolean)
@@ -144,34 +141,20 @@ local function bind()
 			return
 		end
 
-		local ascensions = data.ascensions + 1
+		local result: Types.AscensionResult? = nil
 		StateService.mutate(player, function(profile)
-			profile.currencies[SHARDS] = BigNum.add(profile.currencies[SHARDS], stats.shardGain)
-			profile.currencies[ESSENCE] = BigNum.zero()
-			profile.essenceThisAscension = BigNum.zero()
-			profile.rebirths = 0
-			profile.ascensions = ascensions
-			if not stats.keepEssenceUpgrades then
-				for _, def in Config.Upgrades do
-					if
-						def.board == "essence"
-						and not (stats.keepSpawnUpgrades and KEPT_SPAWN_UPGRADES[def.id])
-					then
-						profile.upgrades[def.id] = nil
-					end
-				end
-			end
+			result = Formulas.applyAscension(profile, stats)
 		end)
-		local tier = Formulas.essenceTier(ascensions)
-		StateService.progressReset:Fire(player, "ascend")
-		Net.event("Ascended")
-			:FireClient(player, { ascensions = ascensions, tier = tier, shards = stats.shardGain })
-		notify(
-			player,
-			`Ascension {ascensions} · +{BigNum.format(stats.shardGain)} Shards`,
-			"success",
-			Config.EssenceTiers[tier].accent
-		)
+		if result then
+			StateService.progressReset:Fire(player, "ascend")
+			Net.event("Ascended"):FireClient(player, result)
+			notify(
+				player,
+				`Ascension {result.ascensions} · x{BigNum.format(result.multiplier)} permanent Essence`,
+				"success",
+				Config.EssenceTiers[result.tier].accent
+			)
+		end
 	end
 
 	local function transcend(player: Player, ...: unknown)
@@ -198,28 +181,20 @@ local function bind()
 			return
 		end
 
-		local transcendences = data.transcendences + 1
+		local complete = false
 		StateService.mutate(player, function(profile)
-			profile.currencies[AETHER] = BigNum.add(profile.currencies[AETHER], stats.aetherGain)
-			profile.currencies[ESSENCE] = BigNum.zero()
-			profile.currencies[SHARDS] = BigNum.zero()
-			profile.currencies[ENERGY] = BigNum.zero()
-			profile.essenceThisAscension = BigNum.zero()
-			profile.rebirths = 0
-			profile.ascensions = 0
-			profile.transcendences = transcendences
-			for _, def in Config.Upgrades do
-				if RESET_ON_TRANSCEND[def.board] then
-					profile.upgrades[def.id] = nil
-				end
-			end
+			Formulas.applyTranscendence(profile, stats.aetherGain)
+			complete = true
 		end)
+		if not complete then
+			return
+		end
 		StateService.progressReset:Fire(player, "transcend")
 		Net.event("Transcended")
-			:FireClient(player, { transcendences = transcendences, aether = stats.aetherGain })
+			:FireClient(player, { transcendences = data.transcendences, aether = stats.aetherGain })
 		notify(
 			player,
-			`Transcendence {transcendences} · +{BigNum.format(stats.aetherGain)} Aether`,
+			`Transcendence {data.transcendences} · +{BigNum.format(stats.aetherGain)} Aether`,
 			"rare",
 			zones.rift.accent
 		)

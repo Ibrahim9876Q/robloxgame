@@ -152,36 +152,14 @@ local function profile(parent: Frame): (Snapshot) -> ()
 	local labels: { TextLabel } = {}
 	for index, line in profileLines do
 		local label = Kit.text(panel, "", {
-			size = scale(0.96, 0.052),
-			position = scale(0.02, 0.603 + (index - 1) * 0.047),
+			size = scale(0.96, 0.057),
+			position = scale(0.02, 0.603 + (index - 1) * 0.055),
 			colors = { line.color:Lerp(WHITE, 0.16), line.color },
 			textSize = 19,
 		})
 		label.FontFace = Kit.font("Bold")
 		labels[index] = label
 	end
-	Controls.action(
-		panel,
-		"UPGRADES",
-		scale(0.45, 0.09),
-		scale(0.04, 0.884),
-		Kit.colors.upgrades,
-		function()
-			Navigation.open:Fire("upgrades")
-		end,
-		19
-	)
-	Controls.action(
-		panel,
-		"REBIRTH",
-		scale(0.45, 0.09),
-		scale(0.51, 0.884),
-		Config.Rebirth.accent,
-		function()
-			Navigation.open:Fire("rebirth")
-		end,
-		19
-	)
 	return function(state)
 		for index, line in profileLines do
 			labels[index].Text = line.value(state, player)
@@ -360,7 +338,7 @@ local function currencyRows(parent: Frame): (Snapshot) -> ()
 end
 
 local function build(parent: Frame): (Snapshot) -> ()
-	local root = Gui.frame(parent, "Stats", scale(1, 1), scale(0.5, 0.5))
+	local root = Gui.frame(parent, "Stats", scale(1, 0.79), scale(0.5, 0.398))
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
 	local aspect = Gui.aspect(root, 936 / 500)
 	local function resize()
@@ -377,6 +355,24 @@ local function build(parent: Frame): (Snapshot) -> ()
 		position = scale(0.662, 0.433),
 		color = BORDER,
 	})
+	local actions = Gui.frame(parent, "ProgressionActions", scale(0.95, 0.17), scale(0.025, 0.82))
+	local function shortcut(id: Navigation.PageId, x: number)
+		local page = Navigation.byId[id]
+		Controls.action(
+			actions,
+			page.title:upper(),
+			scale(0.32, 1),
+			scale(x, 0),
+			page.accent,
+			function()
+				Navigation.open:Fire(id)
+			end,
+			21
+		)
+	end
+	shortcut("upgrades", 0)
+	shortcut("rebirth", 0.34)
+	shortcut("ascension", 0.68)
 	return function(state)
 		setProfile(state)
 		setTiles(state)

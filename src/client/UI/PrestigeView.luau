@@ -14,17 +14,8 @@ local ProgressBar = require(script.Parent.Components.ProgressBar)
 
 local PrestigeView = {}
 
-local function nextTier(ascensions: number): Types.EssenceTierDef?
-	for _, tier in Config.EssenceTiers do
-		if tier.ascensionsRequired > ascensions then
-			return tier
-		end
-	end
-	return nil
-end
-
-function PrestigeView.new(parent: Frame, transcend: boolean): (Types.ClientState) -> ()
-	local currency = if transcend then Theme.currencies.aether else Theme.currencies.shards
+function PrestigeView.new(parent: Frame): (Types.ClientState) -> ()
+	local currency = Theme.currencies.aether
 	local accent = currency.color
 	local reward = Gui.slab(
 		parent,
@@ -62,7 +53,7 @@ function PrestigeView.new(parent: Frame, transcend: boolean): (Types.ClientState
 	gain.TextColor3 = Theme.readable(accent)
 	Gui.text(
 		preview,
-		if transcend then "ASCENSIONS" else "NEXT ESSENCE TIER",
+		"ASCENSIONS",
 		UDim2.fromScale(0.94, 0.26),
 		UDim2.fromScale(0.03, 0.13),
 		19,
@@ -75,15 +66,14 @@ function PrestigeView.new(parent: Frame, transcend: boolean): (Types.ClientState
 		ProgressBar.new(parent, UDim2.fromScale(0.94, 0.115), UDim2.fromScale(0.03, 0.48))
 	progress.label.Text = "Loading progress…"
 
-	local action = if transcend then "TRANSCEND" else "ASCEND"
 	local button = Button.new(
 		parent,
-		action,
+		"TRANSCEND",
 		UDim2.fromScale(0.63, 0.24),
 		UDim2.fromScale(0.185, 0.665),
 		accent,
 		function()
-			Net.event(if transcend then "Transcend" else "Ascend"):FireServer()
+			Net.event("Transcend"):FireServer()
 		end,
 		52
 	)
@@ -93,9 +83,9 @@ function PrestigeView.new(parent: Frame, transcend: boolean): (Types.ClientState
 	return function(state)
 		local stats, data = state.stats, state.data
 		local tier = Theme.tier(stats.essenceTier)
-		local goal = if transcend then essenceRequirement else stats.ascendRequirement
+		local goal = essenceRequirement
 		local amount = data.essenceThisAscension
-		gain.Text = "+" .. BigNum.format(if transcend then stats.aetherGain else stats.shardGain)
+		gain.Text = "+" .. BigNum.format(stats.aetherGain)
 		progress.label.Text = BigNum.format(amount) .. " / " .. BigNum.format(goal) .. " ESSENCE"
 		progress.set(
 			Theme.fraction(amount, goal, true),
@@ -104,22 +94,13 @@ function PrestigeView.new(parent: Frame, transcend: boolean): (Types.ClientState
 			data.settings.reducedEffects
 		)
 
-		if transcend then
-			detail.Text = BigNum.format(data.ascensions)
-				.. " / "
-				.. BigNum.format(Config.TRANSCEND_MIN_ASCENSIONS)
-			detail.TextColor3 = if data.ascensions >= Config.TRANSCEND_MIN_ASCENSIONS
-				then Theme.success
-				else Theme.text
-			button.setEnabled(stats.canTranscend and data.zones.rift == true)
-		else
-			local next = nextTier(data.ascensions)
-			detail.Text = if next
-				then next.name .. "  •  " .. BigNum.format(next.ascensionsRequired) .. " Asc."
-				else tier.name .. "  •  MAX"
-			detail.TextColor3 = Theme.readable(if next then next.color else tier.color)
-			button.setEnabled(stats.canAscend)
-		end
+		detail.Text = BigNum.format(data.ascensions)
+			.. " / "
+			.. BigNum.format(Config.TRANSCEND_MIN_ASCENSIONS)
+		detail.TextColor3 = if data.ascensions >= Config.TRANSCEND_MIN_ASCENSIONS
+			then Theme.success
+			else Theme.text
+		button.setEnabled(stats.canTranscend and data.zones.rift == true)
 	end
 end
 

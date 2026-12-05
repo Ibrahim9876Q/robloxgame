@@ -18,11 +18,13 @@ type CometEvent = {
 }
 type Comet = {
 	position: Vector3,
+	landsAt: number,
 	expires: number,
 	incoming: Model?,
 	impact: Model?,
 	marker: BasePart,
 	label: TextLabel,
+	prompt: ProximityPrompt?,
 	landed: boolean,
 }
 
@@ -89,6 +91,7 @@ function CometController.init()
 	folder = Instance.new("Folder")
 	folder.Name = "LocalComets"
 	folder.Parent = Workspace
+	local claim = Net.event("ClaimComet")
 	local events = Net.event("CometEvent").OnClientEvent:Connect(function(payload: CometEvent)
 		local id = payload.id
 		local phase = payload.phase
@@ -107,11 +110,13 @@ function CometController.init()
 			local marker, label = makeMarker(payload.position)
 			comet = {
 				position = payload.position,
+				landsAt = payload.at,
 				expires = payload.at + Config.Space.COMET_LIFETIME,
 				marker = marker,
 				label = label,
 				incoming = nil,
 				impact = nil,
+				prompt = nil,
 				landed = false,
 			}
 			comets[id] = comet
@@ -126,7 +131,17 @@ function CometController.init()
 		elseif not comet.landed then
 			comet.landed = true
 			comet.incoming = nil -- the incoming effect owns its cleanup
-			comet.label.Text = "COMET SHARDS"
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Stabilize and salvage"
+			prompt.ObjectText = "Comet Nucleus"
+			prompt.MaxActivationDistance = Config.Space.COMET_CLAIM_RANGE
+			prompt.HoldDuration = Config.Space.COMET_STABILIZE_TIME + CHECK_INTERVAL
+			prompt.RequiresLineOfSight = false
+			prompt.Triggered:Connect(function()
+				claim:FireServer(id)
+			end)
+			prompt.Parent = comet.marker
+			comet.prompt = prompt
 			local impact = Space.cometImpact(comet.position)
 			impact.Parent = folder
 			comet.impact = impact
@@ -140,8 +155,6 @@ function CometController.init()
 end
 
 function CometController.start()
-	local character = require(script.Parent.CharacterController)
-	local claim = Net.event("ClaimComet")
 	local elapsed = CHECK_INTERVAL
 	local heartbeat = RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
@@ -150,21 +163,22 @@ function CometController.start()
 		end
 		elapsed %= CHECK_INTERVAL
 		local now = Workspace:GetServerTimeNow()
-		local root = character.getRoot(Players.LocalPlayer.Character)
-		local nearestId = 0
-		local nearestDistance = Config.Space.COMET_CLAIM_RANGE
 		for id, comet in comets do
 			if now >= comet.expires then
 				remove(id, false)
-			elseif comet.landed and root then
-				local distance = (root.Position - comet.position).Magnitude
-				if distance <= nearestDistance then
-					nearestId, nearestDistance = id, distance
+			elseif comet.landed then
+				local hot = math.ceil(comet.landsAt + Config.Space.COMET_HOT_WINDOW - now)
+				local remaining = math.ceil(comet.expires - now)
+				comet.label.Text = if hot > 0
+					then `HOT CORE x{Config.Space.COMET_HOT_MULTIPLIER}  ·  {hot}s`
+					else `CORE FADES IN {remaining}s`
+				local prompt = comet.prompt
+				if prompt then
+					prompt.Enabled = comet.expires - now >= prompt.HoldDuration
 				end
+			else
+				comet.label.Text = `IMPACT IN {math.max(1, math.ceil(comet.landsAt - now))}s`
 			end
-		end
-		if nearestId ~= 0 then
-			claim:FireServer(nearestId)
 		end
 	end)
 	script.Destroying:Once(function()

@@ -80,6 +80,43 @@ local details: { [string]: { Piece } } = {
 	settings = { { 0.5, 0.5, 0.32, 0.32, 0, 0.5 } },
 	teleport = { { 0.52, 0.52, 0.43, 0.60, 0, 0.5 } },
 }
+-- Each dock mark is a single connected face, with one rim around its silhouette.
+local dockDrawings: { [string]: { Piece } } = {
+	shop = {
+		{ 0.50, 0.61, 0.76, 0.57, 0, 0.12 },
+		{ 0.50, 0.29, 0.34, 0.33, 0, 0.36 },
+	},
+	titles = {
+		{ 0.50, 0.62, 0.70, 0.35, 0, 0.10 },
+		{ 0.23, 0.44, 0.22, 0.22, 45, 0.04 },
+		{ 0.50, 0.36, 0.33, 0.33, 45, 0.04 },
+		{ 0.77, 0.44, 0.22, 0.22, 45, 0.04 },
+	},
+	stats = {
+		{ 0.50, 0.77, 0.76, 0.16, 0, 0.12 },
+		{ 0.21, 0.61, 0.18, 0.40, 0, 0.12 },
+		{ 0.50, 0.50, 0.18, 0.62, 0, 0.12 },
+		{ 0.79, 0.43, 0.18, 0.76, 0, 0.12 },
+	},
+	tree = {
+		{ 0.50, 0.54, 0.18, 0.58, 0, 0.10 },
+		{ 0.50, 0.48, 0.62, 0.14, 0, 0.10 },
+		{ 0.24, 0.58, 0.16, 0.34, 0, 0.10 },
+		{ 0.76, 0.58, 0.16, 0.34, 0, 0.10 },
+		{ 0.50, 0.24, 0.30, 0.26, 0, 0.14 },
+		{ 0.24, 0.73, 0.23, 0.21, 0, 0.14 },
+		{ 0.76, 0.73, 0.23, 0.21, 0, 0.14 },
+	},
+	teleport = {
+		{ 0.42, 0.50, 0.62, 0.20, 0, 0.15 },
+		{ 0.64, 0.40, 0.44, 0.19, 45, 0.12 },
+		{ 0.64, 0.60, 0.44, 0.19, -45, 0.12 },
+	},
+}
+local dockDetails: { [string]: { Piece } } = {
+	shop = { { 0.50, 0.30, 0.15, 0.13, 0, 0.35 } },
+	settings = details.settings,
+}
 local aliases: { [string]: string } = {
 	sett = "settings",
 	inv = "titles",
@@ -191,7 +228,10 @@ function Glyphs.draw(
 		image.ImageColor3 = color
 		image.Parent = root
 	else
-		local shapes = drawings[key] or IconArt.shapes[key] or IconArt.shapes.essence
+		local shapes = (if pixelAligned then dockDrawings[key] else nil)
+			or drawings[key]
+			or IconArt.shapes[key]
+			or IconArt.shapes.essence
 		local aligned: { { frame: Frame, shape: Piece, outline: boolean } } = {}
 		local function draw(shape: Piece, fill: Color3, outline: boolean?)
 			local frame = piece(root, shape, fill, if outline then -0.05 else 0)
@@ -205,16 +245,18 @@ function Glyphs.draw(
 		for _, shape in shapes do
 			draw(shape, color)
 		end
-		local interior = details[key] or IconArt.details[key]
+		local interior: { Piece }? = if pixelAligned
+			then dockDetails[key]
+			else details[key] or IconArt.details[key]
 		if interior then
 			for _, shape in interior do
 				draw(shape, Style.black)
 			end
 		end
-		if key == "stats" then
+		if not pixelAligned and key == "stats" then
 			draw(shapes[2], Style.black, true)
 			draw(shapes[2], color)
-		elseif key == "teleport" then
+		elseif not pixelAligned and key == "teleport" then
 			draw({ 0.52, 0.51, 0.29, 0.12, 0, 0.17 }, color)
 			draw({ 0.62, 0.45, 0.11, 0.23, -45, 0.17 }, color)
 			draw({ 0.62, 0.57, 0.11, 0.23, 45, 0.17 }, color)

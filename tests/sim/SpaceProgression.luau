@@ -5,6 +5,7 @@ local Types = require("../../src/shared/Types")
 local B, F = Modules.BigNum, Modules.Formulas
 local C = Modules.Config
 local STAGES = C.Space.GALAXY_STAGES
+local ORE_ROUND_TRIP = 14 -- seconds walking between the refinery and the nodes
 
 local STARDUST: Types.CurrencyId = "stardust"
 local QUASAR_CORES: Types.CurrencyId = "quasarCores"
@@ -64,14 +65,18 @@ function SpaceProgression.earn(
 	if zones.lunar_crater then
 		local share = 0.06
 		time += share
-		local miningRate = math.min(
-			0.75 / stats.mineInterval,
-			C.Space.MOON_NODE_COUNT * C.Space.MOON_NODE_HP / C.Space.MOON_NODE_RESPAWN
-		)
-		local count
-		count, clock.moon = complete(clock.moon, share * miningRate)
-		if count > 0 then
-			award(data, "moonstone", B.mulNum(stats.moonstonePerHit, count))
+		local tripTime = ORE_ROUND_TRIP + C.Space.MOON_CARRY_CAPACITY * stats.mineInterval
+		local trips
+		trips, clock.moon = complete(clock.moon, share / tripTime)
+		if trips > 0 then
+			award(
+				data,
+				"moonstone",
+				B.mulNum(
+					stats.moonstonePerHit,
+					trips * C.Space.MOON_CARRY_CAPACITY * C.Space.MOON_ORE_GRADE
+				)
+			)
 		end
 	end
 	if zones.nebula_drift then

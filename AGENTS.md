@@ -6,6 +6,9 @@ permanent multiplier. Code is Luau, synced into Studio with Rojo.
 
 ## Layout
 
+Find code through `docs/MAP.md` (one-page map) before searching. Never open the generated mesh
+data folders listed in `.ignore` - they are huge single-line blobs.
+
 ```text
 default.project.json      Rojo mapping (src/ -> Studio)
 src/shared/               -> ReplicatedStorage.Shared   (types, config, pure math, formatting)

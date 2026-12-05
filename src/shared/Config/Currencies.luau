@@ -11,9 +11,9 @@ local list: { Types.CurrencyDef } = {
 	},
 	{
 		id = "shards",
-		name = "Ascension Shards",
+		name = "Rebirth Points",
 		color = Color3.fromRGB(110, 200, 255),
-		icon = "S",
+		icon = "P",
 		order = 2,
 	},
 	{

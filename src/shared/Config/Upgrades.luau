@@ -4,7 +4,7 @@
 local Types = require(script.Parent.Parent.Types)
 
 local list: { Types.UpgradeDef } = {
-	-- Essence board (reset on Ascension unless kept)
+	-- Essence board (reset on prestige unless an Ascension perk keeps it)
 	{
 		id = "ess_value",
 		board = "essence",
@@ -78,16 +78,16 @@ local list: { Types.UpgradeDef } = {
 		effect = { stat = "walkSpeed", kind = "add", perLevel = 2 },
 	},
 
-	-- Ascension board (shards; reset on Transcendence)
+	-- Rebirth Upgrades. Stable board, currency, and upgrade IDs preserve existing saves.
 	{
 		id = "asc_essence",
 		board = "ascension",
 		order = 1,
-		name = "Shard Infusion",
+		name = "Rebirth Infusion",
 		description = "x1.45 essence per level",
 		currency = "shards",
-		baseCost = 2,
-		costGrowth = 1.65,
+		baseCost = 1,
+		costGrowth = 2.3,
 		maxLevel = 30,
 		effect = { stat = "essenceMult", kind = "mult", perLevel = 1.45 },
 	},
@@ -95,11 +95,11 @@ local list: { Types.UpgradeDef } = {
 		id = "asc_shards",
 		board = "ascension",
 		order = 2,
-		name = "Shard Yield",
-		description = "x1.18 shards per level",
+		name = "Point Yield",
+		description = "x1.18 Rebirth Points per level",
 		currency = "shards",
 		baseCost = 3,
-		costGrowth = 1.95,
+		costGrowth = 2.25,
 		maxLevel = 25,
 		effect = { stat = "shardMult", kind = "mult", perLevel = 1.18 },
 	},
@@ -281,8 +281,8 @@ local list: { Types.UpgradeDef } = {
 		id = "tr_shards",
 		board = "transcend",
 		order = 3,
-		name = "Prism Shards",
-		description = "x1.9 shards",
+		name = "Prism Points",
+		description = "x1.9 Rebirth Points",
 		currency = "aether",
 		baseCost = 3,
 		costGrowth = 2.55,

@@ -1,6 +1,7 @@
 --!strict
 
 local Build = require(script.Parent.Build)
+local ActivityArt = require(script.Parent.Phase15ActivityArt)
 local Ground = require(script.Parent.CosmosGround)
 local Props = require(script.Parent.Props)
 local SurfaceArt = require(script.Parent.SurfaceArt)
@@ -10,6 +11,8 @@ local Starfall = {}
 
 function Starfall.build(ctx: Build.Context, world: Folder, island: Ground.Island)
 	local parent = island.geometry
+	local armillary = Ground.surface(island, -43, -72)
+	ActivityArt.starfall(parent, CFrame.lookAt(armillary, armillary + island.frame.ZVector))
 	local field = Ground.at(island, -46, 0.055, -42)
 	local paving = Build.part(
 		parent,

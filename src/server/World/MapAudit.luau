@@ -62,7 +62,8 @@ end
 
 local function addLandmarks(world: Instance, features: { Feature })
 	local altars = assert(world:FindFirstChild("RuneAltars"))
-	local portalCount = 0
+	local expectedPortals: { [string]: number } =
+		{ LobbyPortal = 2, nebula = 3, solar = 3, void = 3, constellation = 3 }
 	for _, item in world:GetDescendants() do
 		local altar = item:GetAttribute("MapAltar")
 		local portal = item:GetAttribute("MapFrame")
@@ -73,12 +74,16 @@ local function addLandmarks(world: Instance, features: { Feature })
 			assert(anchor and anchor:IsA("BasePart"), altar)
 			pose = anchor.CFrame
 		elseif typeof(portal) == "CFrame" then
+			local id = item:GetAttribute("MapPortal")
+			assert(typeof(id) == "string", item:GetFullName())
+			local floor = expectedPortals[id]
+			assert(floor and item:FindFirstAncestor("Floor" .. floor), item:GetFullName())
 			assert(
 				portal.UpVector.Y > 0.999 and item:FindFirstChild("Portal Foundation"),
 				item:GetFullName()
 			)
 			pose = portal
-			portalCount += 1
+			expectedPortals[id] = nil
 		elseif typeof(lift) == "number" then
 			pose = CFrame.identity
 		end
@@ -94,7 +99,7 @@ local function addLandmarks(world: Instance, features: { Feature })
 			)
 		end
 	end
-	assert(portalCount == 7, "Missing a tree portal")
+	assert(next(expectedPortals) == nil, "Missing a tree portal")
 end
 
 local function conflicts(features: { Feature }, failures: { string })

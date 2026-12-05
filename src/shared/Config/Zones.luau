@@ -55,7 +55,7 @@ local list: { Types.ZoneDef } = {
 		requirement = req("ascensions", 2, "Unlocks after 2 Ascensions"),
 		accent = Color3.fromRGB(255, 236, 140),
 		island = true,
-		description = "Catch falling stars and feed the Galaxy Core.",
+		description = "Chain falling stars and feed the Galaxy Core.",
 		floor = 2,
 	},
 	{
@@ -75,7 +75,7 @@ local list: { Types.ZoneDef } = {
 		requirement = req("ascensions", 5, "Unlocks after 5 Ascensions"),
 		accent = Color3.fromRGB(196, 214, 255),
 		island = true,
-		description = "Mine moon rock for Moonstone.",
+		description = "Carry moon ore to the refinery for Moonstone.",
 		floor = 2,
 	},
 	{
@@ -95,7 +95,7 @@ local list: { Types.ZoneDef } = {
 		requirement = req("ascensions", 8, "Unlocks after 8 Ascensions"),
 		accent = Color3.fromRGB(110, 235, 255),
 		island = true,
-		description = "Race to crashed comets for Comet Shards.",
+		description = "Stabilize a comet nucleus before it cools.",
 		floor = 2,
 	},
 	{

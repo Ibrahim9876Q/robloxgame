@@ -96,9 +96,11 @@ local function contains(volume: BasePart, position: Vector3): boolean
 		and math.abs(offset.Z) <= half.Z
 end
 
-function Portal.start(owner: Instance, treeIds: { string }, open: (string) -> boolean)
+function Portal.start(owner: Instance, treeIds: { string }, open: (string?) -> boolean)
 	local player = Players.LocalPlayer
 	local scope = Scope.new(owner)
+	local portalIds = table.clone(treeIds)
+	table.insert(portalIds, "LobbyPortal")
 	local effect: Effect? = nil
 	local inside: BasePart? = nil
 
@@ -123,7 +125,7 @@ function Portal.start(owner: Instance, treeIds: { string }, open: (string) -> bo
 		local best = math.huge
 
 		if courts and floor then
-			for _, id in treeIds do
+			for _, id in portalIds do
 				local court = courts:FindFirstChild(id)
 				local volume = if court then court:FindFirstChild("PortalEntrance") else nil
 				if
@@ -159,7 +161,12 @@ function Portal.start(owner: Instance, treeIds: { string }, open: (string) -> bo
 		end
 		if entry == nil then
 			inside = nil
-		elseif entry ~= inside and entryTree and state and open(entryTree) then
+		elseif
+			entry ~= inside
+			and entryTree
+			and state
+			and open(if entryTree == "LobbyPortal" then nil else entryTree)
+		then
 			inside = entry
 		end
 	end)

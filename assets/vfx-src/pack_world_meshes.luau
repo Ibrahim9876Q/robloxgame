@@ -11,6 +11,7 @@ local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 local groups = {
 	map = "src/server/World/MapMesh/Data",
 	paths12 = "assets/vfx-src/paths12/mesh-data",
+	phase15 = "assets/vfx-src/phase15/mesh-data",
 	propkit = source .. "/propkit",
 	props12 = "assets/vfx-src/props12/mesh-data",
 	trees = source .. "/trees",
@@ -174,7 +175,7 @@ for _, group in selected do
 				)
 			)
 		end
-		local compressed = compress(packed(bake, group == "map"))
+		local compressed = compress(packed(bake, group == "map" or group == "phase15"))
 		local module = '--!strict\nreturn "' .. base64(compressed) .. '"\n'
 		fs.writeFile(target .. "/" .. group .. "/" .. file, module)
 		outputBytes += #module
