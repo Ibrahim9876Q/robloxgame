@@ -12,7 +12,6 @@ local Stats = {}
 type OwnedPasses = { [string]: boolean }
 local ownedByProfile = setmetatable({} :: { [Types.PlayerData]: OwnedPasses? }, { __mode = "k" })
 local Space = Config.Space
-local TRANSCEND_REQUIREMENT = table.freeze(BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT))
 local classBonuses: { [Types.ClassId]: Types.UpgradeEffect } = {}
 for _, class in Config.Classes do
 	classBonuses[class.id] = class.bonus
@@ -109,7 +108,11 @@ local function collectionMultiplier(counts: { [string]: number }, bonus: number)
 			uniqueCount += 1
 		end
 	end
-	return (1 + bonus) ^ uniqueCount
+	return 1 + bonus * uniqueCount
+end
+
+local function taperMultiplier(value: number, knee: number, exponent: number): number
+	return if value > knee then knee * (value / knee) ^ exponent else value
 end
 
 function Stats.setOwnedPasses(data: Types.PlayerData, owned: OwnedPasses?)
@@ -189,6 +192,16 @@ function Stats.compute(data: Types.PlayerData, timestamp: number?): Types.Derive
 		local level = math.clamp(data.achievements[def.id] or 0, 0, Achievements.maxLevel(def))
 		values[def.stat] *= 1 + level * def.bonusPerLevel
 	end
+	local title = TitleRanks.at(data.bestTitleRank)
+	if title then
+		values.essenceMult *= title.essenceMult
+	end
+	for stat, limit in Config.STACKING_LIMITS do
+		values[stat] = taperMultiplier(values[stat], limit.knee, limit.exponent)
+	end
+	local lateLimit = Config.LATE_ESSENCE_STACKING_LIMIT
+	values.essenceMult = taperMultiplier(values.essenceMult, lateLimit.knee, lateLimit.exponent)
+
 	local owned = ownedByProfile[data]
 	if owned then
 		for _, pass in Shop.Passes do
@@ -206,10 +219,6 @@ function Stats.compute(data: Types.PlayerData, timestamp: number?): Types.Derive
 	end
 
 	local tier = Progression.essenceTier(data.ascensions)
-	local title = TitleRanks.at(data.bestTitleRank)
-	if title then
-		values.essenceMult *= title.essenceMult
-	end
 	local ascendRequirement = Progression.ascendRequirement(data.ascensions, data.transcendences)
 	local lifetimeAscensions = Progression.lifetimeAscensions(data)
 	local ascensionMultiplier = Progression.ascensionMultiplier(lifetimeAscensions)
@@ -245,6 +254,7 @@ function Stats.compute(data: Types.PlayerData, timestamp: number?): Types.Derive
 	end
 
 	local rebirthCount, rebirthRequirement = Progression.rebirthCount(data)
+	local aetherGain = Progression.aetherGain(data, values.aetherMult)
 	return {
 		essenceTier = tier,
 		essenceValue = BigNum.mulNum(BigNum.new(Config.BASE_ESSENCE_VALUE), values.essenceMult),
@@ -267,9 +277,8 @@ function Stats.compute(data: Types.PlayerData, timestamp: number?): Types.Derive
 		canAscend = data.ascensions < maxCount
 			and BigNum.gte(data.essenceThisAscension, ascendRequirement),
 		ascendRequirement = ascendRequirement,
-		aetherGain = Progression.aetherGain(data, values.aetherMult),
-		canTranscend = data.ascensions >= Config.TRANSCEND_MIN_ASCENSIONS
-			and BigNum.gte(data.essenceThisAscension, TRANSCEND_REQUIREMENT),
+		aetherGain = aetherGain,
+		canTranscend = not BigNum.isZero(aetherGain),
 		energyPerSecond = BigNum.mulNum(
 			BigNum.new(Config.BASE_ENERGY_PER_SECOND),
 			values.energyMult

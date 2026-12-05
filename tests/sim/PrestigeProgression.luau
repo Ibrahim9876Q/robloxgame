@@ -43,7 +43,7 @@ end
 function Economy.progressTargets(data: Data, stats: Stats, rate: BigNum): (number, boolean)
 	if data.ascensions >= C.TRANSCEND_MIN_ASCENSIONS then
 		local untilRequirement =
-			timeTo(B.new(C.TRANSCEND_ESSENCE_REQUIREMENT), data.essenceThisAscension, rate)
+			timeTo(F.transcendRequirement(data.transcendences), data.essenceThisAscension, rate)
 		return math.min(MAX_PAYBACK_SECONDS, untilRequirement), false
 	end
 	local untilAscend = timeTo(stats.ascendRequirement, data.essenceThisAscension, rate)

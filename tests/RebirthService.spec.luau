@@ -125,7 +125,7 @@ assert(writes == 0 and #reveals == 0, "The request has no client-selected data")
 handlers.Rebirth(player)
 assert(writes == 0, "Rapid requests are throttled")
 
-profile.currencies.essence = B.new(100e6)
+profile.currencies.essence = F.rebirthCost(0, 100)
 closing = true
 rebirth()
 assert(writes == 0 and #reveals == 0, "A closing profile never acknowledges an uncommitted reset")
@@ -168,7 +168,7 @@ assert(#ascensions == 1, "One request advances one step and clears the earned re
 profile.currencies.essence = F.rebirthRequirement(0)
 rebirth()
 profile.ascensions = C.TRANSCEND_MIN_ASCENSIONS
-profile.essenceThisAscension = B.new(C.TRANSCEND_ESSENCE_REQUIREMENT)
+profile.essenceThisAscension = F.transcendRequirement(profile.transcendences)
 profile.zones.rift = true
 handlers.Transcend(player)
 assert(profile.rebirths == 0 and profile.rebirthsLifetime == 101 and resets[4] == "transcend")

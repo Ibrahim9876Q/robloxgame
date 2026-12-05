@@ -170,7 +170,7 @@ local function bind()
 			notify(
 				player,
 				`Reach {Config.TRANSCEND_MIN_ASCENSIONS} Ascensions and earn {BigNum.format(
-					Config.TRANSCEND_ESSENCE_REQUIREMENT
+					Formulas.transcendRequirement(data.transcendences)
 				)} Essence this Ascension.`,
 				"error"
 			)

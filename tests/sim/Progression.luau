@@ -1,5 +1,5 @@
 --!strict
--- Run from the repo root. An optional second argument count samples consecutive seeds.
+-- Run from the repo root: lune run tests/sim/Progression [seed] [samples] [hours] [transcendences]
 local process = require("@lune/process")
 local Types = require("../../src/shared/Types")
 local Modules = require("../SharedModules")
@@ -23,10 +23,11 @@ local TYPICAL_COMBO_MIN = 30
 local TYPICAL_COMBO_MAX = 150
 local RUNE_PAD_SHARE = 0.20
 local ENERGY_PAD_SHARE = 0.15
-local LIMIT_SECONDS = 6 * 3600
+local HOURS = tonumber(process.args[3]) or 40
+local LIMIT_SECONDS = math.floor(HOURS * 3600)
 local RARE_CHANCE = 1000
-local TRANSCEND_TARGET = 3
-local ASCENSION_TARGETS = { 1, 2, 3, 5, 10 }
+local TRANSCEND_TARGET = tonumber(process.args[4]) or 1
+local ASCENSION_TARGETS = C.TRANSCEND_MIN_ASCENSIONS
 local STARTER_REBIRTH_TARGETS = { 1, 10, 40 }
 local ESSENCE: Types.CurrencyId = "essence"
 local ENERGY: Types.CurrencyId = "energy"
@@ -286,6 +287,8 @@ end
 
 local seed = tonumber(process.args[1]) or 1
 local samples = tonumber(process.args[2]) or 1
+assert(HOURS > 0 and HOURS < math.huge, "Use a positive, finite hour limit")
+assert(TRANSCEND_TARGET >= 1 and TRANSCEND_TARGET % 1 == 0, "Use a positive integer era count")
 assert(seed % 1 == 0 and seed > 0 and seed + samples < 2147378918, "Use a positive integer seed")
 assert(
 	samples % 1 == 0 and samples >= 1 and samples <= 50,
@@ -311,7 +314,7 @@ end
 do
 	print(`\nPacing across {samples} seeds (median, range, reached)`)
 	local keys = { "first_rebirth" }
-	for _, ascension in ASCENSION_TARGETS do
+	for ascension = 1, ASCENSION_TARGETS do
 		table.insert(keys, `ascension_{ascension}`)
 	end
 	for transcendence = 1, TRANSCEND_TARGET do
@@ -367,8 +370,11 @@ for _, def in C.Trees do
 		print(`{def.id}: {bought}/{def.maxLevel}`)
 	end
 end
+if process.args[3] then
+	return
+end
 for _, report in reports do
-	for _, ascension in ASCENSION_TARGETS do
+	for ascension = 1, ASCENSION_TARGETS do
 		assert(report.times[`ascension_{ascension}`], `Unreached ascension: {ascension}`)
 	end
 	for transcendence = 1, TRANSCEND_TARGET do
@@ -378,10 +384,16 @@ for _, report in reports do
 		)
 	end
 	for _, altar in C.RuneAltars do
-		assert(report.times[`altar_{altar.id}`], `Unreached altar: {altar.id}`)
+		local req = altar.requirement
+		if req.kind ~= "transcendences" or req.amount <= TRANSCEND_TARGET then
+			assert(report.times[`altar_{altar.id}`], `Unreached altar: {altar.id}`)
+		end
 	end
 	for _, zone in C.Zones do
-		assert(not zone.island or report.times[zone.id], `Unreached island: {zone.id}`)
+		local req = zone.requirement
+		if zone.island and (req.kind ~= "transcendences" or req.amount <= TRANSCEND_TARGET) then
+			assert(report.times[zone.id], `Unreached island: {zone.id}`)
+		end
 	end
 	for stage in C.Space.GALAXY_STAGES do
 		assert(report.times[`galaxy_{stage}`], `Unreached galaxy stage: {stage}`)

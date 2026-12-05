@@ -20,13 +20,13 @@ local Space = {
 	-- needs xpBase * xpGrowth^level. At maxLevel the stage can Evolve: level -> 0, stage + 1,
 	-- grants quasarCores and opens the next ring of the galaxy tree.
 	GALAXY_STAGES = table.freeze({
-		{ name = "Dust Cloud", maxLevel = 10, xpBase = 55, xpGrowth = 1.37, quasar = 1 },
-		{ name = "Protostar Nebula", maxLevel = 15, xpBase = 300, xpGrowth = 1.22, quasar = 3 },
-		{ name = "Spiral Galaxy", maxLevel = 20, xpBase = 9e4, xpGrowth = 1.22, quasar = 8 },
-		{ name = "Quasar Heart", maxLevel = 25, xpBase = 1.5e6, xpGrowth = 1.20, quasar = 20 },
-		{ name = "Cosmic Web", maxLevel = 30, xpBase = 3.5e6, xpGrowth = 1.22, quasar = 50 },
+		{ name = "Dust Cloud", maxLevel = 10, xpBase = 55, xpGrowth = 1.43, quasar = 1 },
+		{ name = "Protostar Nebula", maxLevel = 15, xpBase = 300, xpGrowth = 1.28, quasar = 3 },
+		{ name = "Spiral Galaxy", maxLevel = 20, xpBase = 9e4, xpGrowth = 1.28, quasar = 8 },
+		{ name = "Quasar Heart", maxLevel = 25, xpBase = 1.5e6, xpGrowth = 1.27, quasar = 20 },
+		{ name = "Cosmic Web", maxLevel = 30, xpBase = 3.5e6, xpGrowth = 1.28, quasar = 50 },
 	}),
-	GALAXY_ESSENCE_BONUS_PER_LEVEL = 0.05, -- multiplier = 1 + this * total galaxy level
+	GALAXY_ESSENCE_BONUS_PER_LEVEL = 0.025, -- multiplier = 1 + this * total galaxy level
 
 	-- Lunar Crater: collect one load per node and walk it to the refinery.
 	MOON_NODE_COUNT = 10,

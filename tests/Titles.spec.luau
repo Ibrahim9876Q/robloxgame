@@ -102,7 +102,8 @@ local absoluteChance = lateLuck / rarest.chance
 local genesisChance = (1 - absoluteChance) * lateLuck / C.Titles[21].chance
 local genesisHours = lateStats.titleRollCooldown / genesisChance / 3600
 local absoluteHours = lateStats.titleRollCooldown / absoluteChance / 3600
-assert(genesisHours < 10 and absoluteHours > 80, "Late build must preserve the top rarity gap")
+assert(genesisHours > 10, "A veteran build should still have a long hunt for Genesis")
+assert(absoluteHours > 8 * genesisHours, "Late builds should preserve the top rarity gap")
 
 -- Lune has no Roblox Random constructor. Its seeded integer RNG implements
 -- the same NextInteger contract through this adapter.

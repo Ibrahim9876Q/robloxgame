@@ -169,10 +169,13 @@ baseData.trees.neb_glow = 1
 baseData.currencies[ESSENCE] = B.new(99)
 local stats = Stats.compute(baseData)
 close(B.toNumber(stats.space.stardustValue), C.Space.BASE_STARDUST_VALUE * 1.5)
-close(B.toNumber(stats.space.quasarPerEvolve), C.Space.GALAXY_STAGES[4].quasar * 2)
+close(
+	B.toNumber(stats.space.quasarPerEvolve),
+	C.Space.GALAXY_STAGES[4].quasar * nodes.gal_heart.effect.perLevel
+)
 close(stats.auraPower, 2 / C.Space.AURA_POWER_LOG_CAP + 0.02)
 close(
 	stats.multipliers[nodes.gal_core.effect.stat],
-	1.5 ^ 2 * (1 + 46 * C.Space.GALAXY_ESSENCE_BONUS_PER_LEVEL)
+	nodes.gal_core.effect.perLevel ^ 2 * (1 + 46 * C.Space.GALAXY_ESSENCE_BONUS_PER_LEVEL)
 )
 print("Cosmos: milestones, stats, tree catalog and bulk pricing passed")

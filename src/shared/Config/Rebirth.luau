@@ -62,12 +62,12 @@ local keepTranscendenceBoards = table.clone(keepUpgradeBoards)
 table.remove(keepTranscendenceBoards, table.find(keepTranscendenceBoards, "energy"))
 
 return table.freeze({
-	baseRequirement = 1e6,
-	introCount = 100,
-	quadraticCost = 1_000,
-	lateCostStart = 100_000,
+	baseRequirement = 2.2e7,
+	introCount = 20,
+	quadraticCost = 30_000,
+	lateCostStart = 250,
 	lateCostBase = 1e12,
-	lateCostGrowth = 1.00003,
+	lateCostGrowth = 1.045,
 	pointsPerRebirth = 1,
 	legacyActiveRebirthPoints = 1,
 	maxCount = 2 ^ 53 - 1,
@@ -84,7 +84,8 @@ return table.freeze({
 		profileFields = table.freeze(keepRebirthFields),
 	}),
 	ascension = table.freeze({
-		bonusPerAscension = 1.5,
+		bonusPerAscension = 0.45,
+		bonusExponent = 0.65,
 		keepSpawnUpgrades = keptSpawnUpgrades,
 		reset = table.freeze({
 			currencies = resetCurrencies,

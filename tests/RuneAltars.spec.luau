@@ -36,7 +36,7 @@ do
 		`Legacy rune changed pool: {id}`
 	)
 end
-assert(F.runeBoost(runes.dawn, runes.dawn.boosts[1], 16) == 1.2)
+assert(math.abs(F.runeBoost(runes.dawn, runes.dawn.boosts[1], 16) - 1.14) < 1e-12)
 assert(F.runeBoost(runes.dusk, runes.dusk.boosts[2], 35) == 1)
 
 type Rng = { NextNumber: (Rng) -> number }
@@ -94,10 +94,14 @@ assert(not F.altarUnlocked(data, "advanced") and not F.altarUnlocked(data, "prim
 data.ascensions = 1
 assert(F.altarUnlocked(data, "advanced") and not F.altarUnlocked(data, "prime"))
 data.ascensions = 5
+assert(not F.altarUnlocked(data, "prime"))
+data.ascensions = 6
 assert(F.altarUnlocked(data, "prime") and not F.altarUnlocked(data, "ancient"))
 data.transcendences = 1
 assert(F.altarUnlocked(data, "ancient") and not F.altarUnlocked(data, "celestial"))
 data.transcendences = 3
+assert(not F.altarUnlocked(data, "celestial"))
+data.transcendences = 4
 assert(F.altarUnlocked(data, "celestial"))
 
 data.runeAltars.starter = { opened = 5000, seconds = 45.75 }

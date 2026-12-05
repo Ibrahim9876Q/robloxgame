@@ -40,8 +40,8 @@ assert(
 for _, definition in Modules.Config.RuneAltars do
 	if definition.id == "prime" then
 		assert(
-			definition.zone == "twilight_field" and definition.requirement.amount == 5,
-			"Prime should keep its original milestone at the new location"
+			definition.zone == "twilight_field" and definition.requirement.amount == 6,
+			"Prime should unlock at six Ascensions in the arrival plaza"
 		)
 	end
 end
@@ -52,7 +52,7 @@ assert(
 )
 for _, definition in Modules.Config.Fields do
 	if definition.id == "twilight_field" then
-		assert(definition.valueMult == 25, "Twilight must yield x25 Essence")
+		assert(definition.valueMult == 5, "Twilight must yield x5 Essence")
 	end
 end
 

@@ -80,6 +80,7 @@ add("upgrades", "Upgrades", colors.shards, {
 		.. rich("Rebirth Points", colors.shards)
 		.. " for magnets and faster rune openings.",
 	"Use " .. rich("Buy Max", green) .. " to buy as many levels as you can afford.",
+	"Stacked boosts give smaller gains after the combined multiplier grows large.",
 	"On an " .. rich("Island Tree", purple) .. ", buy a linked parent to reveal its next tile.",
 	"Open a Tree Portal to buy from the tree screen. Some tiles take two currencies.",
 	"On a floor tile, press E or tap to buy. Hold or use Shift to buy Max.",
@@ -295,7 +296,7 @@ add("teleport", "Teleport & Lifts", colors.teleport, {
 add("transcend", "Transcendence", colors.aether, {
 	"Reach " .. fmt(Config.TRANSCEND_MIN_ASCENSIONS) .. " Ascensions and earn " .. fmt(
 		Config.TRANSCEND_ESSENCE_REQUIREMENT
-	) .. " Essence this run.",
+	) .. " Essence this run for your first Transcendence. Later goals rise each time.",
 	"Transcend at the "
 		.. rich("Rift", purple)
 		.. " for Aether, permanent upgrades and upper-floor rewards.",

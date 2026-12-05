@@ -10,7 +10,7 @@ local ESSENCE: Types.CurrencyId = "essence"
 local REBIRTH_POINTS: Types.CurrencyId = "shards"
 local AETHER: Types.CurrencyId = "aether"
 local ASCEND_BASE = table.freeze(BigNum.new(Config.ASCEND_REQUIREMENT))
-local TRANSCEND_REQUIREMENT = BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT)
+local TRANSCEND_REQUIREMENT = table.freeze(BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT))
 local LATE_COST_LOG = math.log10(REBIRTH.lateCostBase)
 local LATE_GROWTH_LOG = math.log10(REBIRTH.lateCostGrowth)
 
@@ -122,32 +122,60 @@ function ProgressionFormulas.lifetimeAscensions(data: Types.PlayerData): number
 end
 
 function ProgressionFormulas.ascensionMultiplier(ascensions: number): number
-	return 1 + REBIRTH.ascension.bonusPerAscension * ascensions
+	return 1 + REBIRTH.ascension.bonusPerAscension * ascensions ^ REBIRTH.ascension.bonusExponent
 end
 
-local function eraScale(transcendences: number): Types.BigNum
-	return BigNum.powNum(Config.ASCEND_TRANSCENDENCE_GROWTH, math.sqrt(transcendences))
+function ProgressionFormulas.essenceTier(ascensions: number): number
+	local tiers = Config.EssenceTiers
+	for i = #tiers, 1, -1 do
+		if ascensions >= tiers[i].ascensionsRequired then
+			return tiers[i].index
+		end
+	end
+	return tiers[1].index
+end
+
+local function eraGrowth(transcendences: number): Types.BigNum
+	return BigNum.powNum(Config.PRESTIGE_ERA_GROWTH, transcendences - 1)
 end
 
 function ProgressionFormulas.ascendRequirement(
 	ascensions: number,
 	transcendences: number?
 ): Types.BigNum
-	local requirement = if ascensions == 0
-		then ASCEND_BASE
-		else BigNum.mul(
-			ASCEND_BASE,
+	local milestones = Config.ASCEND_MILESTONE_REQUIREMENTS
+	local milestoneIndex = math.min(ascensions + 1, #milestones)
+	local requirement: Types.BigNum
+	if transcendences and transcendences > 0 then
+		-- Floor 3 and permanent upgrades survive the reset. Start from the later economy's base.
+		local tier = Config.EssenceTiers[ProgressionFormulas.essenceTier(ascensions)]
+		local base = if ascensions == 0
+			then Config.ASCEND_LATER_ERA_OPENING
+			else Config.ASCEND_LATER_ERA_BASE
+				* Config.ASCEND_LATER_ERA_GROWTH ^ (milestoneIndex - 1)
+		requirement = BigNum.mulNum(eraGrowth(transcendences), base * tier.valueMult)
+	else
+		requirement = if ascensions == 0
+			then ASCEND_BASE
+			else BigNum.new(milestones[milestoneIndex])
+	end
+	local tailSteps = ascensions + 1 - milestoneIndex
+	if tailSteps > 0 then
+		return BigNum.mul(
+			requirement,
 			BigNum.powNum(
 				Config.ASCEND_REQUIREMENT_GROWTH,
-				ascensions ^ Config.ASCEND_REQUIREMENT_EXPONENT
+				tailSteps ^ Config.ASCEND_REQUIREMENT_EXPONENT
 			)
 		)
-	if ascensions >= Config.ASCEND_TWILIGHT_THRESHOLD then
-		requirement = BigNum.mulNum(requirement, Config.ASCEND_TWILIGHT_REQUIREMENT_MULT)
 	end
-	return if transcendences and transcendences > 0
-		then BigNum.mul(requirement, eraScale(transcendences))
-		else requirement
+	return requirement
+end
+
+function ProgressionFormulas.transcendRequirement(transcendences: number): Types.BigNum
+	return if transcendences == 0
+		then TRANSCEND_REQUIREMENT
+		else BigNum.mulNum(eraGrowth(transcendences), Config.TRANSCEND_LATER_ERA_BASE)
 end
 
 function ProgressionFormulas.galaxyTotalLevel(galaxy: Types.GalaxyState): number
@@ -183,29 +211,20 @@ function ProgressionFormulas.applyTranscendence(data: Types.PlayerData, aether: 
 end
 
 function ProgressionFormulas.aetherGain(data: Types.PlayerData, multiplier: number?): Types.BigNum
+	if data.ascensions < Config.TRANSCEND_MIN_ASCENSIONS then
+		return BigNum.zero()
+	end
 	local essence = data.essenceThisAscension
-	if
-		data.ascensions < Config.TRANSCEND_MIN_ASCENSIONS
-		or BigNum.lt(essence, TRANSCEND_REQUIREMENT)
-	then
+	local requirement = ProgressionFormulas.transcendRequirement(data.transcendences)
+	if BigNum.lt(essence, requirement) then
 		return BigNum.zero()
 	end
 	local ascensions = BigNum.divNum(BigNum.new(data.ascensions), Config.TRANSCEND_MIN_ASCENSIONS)
 	local base = BigNum.mulNum(
 		BigNum.pow(ascensions, Config.TRANSCEND_AETHER_EXPONENT),
-		BigNum.log10(BigNum.div(essence, TRANSCEND_REQUIREMENT)) + 1
+		BigNum.log10(BigNum.div(essence, requirement)) + 1
 	)
 	return BigNum.mulNum(BigNum.floor(base), multiplier or 1)
-end
-
-function ProgressionFormulas.essenceTier(ascensions: number): number
-	local tiers = Config.EssenceTiers
-	for i = #tiers, 1, -1 do
-		if ascensions >= tiers[i].ascensionsRequired then
-			return tiers[i].index
-		end
-	end
-	return tiers[1].index
 end
 
 -- log(1 + x) loses small positive balances to rounding when computed via BigNum.add.

@@ -33,6 +33,7 @@ type Derived = {
 }
 local B = Modules.BigNum :: { new: (number) -> Big, toNumber: (Big) -> number }
 local S = (Modules.Stats :: unknown) :: { compute: (Types.PlayerData) -> Derived }
+local F = Modules.Formulas
 local C = Modules.Config :: {
 	BASE_ESSENCE_VALUE: number,
 	BASE_SPAWN_INTERVAL: number,
@@ -56,7 +57,19 @@ local C = Modules.Config :: {
 	RUNE_INDEX_BONUS: number,
 	Upgrades: { { id: string, effect: { stat: string, kind: string, perLevel: number } } },
 	EssenceTiers: { { valueMult: number } },
+	Runes: { Types.RuneDef },
+	Titles: { Types.TitleDef },
+	STACKING_LIMITS: { [string]: { knee: number, exponent: number } },
 }
+
+local runes: { [string]: Types.RuneDef } = {}
+for _, def in C.Runes do
+	runes[def.id] = def
+end
+
+local function runeBoost(id: string, boost: number, count: number): number
+	return F.runeBoost(runes[id], runes[id].boosts[boost], count)
+end
 
 local effects: { [string]: number } = {}
 for _, def in C.Upgrades do
@@ -109,8 +122,8 @@ close(base.multipliers.runeIndex, 1)
 data.titles = { wanderer = 100, emberheart = 1, glimmer = 0, ashen = -1 }
 data.runes = { storm = 80, tide = 1, gale = 0, dawn = -1 }
 local collection = S.compute(data)
-local titleIndex = (1 + C.TITLE_INDEX_BONUS) ^ 2
-local runeIndex = (1 + C.RUNE_INDEX_BONUS) ^ 2
+local titleIndex = 1 + 2 * C.TITLE_INDEX_BONUS
+local runeIndex = 1 + 2 * C.RUNE_INDEX_BONUS
 close(collection.multipliers.titleIndex, titleIndex)
 close(collection.multipliers.runeIndex, runeIndex)
 close(B.toNumber(collection.essenceValue), C.BASE_ESSENCE_VALUE * titleIndex * runeIndex)
@@ -174,11 +187,13 @@ data.titles = { emberheart = 1, wanderer = 25 }
 data.equippedTitle = "wanderer"
 data.bestTitleRank = Modules.Formulas.titleRank("emberheart")
 data.ascensions = C.TRANSCEND_MIN_ASCENSIONS
-data.currencies["essence"] = B.new(100e6)
-data.essenceThisAscension = Modules.Formulas.ascendRequirement(data.ascensions)
+data.currencies.essence = F.rebirthCost(0, 100)
+data.essenceThisAscension = B.new(1e28)
 
 local combined = S.compute(data)
-local tierMultiplier = C.EssenceTiers[5].valueMult
+local tier = F.essenceTier(data.ascensions)
+local tierMultiplier = C.EssenceTiers[tier].valueMult
+local titleMultiplier = C.Titles[data.bestTitleRank].essenceMult
 local persistentEssence = effects.asc_essence ^ 3
 	* effects.en_essence
 	* effects.tr_essence
@@ -186,17 +201,20 @@ local persistentEssence = effects.asc_essence ^ 3
 	* combined.ascensionMultiplier
 local essenceMult = effects.ess_value ^ 2
 	* persistentEssence
-	* 1.5
-	* 2
+	* runeBoost("dawn", 1, 100)
+	* titleMultiplier
 	* titleIndex
-	* (1 + C.RUNE_INDEX_BONUS) ^ 7
+	* (1 + 7 * C.RUNE_INDEX_BONUS)
 assert(
-	combined.essenceTier == 5 and combined.canAscend and combined.canTranscend,
+	combined.essenceTier == tier and combined.canAscend and combined.canTranscend,
 	"Prestige should be available at both thresholds"
 )
 close(combined.multipliers.essenceMult, essenceMult)
 close(B.toNumber(combined.essenceValue), C.BASE_ESSENCE_VALUE * essenceMult)
-close(combined.spawnInterval, C.BASE_SPAWN_INTERVAL / (effects.ess_spawn ^ 3 * 1.04))
+close(
+	combined.spawnInterval,
+	C.BASE_SPAWN_INTERVAL / (effects.ess_spawn ^ 3 * runeBoost("ember", 1, 100))
+)
 assert(combined.spawnAmount == C.BASE_SPAWN_AMOUNT + 2, "Spawn bulk should include its upgrade")
 assert(
 	combined.fieldCapacity == C.BASE_FIELD_CAPACITY + 32,
@@ -211,7 +229,11 @@ close(
 	assert(combined.magnetInterval, "An upgraded magnet should have a pulse interval"),
 	C.MAGNET_BASE_INTERVAL - 3 * C.MAGNET_STEP
 )
-close(combined.runeInterval, C.BASE_RUNE_INTERVAL / (1.25 ^ 2 * 1.15 ^ 3 * 1.2))
+close(
+	combined.runeInterval,
+	C.BASE_RUNE_INTERVAL
+		/ (effects.asc_runespeed ^ 2 * effects.rn_speed ^ 3 * runeBoost("gale", 1, 100))
+)
 local opening = Modules.Formulas.altarStats(data, "starter", combined)
 close(opening.interval, combined.runeInterval / 1.2)
 close(opening.luck, combined.runeLuck * 1.15)
@@ -220,18 +242,22 @@ assert(
 	combined.runeBulk == C.BASE_RUNE_BULK + 1 + 2 + 2,
 	"Global rune bulk should include upgrades and additive rune boosts"
 )
-close(combined.runeLuck, 1.2 ^ 2 * 1.2)
+close(combined.runeLuck, effects.rn_luck ^ 2 * runeBoost("storm", 1, 100))
 close(combined.runeDustMult, effects.rn_dust ^ 2)
-close(combined.titleLuck, effects.en_luck * effects.tr_luck ^ 2 * 1.2)
+close(combined.titleLuck, effects.en_luck * effects.tr_luck ^ 2 * runeBoost("dusk", 1, 100))
 close(
 	B.toNumber(combined.energyPerSecond),
-	C.BASE_ENERGY_PER_SECOND * effects.en_gain ^ 2 * 1.5 * 2.1
+	C.BASE_ENERGY_PER_SECOND
+		* effects.en_gain ^ 2
+		* runeBoost("verdant", 1, 100)
+		* runeBoost("storm", 2, 100)
 )
 assert(combined.rebirthCount == 100)
-assert(combined.ascensionMultiplier == 16 and combined.nextAscensionMultiplier == 17.5)
+close(combined.ascensionMultiplier, F.ascensionMultiplier(data.ascensions))
+close(combined.nextAscensionMultiplier, F.ascensionMultiplier(data.ascensions + 1))
 close(
 	B.toNumber(combined.rebirthPointGain),
-	math.floor(100 * effects.asc_shards * effects.tr_shards * 1.3)
+	math.floor(100 * effects.asc_shards * effects.tr_shards * runeBoost("tide", 1, 100))
 )
 assert(B.toNumber(combined.aetherGain) >= effects.tr_aether)
 assert(
@@ -255,13 +281,54 @@ assert(
 	clamped.fieldCapacity == C.BASE_FIELD_CAPACITY + 8 * 30,
 	"Clamp levels before applying their effects"
 )
-close(clamped.runeInterval, C.BASE_RUNE_INTERVAL / (1.25 ^ 2 * 1.15 ^ 3 * 2))
+local rawSpeed = effects.asc_runespeed ^ 2 * effects.rn_speed ^ 3 * runeBoost("gale", 1, 1e12)
+close(clamped.runeInterval, C.BASE_RUNE_INTERVAL / rawSpeed)
 close(
 	B.toNumber(clamped.essenceValue),
-	C.BASE_ESSENCE_VALUE * persistentEssence * 2 * titleIndex * (1 + C.RUNE_INDEX_BONUS)
+	C.BASE_ESSENCE_VALUE
+		* persistentEssence
+		* titleMultiplier
+		* titleIndex
+		* (1 + C.RUNE_INDEX_BONUS)
 )
 
 data.runeAltars.starter.opened = 18000
 local veteran = S.compute(data)
 close(B.toNumber(veteran.essenceValue), B.toNumber(clamped.essenceValue) * 1.5)
+local stacked = Modules.ProfileSchema.new(0)
+stacked.upgrades.ess_value = 45
+stacked.upgrades.asc_essence = 20
+local raw = effects.ess_value ^ 45 * effects.asc_essence ^ 20
+local limit = C.STACKING_LIMITS.essenceMult
+local reduced = S.compute(stacked).multipliers.essenceMult
+close(reduced, limit.knee * (raw / limit.knee) ^ limit.exponent)
+stacked.upgrades.asc_essence = 21
+local upgraded = S.compute(stacked).multipliers.essenceMult
+assert(upgraded > reduced and upgraded < reduced * effects.asc_essence)
+
+local runeStack, discovered = 1, 0
+for _, rune in C.Runes do
+	for _, boost in rune.boosts do
+		if boost.stat == "essenceMult" then
+			stacked.runes[rune.id] = 1e12
+			runeStack *= boost.cap
+			discovered += 1
+		end
+	end
+end
+stacked.upgrades.en_essence = 16
+stacked.upgrades.tr_essence = 16
+local lateRaw = raw
+	* effects.asc_essence
+	* effects.en_essence ^ 16
+	* effects.tr_essence ^ 16
+	* runeStack
+	* (1 + discovered * C.RUNE_INDEX_BONUS)
+local firstTaper = limit.knee * (lateRaw / limit.knee) ^ limit.exponent
+local lateLimit = C.LATE_ESSENCE_STACKING_LIMIT
+assert(firstTaper > lateLimit.knee)
+close(
+	S.compute(stacked).multipliers.essenceMult,
+	lateLimit.knee * (firstTaper / lateLimit.knee) ^ lateLimit.exponent
+)
 print("Stats: all tests passed")

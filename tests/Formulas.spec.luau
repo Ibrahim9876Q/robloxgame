@@ -24,6 +24,9 @@ local B = (Modules.BigNum :: unknown) :: {
 	eq: (Big, Big) -> boolean,
 	lt: (Big, Big) -> boolean,
 	gte: (Big, Big) -> boolean,
+	gt: (Big, Big) -> boolean,
+	isZero: (Big) -> boolean,
+	one: () -> Big,
 	add: (Big, Big) -> Big,
 	mulNum: (Big, number) -> Big,
 }
@@ -33,6 +36,7 @@ local F = (Modules.Formulas :: unknown) :: {
 	aetherGain: (Profile, number?) -> Big,
 	essenceTier: (number) -> number,
 	ascendRequirement: (number, number?) -> Big,
+	transcendRequirement: (number) -> Big,
 	offlineEarnings: (Profile, OfflineStats, number) -> Big,
 }
 local C = (Modules.Config :: unknown) :: {
@@ -151,27 +155,44 @@ for i, tier in C.EssenceTiers do
 	end
 end
 close(F.ascendRequirement(0), B.new(C.ASCEND_REQUIREMENT))
-local lastCost, lastRatio = B.log10(F.ascendRequirement(0)), 0
-for ascensions = 1, 30 do
-	local cost = B.log10(F.ascendRequirement(ascensions))
-	assert(cost > lastCost)
-	if ascensions ~= 4 then
-		assert(cost - lastCost > lastRatio, `Ascension growth slowed at {ascensions}`)
+local lastCost = F.ascendRequirement(0)
+local lastTailRatio = 0
+for ascensions = 1, 40 do
+	local cost = F.ascendRequirement(ascensions)
+	assert(B.gt(cost, lastCost), `Ascension {ascensions + 1} should cost more`)
+	if ascensions >= C.TRANSCEND_MIN_ASCENSIONS then
+		local tailRatio = B.log10(cost) - B.log10(lastCost)
+		assert(tailRatio > lastTailRatio, `Endgame growth slowed at {ascensions}`)
+		lastTailRatio = tailRatio
 	end
-	lastRatio = cost - lastCost
+	assert(B.gt(F.ascendRequirement(ascensions, 1), F.ascendRequirement(ascensions - 1, 1)))
+	assert(B.gt(F.ascendRequirement(ascensions, 2), F.ascendRequirement(ascensions, 1)))
 	lastCost = cost
 end
 assert(B.log10(F.ascendRequirement(200)) > 308)
 assert(B.lt(F.ascendRequirement(0), F.ascendRequirement(0, 1)))
 
+for era = 1, 5 do
+	local requirement = F.transcendRequirement(era)
+	assert(B.gt(requirement, F.transcendRequirement(era - 1)))
+	if era > 1 then
+		close(requirement, B.mulNum(F.transcendRequirement(era - 1), C.PRESTIGE_ERA_GROWTH))
+	end
+	data.transcendences = era
+	data.essenceThisAscension = B.mulNum(requirement, 0.99)
+	assert(B.isZero(F.aetherGain(data)))
+	data.essenceThisAscension = requirement
+	close(F.aetherGain(data), B.one())
+end
+
 local stats = { essenceValue = B.new(4), spawnInterval = 2, spawnAmount = 3, fieldCapacity = 2 }
 close(F.offlineEarnings(data, stats, -60), B.new(0))
 close(F.offlineEarnings(data, stats, 60), B.new(60))
 data.zones.twilight_field = true
-close(F.offlineEarnings(data, stats, 60), B.new(1500))
+close(F.offlineEarnings(data, stats, 60), B.new(300))
 data.zones.astral_field = true
 local capped = F.offlineEarnings(data, stats, C.OFFLINE_CAP_SECONDS)
-close(capped, B.new(C.OFFLINE_CAP_SECONDS * 1e4))
+close(capped, B.new(C.OFFLINE_CAP_SECONDS * 35))
 assert(
 	B.eq(capped, F.offlineEarnings(data, stats, 1e9)),
 	"Offline awards should stop growing at the cap"

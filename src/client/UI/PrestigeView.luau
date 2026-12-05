@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BigNum = require(Shared.Util.BigNum)
 local Types = require(Shared.Types)
+local Formulas = require(Shared.Formulas)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
@@ -78,12 +79,11 @@ function PrestigeView.new(parent: Frame): (Types.ClientState) -> ()
 		52
 	)
 	button.setEnabled(false)
-	local essenceRequirement = BigNum.new(Config.TRANSCEND_ESSENCE_REQUIREMENT)
 
 	return function(state)
 		local stats, data = state.stats, state.data
 		local tier = Theme.tier(stats.essenceTier)
-		local goal = essenceRequirement
+		local goal = Formulas.transcendRequirement(data.transcendences)
 		local amount = data.essenceThisAscension
 		gain.Text = "+" .. BigNum.format(stats.aetherGain)
 		progress.label.Text = BigNum.format(amount) .. " / " .. BigNum.format(goal) .. " ESSENCE"

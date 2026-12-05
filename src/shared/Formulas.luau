@@ -10,6 +10,7 @@ local Types = require(script.Parent.Types)
 
 local Formulas = {
 	ascendRequirement = Progression.ascendRequirement,
+	transcendRequirement = Progression.transcendRequirement,
 	rebirthCost = Progression.rebirthCost,
 	rebirthRequirement = Progression.rebirthRequirement,
 	rebirthCount = Progression.rebirthCount,

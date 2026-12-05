@@ -42,16 +42,16 @@ local function rune(
 	})
 end
 
-rune("starter", 1, "dawn", "Rune of Dawn", 1, { mult("essenceMult", 0.05, 3) })
-rune("starter", 2, "ember", "Ember Rune", 5, { mult("spawnSpeed", 0.004, 1.8) })
-rune("starter", 3, "gale", "Gale Rune", 30, { mult("runeSpeed", 0.02, 2) })
+rune("starter", 1, "dawn", "Rune of Dawn", 1, { mult("essenceMult", 0.035, 2.08) })
+rune("starter", 2, "ember", "Ember Rune", 5, { mult("spawnSpeed", 0.0028, 1.432) })
+rune("starter", 3, "gale", "Gale Rune", 30, { mult("runeSpeed", 0.014, 1.54) })
 rune(
 	"starter",
 	4,
 	"afterglow",
 	"Afterglow",
 	100,
-	{ mult("essenceMult", 0.1, 2.5), mult("runeSpeed", 0.012, 1.5) }
+	{ mult("essenceMult", 0.07, 1.81), mult("runeSpeed", 0.0084, 1.27) }
 )
 rune(
 	"starter",
@@ -59,7 +59,7 @@ rune(
 	"frost",
 	"Frost Rune",
 	350,
-	{ mult("essenceMult", 0.2, 4), add("collectRange", 0.35, 4) }
+	{ mult("essenceMult", 0.14, 2.62), add("collectRange", 0.35, 4) }
 )
 rune(
 	"starter",
@@ -67,7 +67,7 @@ rune(
 	"blue_hour",
 	"Blue Hour",
 	850,
-	{ mult("spawnSpeed", 0.09, 2), mult("runeDustMult", 0.14, 2) }
+	{ mult("spawnSpeed", 0.063, 1.54), mult("runeDustMult", 0.098, 1.54) }
 )
 rune(
 	"starter",
@@ -75,23 +75,23 @@ rune(
 	"sunskimmer",
 	"Sunskimmer",
 	2200,
-	{ mult("essenceMult", 0.3, 5), mult("runeLuck", 0.05, 2) }
+	{ mult("essenceMult", 0.21, 3.16), mult("runeLuck", 0.035, 1.54) }
 )
 rune("starter", 8, "first_light", "First Light", 5000, {
-	mult("essenceMult", 0.5, 8),
-	mult("runeSpeed", 0.14, 2),
+	mult("essenceMult", 0.35, 4.78),
+	mult("runeSpeed", 0.098, 1.54),
 	add("runeBulk", 0.5, 8),
 })
 
-rune("advanced", 1, "tide", "Tide Rune", 1, { mult("shardMult", 0.03, 3) })
-rune("advanced", 2, "verdant", "Verdant Rune", 8, { mult("energyMult", 0.05, 4) })
+rune("advanced", 1, "tide", "Tide Rune", 1, { mult("shardMult", 0.021, 2.08) })
+rune("advanced", 2, "verdant", "Verdant Rune", 8, { mult("energyMult", 0.035, 2.62) })
 rune(
 	"advanced",
 	3,
 	"dusk",
 	"Dusk Rune",
 	35,
-	{ mult("titleLuck", 0.02, 2), add("runeBulk", 0.22, 10) }
+	{ mult("titleLuck", 0.014, 1.54), add("runeBulk", 0.22, 10) }
 )
 rune(
 	"advanced",
@@ -99,7 +99,7 @@ rune(
 	"storm",
 	"Storm Rune",
 	180,
-	{ mult("runeLuck", 0.02, 2.5), mult("energyMult", 0.11, 4) }
+	{ mult("runeLuck", 0.014, 1.81), mult("energyMult", 0.077, 2.62) }
 )
 rune(
 	"advanced",
@@ -107,7 +107,7 @@ rune(
 	"void",
 	"Void Rune",
 	1200,
-	{ mult("shardMult", 0.3, 5), add("runeBulk", 0.35, 12) }
+	{ mult("shardMult", 0.21, 3.16), add("runeBulk", 0.35, 12) }
 )
 rune(
 	"advanced",
@@ -115,27 +115,27 @@ rune(
 	"astral",
 	"Astral Rune",
 	8000,
-	{ mult("essenceMult", 1.3, 10), mult("energyMult", 0.18, 5) }
+	{ mult("essenceMult", 0.91, 5.86), mult("energyMult", 0.126, 3.16) }
 )
 rune("advanced", 7, "primordial", "Primordial Rune", 40000, {
-	mult("titleLuck", 0.5, 6),
-	mult("shardMult", 0.4, 6),
+	mult("titleLuck", 0.35, 3.7),
+	mult("shardMult", 0.28, 3.7),
 	add("runeBulk", 0.6, 16),
 })
 rune("advanced", 8, "corona_break", "Corona Break", 100000, {
-	mult("energyMult", 1.2, 16),
-	mult("shardMult", 0.8, 10),
+	mult("energyMult", 0.84, 9.1),
+	mult("shardMult", 0.56, 5.86),
 	add("runeBulk", 0.8, 22),
 })
 
-rune("prime", 1, "orbit_seed", "Orbit Seed", 1, { mult("stardustMult", 0.08, 5) })
+rune("prime", 1, "orbit_seed", "Orbit Seed", 1, { mult("stardustMult", 0.056, 3.16) })
 rune(
 	"prime",
 	2,
 	"magnetar",
 	"Magnetar",
 	12,
-	{ mult("runeLuck", 0.06, 4), mult("starSpawnSpeed", 0.06, 2.5) }
+	{ mult("runeLuck", 0.042, 2.62), mult("starSpawnSpeed", 0.042, 1.81) }
 )
 rune(
 	"prime",
@@ -143,7 +143,7 @@ rune(
 	"night_glass",
 	"Night Glass",
 	95,
-	{ mult("titleLuck", 0.12, 5), mult("runeDustMult", 0.1, 4) }
+	{ mult("titleLuck", 0.084, 3.16), mult("runeDustMult", 0.07, 2.62) }
 )
 rune(
 	"prime",
@@ -151,7 +151,7 @@ rune(
 	"starwell",
 	"Starwell",
 	600,
-	{ mult("stardustMult", 0.22, 8), mult("galaxyFeedMult", 0.1, 3.5) }
+	{ mult("stardustMult", 0.154, 4.78), mult("galaxyFeedMult", 0.07, 2.35) }
 )
 rune(
 	"prime",
@@ -159,7 +159,7 @@ rune(
 	"pulsar_echo",
 	"Pulsar Echo",
 	4800,
-	{ mult("runeLuck", 0.3, 8), mult("titleLuck", 0.24, 6) }
+	{ mult("runeLuck", 0.21, 4.78), mult("titleLuck", 0.168, 3.7) }
 )
 rune(
 	"prime",
@@ -167,27 +167,27 @@ rune(
 	"parallax",
 	"Parallax",
 	33000,
-	{ mult("stardustMult", 0.7, 14), add("starCapacity", 1.2, 24) }
+	{ mult("stardustMult", 0.49, 8.02), add("starCapacity", 1.2, 24) }
 )
 rune("prime", 7, "aphelion", "Aphelion", 220000, {
-	mult("runeLuck", 0.8, 13),
-	mult("titleLuck", 0.6, 10),
-	mult("essenceMult", 1, 10),
+	mult("runeLuck", 0.56, 7.48),
+	mult("titleLuck", 0.42, 5.86),
+	mult("essenceMult", 0.7, 5.86),
 })
 rune("prime", 8, "binary_crown", "Binary Crown", 1000000, {
-	mult("stardustMult", 1.8, 24),
-	mult("runeLuck", 1.2, 18),
-	mult("titleLuck", 1, 14),
+	mult("stardustMult", 1.26, 13.42),
+	mult("runeLuck", 0.84, 10.18),
+	mult("titleLuck", 0.7, 8.02),
 })
 
-rune("ancient", 1, "relic_dust", "Relic Dust", 1, { mult("essenceMult", 0.09, 8) })
+rune("ancient", 1, "relic_dust", "Relic Dust", 1, { mult("essenceMult", 0.063, 4.78) })
 rune(
 	"ancient",
 	2,
 	"long_night",
 	"Long Night",
 	24,
-	{ mult("aetherMult", 0.025, 3), mult("runeSpeed", 0.04, 2) }
+	{ mult("aetherMult", 0.0175, 2.08), mult("runeSpeed", 0.028, 1.54) }
 )
 rune(
 	"ancient",
@@ -195,7 +195,7 @@ rune(
 	"redshift",
 	"Redshift",
 	240,
-	{ mult("essenceMult", 0.25, 14), mult("solarMult", 0.2, 8) }
+	{ mult("essenceMult", 0.175, 8.02), mult("solarMult", 0.14, 4.78) }
 )
 rune(
 	"ancient",
@@ -203,7 +203,7 @@ rune(
 	"epoch_shard",
 	"Epoch Shard",
 	2500,
-	{ mult("aetherMult", 0.12, 6), mult("shardMult", 0.45, 12) }
+	{ mult("aetherMult", 0.084, 3.7), mult("shardMult", 0.315, 6.94) }
 )
 rune(
 	"ancient",
@@ -211,7 +211,7 @@ rune(
 	"fossil_star",
 	"Fossil Star",
 	35000,
-	{ mult("essenceMult", 0.85, 24), mult("aetherMult", 0.24, 9) }
+	{ mult("essenceMult", 0.595, 13.42), mult("aetherMult", 0.168, 5.32) }
 )
 rune(
 	"ancient",
@@ -219,27 +219,27 @@ rune(
 	"graven_sun",
 	"Graven Sun",
 	480000,
-	{ mult("essenceMult", 1.7, 45), mult("solarMult", 0.9, 15) }
+	{ mult("essenceMult", 1.19, 24.76), mult("solarMult", 0.63, 8.56) }
 )
 rune("ancient", 7, "deep_time", "Deep Time", 6500000, {
-	mult("essenceMult", 2.5, 60),
-	mult("aetherMult", 0.65, 15),
-	mult("runeLuck", 0.7, 14),
+	mult("essenceMult", 1.75, 32.86),
+	mult("aetherMult", 0.455, 8.56),
+	mult("runeLuck", 0.49, 8.02),
 })
 rune("ancient", 8, "before_stars", "Before the Stars", 50000000, {
-	mult("essenceMult", 4, 100),
-	mult("aetherMult", 1.2, 24),
-	mult("voidMult", 0.75, 12),
+	mult("essenceMult", 2.8, 54.46),
+	mult("aetherMult", 0.84, 13.42),
+	mult("voidMult", 0.525, 6.94),
 })
 
-rune("celestial", 1, "sky_thread", "Sky Thread", 1, { mult("starlightMult", 0.12, 9) })
+rune("celestial", 1, "sky_thread", "Sky Thread", 1, { mult("starlightMult", 0.084, 5.32) })
 rune(
 	"celestial",
 	2,
 	"zenith",
 	"Zenith",
 	40,
-	{ mult("essenceMult", 0.35, 24), mult("energyMult", 0.28, 10) }
+	{ mult("essenceMult", 0.245, 13.42), mult("energyMult", 0.196, 5.86) }
 )
 rune(
 	"celestial",
@@ -247,34 +247,34 @@ rune(
 	"prismwake",
 	"Prismwake",
 	600,
-	{ mult("aetherMult", 0.18, 8), mult("titleLuck", 0.35, 12) }
+	{ mult("aetherMult", 0.126, 4.78), mult("titleLuck", 0.245, 6.94) }
 )
 rune("celestial", 4, "gravity_loom", "Gravity Loom", 12000, {
-	mult("shardMult", 0.8, 16),
-	mult("moonstoneMult", 0.65, 15),
-	mult("voidMult", 0.35, 12),
+	mult("shardMult", 0.56, 9.1),
+	mult("moonstoneMult", 0.455, 8.56),
+	mult("voidMult", 0.245, 6.94),
 })
 rune("celestial", 5, "radiant_knot", "Radiant Knot", 240000, {
-	mult("runeSpeed", 0.6, 6),
-	mult("runeLuck", 1.2, 20),
+	mult("runeSpeed", 0.42, 3.7),
+	mult("runeLuck", 0.84, 11.26),
 	add("runeBulk", 1.6, 48),
 })
 rune("celestial", 6, "quasar_veil", "Quasar Veil", 3800000, {
-	mult("quasarMult", 1.2, 20),
-	mult("cometMult", 1.6, 24),
-	mult("nebulaMult", 1.6, 24),
+	mult("quasarMult", 0.84, 11.26),
+	mult("cometMult", 1.12, 13.42),
+	mult("nebulaMult", 1.12, 13.42),
 })
 rune("celestial", 7, "cosmic_horizon", "Cosmic Horizon", 62000000, {
-	mult("stardustMult", 2, 30),
-	mult("solarMult", 2, 30),
-	mult("starlightMult", 2.5, 36),
-	mult("runeDustMult", 2, 28),
+	mult("stardustMult", 1.4, 16.66),
+	mult("solarMult", 1.4, 16.66),
+	mult("starlightMult", 1.75, 19.9),
+	mult("runeDustMult", 1.4, 15.58),
 })
 rune("celestial", 8, "eventide", "Eventide", 1000000000, {
-	mult("essenceMult", 8, 180),
-	mult("aetherMult", 2, 40),
-	mult("runeLuck", 3, 50),
-	mult("titleLuck", 2, 28),
+	mult("essenceMult", 5.6, 97.66),
+	mult("aetherMult", 1.4, 22.06),
+	mult("runeLuck", 2.1, 27.46),
+	mult("titleLuck", 1.4, 15.58),
 })
 
 return table.freeze(list)

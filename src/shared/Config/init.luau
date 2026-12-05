@@ -5,6 +5,33 @@
 
 local Types = require(script.Parent.Types)
 
+local stackingLimits: { [string]: { knee: number, exponent: number } } = {
+	essenceMult = { knee = 500, exponent = 0.7 },
+	energyMult = { knee = 12, exponent = 0.6 },
+	shardMult = { knee = 8, exponent = 0.6 },
+	runeLuck = { knee = 6, exponent = 0.65 },
+	runeSpeed = { knee = 4, exponent = 0.65 },
+	runeDustMult = { knee = 8, exponent = 0.6 },
+	titleLuck = { knee = 8, exponent = 0.6 },
+	stardustMult = { knee = 20, exponent = 0.65 },
+	galaxyFeedMult = { knee = 8, exponent = 0.65 },
+	aetherMult = { knee = 8, exponent = 0.6 },
+}
+
+local ascensionMilestones = table.freeze({
+	2.7e10,
+	6.6e12,
+	6.25e14,
+	3.4e15,
+	2.4e16,
+	7.85e16,
+	1.15e18,
+	3.32e18,
+	1.34e19,
+	3e19,
+	4.2e19,
+})
+
 local Config = {
 	SCHEMA_VERSION = 8, -- bulk Rebirths and Rebirth Points
 	AUTOSAVE_INTERVAL = 60,
@@ -26,18 +53,21 @@ local Config = {
 	MAGNET_STEP = 0.4, -- seconds removed per extra magnet level
 	MAGNET_COLLECT_COUNT = 8, -- essences grabbed per magnet pulse
 
-	-- ascension
-	ASCEND_REQUIREMENT = 1e8, -- first Ascension, Essence earned this run
-	ASCEND_REQUIREMENT_GROWTH = 13,
-	ASCEND_REQUIREMENT_EXPONENT = 1.37,
-	ASCEND_TWILIGHT_THRESHOLD = 3,
-	ASCEND_TWILIGHT_REQUIREMENT_MULT = 50, -- offsets the richer field and tier from Ascension 3
-	ASCEND_TRANSCENDENCE_GROWTH = 1e8, -- offsets permanent income and access to the Astral Field
+	-- Essence earned within the current Ascension. Index is the next Ascension.
+	ASCEND_REQUIREMENT = ascensionMilestones[1],
+	ASCEND_MILESTONE_REQUIREMENTS = ascensionMilestones,
+	ASCEND_REQUIREMENT_GROWTH = 3.2,
+	ASCEND_REQUIREMENT_EXPONENT = 1.45,
+	ASCEND_LATER_ERA_OPENING = 1.45e24,
+	ASCEND_LATER_ERA_BASE = 2.6e24,
+	ASCEND_LATER_ERA_GROWTH = 1.27,
+	PRESTIGE_ERA_GROWTH = 13,
 
 	-- transcendence
-	TRANSCEND_MIN_ASCENSIONS = 10,
-	TRANSCEND_ESSENCE_REQUIREMENT = 2.5e23, -- essence earned this ascension
-	TRANSCEND_AETHER_EXPONENT = 1.6, -- base gain = floor((ascensions / minimum)^exp * (1 + log10(essence / requirement)))
+	TRANSCEND_MIN_ASCENSIONS = 11,
+	TRANSCEND_ESSENCE_REQUIREMENT = 5.8e19, -- first Transcendence, earned within the current Ascension
+	TRANSCEND_LATER_ERA_BASE = 2.2e26,
+	TRANSCEND_AETHER_EXPONENT = 1.6,
 
 	-- energy / runes / titles
 	BASE_ENERGY_PER_SECOND = 1,
@@ -68,9 +98,13 @@ local Config = {
 		{ combo = 1000, rank = "SSS" },
 	}),
 
-	-- collection bonuses (multiplicative essence boosts)
-	TITLE_INDEX_BONUS = 0.04, -- +4% essence per unique title owned
-	RUNE_INDEX_BONUS = 0.05, -- +5% essence per unique rune discovered
+	-- collection bonuses (additive within each collection)
+	TITLE_INDEX_BONUS = 0.025, -- +2.5% essence per unique title owned
+	RUNE_INDEX_BONUS = 0.03, -- +3% essence per unique rune discovered
+
+	-- Keep earned feedback loops from multiplying unchecked. Paid perks apply afterwards.
+	STACKING_LIMITS = table.freeze(stackingLimits),
+	LATE_ESSENCE_STACKING_LIMIT = table.freeze({ knee = 1e17, exponent = 0.38 }),
 
 	-- offline earnings
 	OFFLINE_CAP_SECONDS = 8 * 3600,

@@ -65,7 +65,7 @@ for _, def in Modules.Config.Runes do
 	end
 	assert(previousHasUncappedBoost, def.id .. " cap is too high")
 	if def.id == "dawn" then
-		assert(count == 1600)
+		assert(count == 953)
 	end
 end
 

@@ -91,7 +91,7 @@ local statLabels: { [Types.StatId]: string } = {
 local list: { Types.TreeNodeDef } = {}
 
 local function cost(currency: Types.CurrencyId, base: number, growth: number): Types.TreeCost
-	return { currency = currency, base = base, growth = growth }
+	return { currency = currency, base = base, growth = if growth > 1 then growth * 1.2 else growth }
 end
 
 local function addTree(tree: Types.TreeId, mirror: boolean, positions: { Vector2 }?)
@@ -117,18 +117,28 @@ local function addTree(tree: Types.TreeId, mirror: boolean, positions: { Vector2
 			or stat == "siphonRange"
 			or stat == "collectRange"
 		local sign = if additive then "+" else "x"
+		local effectPerLevel = if additive then perLevel else perLevel ^ 0.65
 		table.insert(list, {
 			id = id,
 			tree = tree,
 			name = name,
-			description = string.format("%s%g %s per level", sign, perLevel, statLabels[stat]),
+			description = string.format(
+				"%s%.3g %s per level",
+				sign,
+				effectPerLevel,
+				statLabels[stat]
+			),
 			grid = if positions
 				then positions[#ids]
 				else Vector2.new(slot.column * (if mirror then -1 else 1), slot.row),
 			requires = parents,
 			costs = costs,
 			maxLevel = maxLevel,
-			effect = { stat = stat, kind = if additive then "add" else "mult", perLevel = perLevel },
+			effect = {
+				stat = stat,
+				kind = if additive then "add" else "mult",
+				perLevel = effectPerLevel,
+			},
 			galaxyStage = stage,
 			tag = tag,
 		})
@@ -148,9 +158,9 @@ galaxy("gal_pulsar",   "Pulsar",          "starSpawnSpeed", 1.24,  8, { cost("es
 galaxy("gal_spiral",   "Spiral Arms",     "stardustMult",   1.25,  8, { cost("essence", 1e16, 8), cost("stardust", 5e3, 2.2) }, 3)
 galaxy("gal_infall",   "Galactic Infall", "galaxyFeedMult", 1.24,  8, { cost("essence", 3e16, 8), cost("stardust", 8e3, 2.2) }, 3)
 galaxy("gal_heart",    "Quasar Heart",    "quasarMult",     2,     1, { cost("essence", 1e20, 1), cost("stardust", 6e4, 1), cost("quasarCores", 1, 1) }, 4, "evolve")
-galaxy("gal_jet",      "Relativistic Jet", "essenceMult",   3.5,   6, { cost("essence", 4e20, 12), cost("stardust", 1e5, 2.4), cost("starlight", 15, 1.7) }, 4, "synergy")
-galaxy("gal_filament", "Cosmic Filament", "stardustMult",   1.32,  6, { cost("essence", 8e24, 11), cost("stardust", 8e5, 2.4), cost("starlight", 25, 1.7) }, 5, "synergy")
-galaxy("gal_web",      "Cosmic Web",      "essenceMult",    15,    1, { cost("essence", 1e34, 1), cost("stardust", 3e7, 1), cost("quasarCores", 8, 1), cost("starlight", 200, 1) }, 5, "evolve")
+galaxy("gal_jet",      "Relativistic Jet", "essenceMult",   1.5,   6, { cost("essence", 4e20, 12), cost("stardust", 1e5, 2.4), cost("starlight", 15, 1.7) }, 4, "synergy")
+galaxy("gal_filament", "Cosmic Filament", "stardustMult",   1.32,  6, { cost("essence", 1e20, 11), cost("stardust", 8e5, 2.4), cost("starlight", 25, 1.7) }, 5, "synergy")
+galaxy("gal_web",      "Cosmic Web",      "essenceMult",    3,     1, { cost("essence", 8e21, 1), cost("stardust", 3e7, 1), cost("quasarCores", 8, 1), cost("starlight", 200, 1) }, 5, "evolve")
 
 local lunar = addTree("lunar", true, lunarGrid)
 local function moon(base: number, growth: number): { Types.TreeCost }

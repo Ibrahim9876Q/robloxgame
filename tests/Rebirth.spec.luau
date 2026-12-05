@@ -8,29 +8,32 @@ local Stats = Modules.Stats
 
 local rule = C.Rebirth
 assert(B.eq(F.rebirthRequirement(0), B.new(rule.baseRequirement)))
-assert(B.eq(F.rebirthRequirement(99), B.new(1e6)))
-assert(B.eq(F.rebirthRequirement(100), B.new(1_001_000)))
-assert(B.eq(F.rebirthCost(0, 100), B.new(100e6)))
+assert(B.eq(F.rebirthRequirement(rule.introCount - 1), B.new(rule.baseRequirement)))
+assert(
+	B.eq(F.rebirthRequirement(rule.introCount), B.new(rule.baseRequirement + rule.quadraticCost))
+)
+assert(B.eq(F.rebirthCost(0, rule.introCount), B.new(rule.introCount * rule.baseRequirement)))
 assert(B.gt(F.rebirthRequirement(600), F.rebirthRequirement(599)))
 
 local quote = Schema.new(0)
-for _, start in { 0, 99, 100, 800 } do
+for _, start in { 0, rule.introCount - 1, rule.introCount, rule.lateCostStart - 5 } do
 	quote.rebirths = start
 	quote.rebirthsLifetime = start
 	local total = 0
 	for count = 1, 20 do
 		total += B.toNumber(F.rebirthRequirement(start + count - 1))
-		assert(B.eq(F.rebirthCost(start, count), B.new(math.round(total))))
-		quote.currencies.essence = B.new(math.round(total) - 1)
+		local cost = F.rebirthCost(start, count)
+		assert(math.abs(B.toNumber(cost) - total) < 1e-12 * total)
+		quote.currencies.essence = B.sub(cost, B.one())
 		assert(F.rebirthCount(quote) == count - 1, `One Essence short at {start} + {count}`)
-		quote.currencies.essence = F.rebirthCost(start, count)
+		quote.currencies.essence = cost
 		assert(F.rebirthCount(quote) == count, `Exact threshold at {start} + {count}`)
 	end
 end
 
 quote.rebirths, quote.rebirthsLifetime = 0, 0
-quote.currencies.essence = B.new(100e6)
-assert(F.rebirthCount(quote) == 100)
+quote.currencies.essence = B.mulNum(F.rebirthRequirement(0), rule.introCount)
+assert(F.rebirthCount(quote) == rule.introCount)
 quote.currencies.essence = F.rebirthCost(0, 1_000_000)
 assert(F.rebirthCount(quote) == 1_000_000)
 local rampStart = rule.lateCostStart
@@ -41,7 +44,7 @@ assert(F.rebirthCount(quote) == 7)
 quote.rebirths, quote.rebirthsLifetime = 0, 0
 quote.currencies.essence = B.fromParts(1, 405)
 local lateCount = F.rebirthCount(quote)
-assert(lateCount > 1_000_000 and lateCount < rule.maxCount)
+assert(lateCount > rule.lateCostStart and lateCount < 100_000)
 assert(B.gte(quote.currencies.essence, F.rebirthCost(0, lateCount)))
 assert(B.lt(quote.currencies.essence, F.rebirthCost(0, lateCount + 1)))
 quote.rebirthsLifetime = rule.maxCount - 20
@@ -50,7 +53,8 @@ quote.rebirthsLifetime = rule.maxCount
 assert(F.rebirthCount(quote) == 0)
 assert(F.ascensionMultiplier(0) == 1)
 assert(F.ascensionMultiplier(1) == 1 + rule.ascension.bonusPerAscension)
-assert(F.ascensionMultiplier(2) == 1 + 2 * rule.ascension.bonusPerAscension)
+assert(F.ascensionMultiplier(2) > F.ascensionMultiplier(1))
+assert(F.ascensionMultiplier(2) - F.ascensionMultiplier(1) < F.ascensionMultiplier(1) - 1)
 
 local profile = Schema.new(100)
 profile.currencies.essence = F.rebirthRequirement(0)
